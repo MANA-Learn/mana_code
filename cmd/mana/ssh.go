@@ -1,0 +1,264 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/remote"
+	"mana/internal/workspace"
+	"strings"
+	"time"
+)
+
+type sshView struct {
+	conn        *remote.Conn
+	state       remote.State
+	err         string
+	unsubscribe func()
+}
+
+func (a *application) watchSSH(host string) *sshView {
+	if a.sshHosts == nil {
+		a.sshHosts = map[string]*sshView{}
+	}
+	if v := a.sshHosts[host]; v != nil {
+		return v
+	}
+	c := remote.For(host)
+	v := &sshView{conn: c}
+	a.sshHosts[host] = v
+	v.unsubscribe = c.Subscribe(func() { a.post(func() { a.sshChanged(host) }) })
+	a.sshChanged(host)
+	return v
+}
+func (a *application) sshChanged(host string) {
+	v := a.sshHosts[host]
+	if v == nil {
+		return
+	}
+	old := v.state
+	v.state, _ = v.conn.State()
+	_, e := v.conn.State()
+	v.err = ""
+	if e != nil {
+		v.err = e.Error()
+	}
+	if v.state == remote.Connected && old != remote.Connected {
+		for root, f := range a.files {
+			if remote.HostOf(root) == host {
+				f.tree.Refresh()
+				f.stale = true
+				for _, d := range f.docs {
+					a.checkDisk(f, d, false)
+				}
+			}
+		}
+		for _, s := range a.sessions {
+			if remote.HostOf(s.data.Dir) == host {
+				a.refreshSession(s)
+			}
+		}
+	}
+	if v.state == remote.Offline && old == remote.Connected {
+		for _, s := range a.sessions {
+			if remote.HostOf(s.data.Dir) == host {
+				a.alert(s, "SSH disconnected; reconnect before continuing")
+				if a.selected == s {
+					a.preview = nil
+					a.hunkPreview = nil
+				}
+			}
+		}
+	}
+}
+func connectSSH(ctx context.Context, c *remote.Conn) error {
+	changes := make(chan struct{}, 1)
+	unsub := c.Subscribe(func() {
+		select {
+		case changes <- struct{}{}:
+		default:
+		}
+	})
+	defer unsub()
+	c.Connect()
+	for {
+		state, e := c.State()
+		switch state {
+		case remote.Connected:
+			return nil
+		case remote.Offline:
+			if e != nil {
+				return e
+			}
+			return remote.ErrOffline
+		}
+		select {
+		case <-ctx.Done():
+			c.Disconnect()
+			return ctx.Err()
+		case <-changes:
+		}
+	}
+}
+func (a *application) openSSH() {
+	if a.busy {
+		return
+	}
+	a.sshDialog = true
+	if a.sshURL == "" {
+		a.sshURL = "ssh://"
+	}
+	a.job("Reading SSH aliases…", func() (func(), error) { hosts := remote.ConfigHosts(); return func() { a.sshAliases = hosts }, nil })
+}
+func (a *application) connectProject() {
+	target, e := remote.ParseURL(strings.TrimSpace(a.sshURL))
+	if e != nil {
+		a.status = e.Error()
+		return
+	}
+	host, rp, _ := remote.Split(target)
+	v := a.watchSSH(host)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
+	a.sshCancel = cancel
+	a.job("Connecting to SSH · "+host, func() (func(), error) {
+		e := connectSSH(ctx, v.conn)
+		if e == nil {
+			info := v.conn.Info()
+			if !info.Git {
+				e = errors.New("remote host needs Git")
+			}
+			if info.OS != "Linux" && info.OS != "Darwin" {
+				e = errors.New("remote hosts must use Linux or macOS")
+			}
+		}
+		if e == nil && rp == "/" {
+			target = remote.Path(host, v.conn.Info().Home)
+		}
+		var root string
+		if e == nil {
+			root, e = workspace.Root(target)
+		}
+		if e == nil {
+			e = ctx.Err()
+		}
+		cancel()
+		return func() {
+			a.sshCancel = nil
+			if !a.sshDialog {
+				return
+			}
+			if e != nil {
+				a.status = "SSH: " + e.Error()
+				return
+			}
+			a.addProject(root)
+			a.selected = nil
+			a.showFiles = true
+			a.showSearch = false
+			a.tabTerminal = false
+			a.sshDialog = false
+			a.fileSpace()
+			a.status = "SSH connected · " + remote.Display(root)
+		}, nil
+	})
+}
+func (a *application) reconnectSSH(host string) {
+	if a.busy {
+		return
+	}
+	v := a.watchSSH(host)
+	a.job("Reconnecting SSH · "+host, func() (func(), error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
+		defer cancel()
+		e := connectSSH(ctx, v.conn)
+		return func() {
+			a.sshChanged(host)
+			if e != nil {
+				a.status = "SSH: " + e.Error()
+			} else {
+				a.status = "SSH connected. Review file conflicts before saving."
+			}
+		}, nil
+	})
+}
+func (a *application) disconnectSSH(host string) {
+	if a.busy {
+		return
+	}
+	for _, s := range a.sessions {
+		if remote.HostOf(s.data.Dir) == host && s.term != nil {
+			s.generation++
+			s.term.Close()
+			s.term = nil
+			s.running = false
+			s.message = "SSH disconnected"
+		}
+	}
+	a.preview = nil
+	a.hunkPreview = nil
+	if v := a.sshHosts[host]; v != nil {
+		go v.conn.Disconnect()
+	}
+}
+func (a *application) launchCommand(s *sessionView, command string) {
+	if c, rp, ok := remote.Lookup(s.data.Dir); ok {
+		if !c.Connected() {
+			a.status = "Reconnect SSH before starting an agent."
+			return
+		}
+		a.launch(s, c.TerminalRun(rp, command))
+		return
+	}
+	a.launch(s, shell(command))
+}
+func (a *application) sshStatus(c *ui.Context) {
+	host := remote.HostOf(a.project)
+	if host == "" {
+		return
+	}
+	v := a.watchSSH(host)
+	ui.Row(c).Gap(8).Children(func() {
+		ui.Text(c, fmt.Sprintf("SSH · %s · %s", host, v.state)).TextColor(accent).Grow(1)
+		if v.err != "" {
+			ui.Text(c, v.err).TextColor(amber).SingleLine().Grow(1)
+		}
+		ui.Button(c, "Reconnect SSH").Disabled(a.busy || v.state == remote.Connecting).OnClick(func() { a.reconnectSSH(host) })
+		ui.Button(c, "Disconnect SSH").Disabled(a.busy || v.state == remote.Offline).OnClick(func() { a.disconnectSSH(host) })
+	})
+}
+func (a *application) sshDialogView(c *ui.Context) {
+	if !a.sshDialog {
+		return
+	}
+	ui.Column(c.Key("ssh-connect")).Padding(14).Gap(8).Background(panel).Children(func() {
+		ui.Text(c, "REMOTE SSH · Linux / macOS host").Bold()
+		ui.Text(c, "Use a trusted SSH config alias or ssh://user@host:port/path. Keys and ssh-agent are managed by OpenSSH.").FontSize(11).TextColor(muted)
+		ui.Row(c).Gap(8).Children(func() {
+			ui.TextInput(c, &a.sshURL).Label("SSH URL").Grow(1).Disabled(a.busy)
+			ui.Button(c, "Connect SSH project").Disabled(a.busy).OnClick(a.connectProject)
+			ui.Button(c, "Cancel SSH").OnClick(func() {
+				if a.sshCancel != nil {
+					a.sshCancel()
+				}
+				a.sshDialog = false
+			})
+		})
+		if len(a.sshAliases) > 0 {
+			ui.ScrollHorizontal(c).Height(30).Children(func() {
+				ui.Row(c).Gap(6).Children(func() {
+					for _, host := range a.sshAliases {
+						ui.Button(c, host).Disabled(a.busy).OnClick(func() { a.sshURL = "ssh://" + host + "/" })
+					}
+				})
+			})
+		}
+	})
+}
+
+func sshOnline(root string) bool {
+	if c, _, ok := remote.Lookup(root); ok {
+		return c.Connected()
+	}
+	return true
+}

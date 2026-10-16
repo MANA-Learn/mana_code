@@ -1,7 +1,7 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/remote/conn.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: Windows OpenSSH transport and strict session terminal; see UPSTREAM.md.
 
 package remote
 
@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,7 +62,8 @@ type Info struct {
 // Conn is the connection to a host: an ssh master process whose socket
 // every command goes through, so that only the first signs in.
 type Conn struct {
-	Host string
+	Host       string
+	ConfigFile string // optional OpenSSH config; defaults to the system config
 
 	mu    sync.Mutex
 	state State
@@ -228,6 +230,12 @@ func options(sock string) []string {
 // and runs command, without a terminal unless tty.
 func (c *Conn) clientArgs(sock string, tty bool, command string) []string {
 	args := append(options(sock), "-o", "ControlMaster=no", "-o", "ClearAllForwardings=yes", "-o", "LogLevel=ERROR")
+	if runtime.GOOS == "windows" {
+		args = []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", "-o", "ClearAllForwardings=yes", "-o", "LogLevel=ERROR"}
+	}
+	if c.ConfigFile != "" {
+		args = append(args, "-F", c.ConfigFile)
+	}
 	if tty {
 		args = append(args, "-t")
 	} else {
@@ -240,6 +248,13 @@ func (c *Conn) clientArgs(sock string, tty bool, command string) []string {
 // Connect connects to the host in the background, unless it is or is
 // connecting. Subscribe tells how it goes.
 func (c *Conn) Connect() {
+	if e := CheckHost(c.Host); e != nil {
+		c.mu.Lock()
+		c.err = e
+		c.mu.Unlock()
+		c.notify()
+		return
+	}
 	c.mu.Lock()
 	if c.state != Offline {
 		c.mu.Unlock()
@@ -269,7 +284,24 @@ func (c *Conn) dial(ctx context.Context) {
 		return
 	}
 	os.Remove(sock)
+	if runtime.GOOS == "windows" {
+		info, e := c.probe(ctx, sock)
+		if e != nil {
+			fail(e)
+			return
+		}
+		c.mu.Lock()
+		if c.ctx == ctx {
+			c.state, c.info = Connected, info
+		}
+		c.mu.Unlock()
+		c.notify()
+		return
+	}
 	args := append(options(sock), "-o", "ControlMaster=yes", "-o", "ControlPersist=no", "-N")
+	if c.ConfigFile != "" {
+		args = append(args, "-F", c.ConfigFile)
+	}
 	cmd := exec.Command("ssh", append(args, hostArgs(c.Host)...)...)
 	stderr := &syncBuffer{}
 	cmd.Stderr = stderr
@@ -346,7 +378,7 @@ func (c *Conn) dial(ctx context.Context) {
 
 // probe finds what the host is and has.
 func (c *Conn) probe(ctx context.Context, sock string) (Info, error) {
-	const script = `printf '%s\n' "$HOME"
+	const script = `(cd -- "$HOME" && pwd -P) || exit 1
 uname -s
 if stat -c %s / >/dev/null 2>&1; then echo gnu; stat -c %.9Y / 2>/dev/null; fi
 for t in git rg inotifywait; do
@@ -461,6 +493,7 @@ func (c *Conn) command(ctx context.Context, sock string, stdin io.Reader, script
 	full := b.String()
 	head := strings.NewReader(strconv.Itoa(len(full)) + "\n" + full)
 	cmd := exec.CommandContext(ctx, "ssh", c.clientArgs(sock, false, launcher)...)
+	hideSSH(cmd)
 	if stdin != nil {
 		cmd.Stdin = io.MultiReader(head, stdin)
 	} else {
@@ -491,8 +524,19 @@ func (c *Conn) run(ctx context.Context, sock string, stdin io.Reader, script str
 // failure is the error of a command that failed, by what it said: one
 // that the connection's end stopped is ErrOffline.
 func (c *Conn) failure(err error, stderr string) error {
-	if !c.Connected() || errors.Is(err, context.Canceled) {
+	state, _ := c.State()
+	if state == Offline || errors.Is(err, context.Canceled) {
 		return ErrOffline
+	}
+	var exit *exec.ExitError
+	if runtime.GOOS == "windows" && errors.As(err, &exit) && exit.ExitCode() == 255 && state == Connected {
+		c.mu.Lock()
+		c.state, c.err = Offline, ErrLost
+		if c.cancel != nil {
+			c.cancel()
+		}
+		c.mu.Unlock()
+		c.notify()
 	}
 	return &Error{Stderr: strings.TrimSpace(stderr), Err: err}
 }
@@ -532,10 +576,30 @@ func (c *Conn) TerminalCommand(dir string) []string {
 	// No BatchMode: a terminal can ask for a password.
 	args := []string{"ssh", "-o", "ControlPath=" + sock, "-o", "ControlMaster=no", "-o", "LogLevel=ERROR",
 		"-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", "-t"}
+	if runtime.GOOS == "windows" {
+		args = []string{"ssh", "-o", "LogLevel=ERROR", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", "-t"}
+	}
+	if c.ConfigFile != "" {
+		args = append(args, "-F", c.ConfigFile)
+	}
 	args = append(args, hostArgs(c.Host)...)
 	// The login shell runs this: its quoting is that of most shells, and
 	// sh does the rest.
 	return append(args, "exec sh -c "+quote(`cd "$1" 2>/dev/null || cd; exec "${SHELL:-sh}" -l`)+" sh "+quote(dir))
+}
+
+// TerminalRun uses the same OpenSSH terminal setup, but never falls back to
+// another directory when a managed worktree has disappeared.
+func (c *Conn) TerminalRun(dir, command string) []string {
+	args := c.TerminalCommand(dir)
+	if len(args) == 0 {
+		return nil
+	}
+	script := preamble + `cd -- "$1" || exit 1
+if test -z "$2"; then exec "${SHELL:-sh}" -l; fi
+exec "${SHELL:-sh}" -lc "$2"`
+	args[len(args)-1] = "exec sh -c " + quote(script) + " sh " + quote(dir) + " " + quote(command)
+	return args
 }
 
 // sshError is what to say of an ssh that failed, by what it said.

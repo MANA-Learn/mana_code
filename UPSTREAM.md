@@ -4,13 +4,17 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+0.7 延续相同固定 commit，开放此前作为依赖保留的 SSH/VFS。`internal/mayoi/remote/{conn,fs,path}.go` 保留 MIT 头，新增 Windows 系统 OpenSSH（无 ControlMaster）、隐藏子进程、严格会话目录终端、系统分隔符虚拟路径及同目录原子写入/删除冲突校验。原始路径仍为上游 `internal/remote/`。POSIX 继续使用上游连接复用与 framed shell 协议。
+
+`editor/{api,document}.go`、`search/core.go`、`markdown/{preview,view}.go` 改为通过已有 VFS 读取远程数据；新增 `vfs/resolve.go` 是 MANA 的工作区、.git 与符号链接保护层。`cmd/mana/ssh.go` 和 `internal/workspace/ssh.go` 是 MANA 接入代码，复用上游 Conn/ConfigHosts/TerminalCommand，加入连接 UI、重连提醒、远程独立 worktree、三层 diff 和带检查点的 hunk 操作；未复制上游品牌与素材。`internal/sshtest/` 是本项目的临时 SSH 协议测试服务，仅用于测试，不打入应用。验证详见 `docs/validation-0.7.md`；早期章节的“本轮未开放 SSH”描述对应当时版本。
+
 | 项目 | 内容 |
 | --- | --- |
 | 上游仓库 | https://github.com/sorrycc/Mayoi |
 | 初始分析与迁移基线 | 119343b4458453c0a52f9bce8238fc5903cd9eff |
 | 原始版权 | Copyright (c) 2026 chencheng <sorrycc@gmail.com> |
 | 上游许可 | MIT，完整原文保留在 licenses/Mayoi-LICENSE.txt |
-| 当前状态 | 0.6 已导入文件树、索引、基础编辑、全局搜索、左右 diff、hunk、Markdown 预览和基础 Vim；没有导入品牌或美术资源 |
+| 当前状态 | 0.7 已接入跨平台 Remote SSH；已导入文件树、索引、基础编辑、全局搜索、左右 diff、hunk、Markdown 预览和基础 Vim；没有导入品牌或美术资源 |
 
 当前 MyGo 运行时固定为 sorrycc/mygo 的 f58e5a0d8ba9 修订，源码子集保存在 `third_party/mygo`，通过 go.mod 的本地 replace 引用。保留运行时 Go/汇编源码、嵌入资源、模块元数据和 MIT LICENSE，省略 CLI、示例、文档、上游测试及测试夹具。功能补丁位于 `internal/text/dwrite_windows.go` 和 `internal/text/pango_linux.go`：分别保留 DirectWrite 和 Pango 不绘制的 Tab 字符宽度及光标几何，修复零宽缩进；不修改文件里的 Tab 字节。来源、差异和验证见 [MANA_PATCHES.md](third_party/mygo/MANA_PATCHES.md)。它是独立的第三方依赖，许可与 Mayoi 应用源码分开记录。
 

@@ -14,6 +14,8 @@ Prototype 0.6 incorporates Mayoi's workspace tree, file index, fuzzy matcher, hi
 
 Syntax highlighting uses Chroma v2 (MIT) and regexp2 (MIT); their original licenses are bundled alongside other linked Go dependencies.
 
+Prototype 0.7 exposes the imported Mayoi SSH/VFS with Windows transport, guarded remote editing and MANA session integration. Test-only loopback SSH uses golang.org/x/crypto (BSD-3-Clause); it is not linked into the application. Original notices remain intact; see UPSTREAM.md.
+
 - MyGo: https://github.com/egoist/mygo
 - Mayoi: https://github.com/sorrycc/Mayoi/tree/119343b4458453c0a52f9bce8238fc5903cd9eff
 - Pinned MyGo fork: https://github.com/sorrycc/mygo/tree/f58e5a0d8ba9

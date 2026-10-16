@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"mana/internal/mayoi/hunks"
 	"mana/internal/mayoi/linediff"
+	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
 	"os"
 	"path/filepath"
@@ -125,6 +126,9 @@ func (s *Store) hunkText(v *Session, cur Snapshot, r HunkRequest) ([]byte, error
 func (s *Store) ApplyHunk(v *Session, p HunkPreview) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if remote.Is(v.Dir) {
+		return s.applySSHHunk(v, p)
+	}
 	if e := s.owned(v); e != nil {
 		return e
 	}

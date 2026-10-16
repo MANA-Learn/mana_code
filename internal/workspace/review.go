@@ -3,9 +3,11 @@ package workspace
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"mana/internal/mayoi/review"
+	"mana/internal/mayoi/vfs"
 	"os"
 	"sort"
 	"strings"
@@ -63,10 +65,10 @@ func (s *Store) readReview(v *Session) (string, []review.Input, string, error) {
 		if e != nil {
 			in.Note = e.Error()
 		} else {
-			info, e := os.Lstat(path)
+			info, e := vfs.Lstat(path)
 			in.NewExists = e == nil
 			switch {
-			case os.IsNotExist(e):
+			case errors.Is(e, os.ErrNotExist):
 			case e != nil:
 				in.Note = e.Error()
 			case !info.Mode().IsRegular():
@@ -110,6 +112,9 @@ func (s *Store) readReview(v *Session) (string, []review.Input, string, error) {
 }
 
 func readPreview(path string) ([]byte, error) {
+	if vfs.IsRemote(path) {
+		return vfs.ReadFileLimit(path, 2<<20)
+	}
 	f, e := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if e != nil {
 		return nil, e

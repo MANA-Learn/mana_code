@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"io"
+	"mana/internal/mayoi/vfs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -74,6 +75,13 @@ func searchFileText(root, rel string, texts map[string]string, re *regexp.Regexp
 // asks the open file for its size, which costs half the system calls of
 // a stat by path then a read: most of a search's time.
 func readSearchText(path string) (string, bool) {
+	if vfs.IsRemote(path) {
+		data, e := vfs.ReadFileLimit(path, maxSearchBytes)
+		if e != nil || isBinary(data) {
+			return "", false
+		}
+		return strings.ReplaceAll(string(data), "\r\n", "\n"), true
+	}
 	// Not to wait on a FIFO, which the index may list through a link.
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {

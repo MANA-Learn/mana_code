@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/agent"
 	"mana/internal/changes"
+	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/review"
 	"mana/internal/workspace"
 )
@@ -62,6 +63,11 @@ type application struct {
 	preview                  *workspace.Preview
 	hunkPreview              *workspace.HunkPreview
 	hunkBusyRoot             string
+	sshHosts                 map[string]*sshView
+	sshDialog                bool
+	sshURL                   string
+	sshAliases               []string
+	sshCancel                context.CancelFunc
 	vimEnabled               bool
 	agents                   agent.Config
 	editingAgent             bool
@@ -139,7 +145,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.6", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.7", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 		for _, s := range a.sessions {
 			a.startMonitor(s)
@@ -163,6 +169,12 @@ func main() {
 					s.term.Close()
 				}
 			}
+			for _, v := range a.sshHosts {
+				if v.unsubscribe != nil {
+					v.unsubscribe()
+				}
+			}
+			remote.Shutdown()
 			mygo.App.Quit()
 		})
 		if a.selected != nil {
@@ -299,7 +311,11 @@ func (a *application) launch(s *sessionView, command []string) {
 	s.message = "Running"
 	a.preview = nil
 	a.job("Starting Ghostty terminal…", func() (func(), error) {
-		term, e := terminal.New(terminal.Options{Dir: s.data.Dir, Command: command, Scrollback: 2 << 20,
+		dir := s.data.Dir
+		if remote.Is(dir) {
+			dir = ""
+		}
+		term, e := terminal.New(terminal.Options{Dir: dir, Command: command, Scrollback: 2 << 20,
 			OnKey: func(mods ui.Modifiers, key ui.Key) bool {
 				if key == ui.KeyF && mods == ui.Cmd|ui.Shift {
 					a.post(a.openSearch)
@@ -493,6 +509,7 @@ func (a *application) view(c *ui.Context) {
 			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() { a.selected = nil; a.preview = nil; a.showFiles = true })
 			ui.Button(c, "Next attention").OnClick(a.nextAttention)
 			ui.Button(c, "Open repository").Disabled(a.busy).OnClick(a.openProject)
+			ui.Button(c, "Remote SSH").Disabled(a.busy).OnClick(a.openSSH)
 			ui.PrimaryButton(c, "Create demo").Disabled(a.busy).OnClick(a.demo)
 		})
 		if a.quitPrompt {
@@ -505,6 +522,8 @@ func (a *application) view(c *ui.Context) {
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.sidebar(c)
 			ui.Column(c).Grow(1).MinWidth(0).Padding(18).Gap(12).Children(func() {
+				a.sshDialogView(c)
+				a.sshStatus(c)
 				s := a.selected
 				if s == nil {
 					if a.project != "" {
@@ -570,7 +589,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.6  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.7  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/review"
 	"mana/internal/workspace"
 )
@@ -39,6 +40,41 @@ func Start(parent context.Context, dir string, read func() (string, error), publ
 	return StartDetailed(parent, dir, func() Result { d, e := read(); return Result{Diff: d, Err: e} }, publish)
 }
 func StartDetailed(parent context.Context, dir string, read func() Result, publish func(Result)) (*Monitor, error) {
+	if remote.Is(dir) {
+		ctx, cancel := context.WithCancel(parent)
+		m := &Monitor{make(chan struct{}, 1), cancel, make(chan struct{}), sync.Once{}}
+		go func() {
+			defer close(m.done)
+			timer := time.NewTimer(0)
+			defer timer.Stop()
+			var last, key, errtext string
+			var revision uint64
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-m.request:
+				case <-timer.C:
+				}
+				result := read()
+				msg := ""
+				if result.Err != nil {
+					msg = result.Err.Error()
+				}
+				if ctx.Err() != nil {
+					return
+				}
+				if revision == 0 || last != result.Diff || key != result.Key || errtext != msg {
+					revision++
+					result.Revision = revision
+					publish(result)
+					last, key, errtext = result.Diff, result.Key, msg
+				}
+				timer.Reset(3 * time.Second)
+			}
+		}()
+		return m, nil
+	}
 	w, e := fsnotify.NewWatcher()
 	if e != nil {
 		return nil, e

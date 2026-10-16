@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/vfs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,6 +92,9 @@ func Git(dir string, args ...string) ([]byte, error) {
 	return gitInput(dir, nil, "", args...)
 }
 func gitInput(dir string, stdin []byte, index string, args ...string) ([]byte, error) {
+	if remote.Is(dir) {
+		return remoteGit(dir, stdin, index, args...)
+	}
 	c := exec.Command("git", append([]string{"-c", "core.quotepath=false", "-c", "color.ui=false", "-C", dir}, args...)...)
 	hide(c)
 	// Inherited repository overrides must never redirect a managed operation.
@@ -121,6 +126,9 @@ func Root(dir string) (string, error) {
 	if e != nil {
 		return "", e
 	}
+	if host := remote.HostOf(dir); host != "" {
+		return remote.Path(host, strings.TrimSpace(string(b))), nil
+	}
 	return filepath.Clean(strings.TrimSpace(string(b))), nil
 }
 func (s *Store) Create(project, name string) (*Session, error) {
@@ -131,8 +139,12 @@ func (s *Store) Create(project, name string) (*Session, error) {
 		return nil, err
 	}
 	id := ID()
-	dir := filepath.Join(s.Root, "worktrees", id)
-	if _, err = Git(root, "worktree", "add", "--detach", dir, "HEAD"); err != nil {
+	dir := s.sessionDir(root, id)
+	destination := dir
+	if _, rp, ok := remote.Split(dir); ok {
+		destination = rp
+	}
+	if _, err = Git(root, "worktree", "add", "--detach", destination, "HEAD"); err != nil {
 		return nil, err
 	}
 	// The source worktree and its dirty index are never modified.
@@ -148,6 +160,9 @@ func (s *Store) Create(project, name string) (*Session, error) {
 	return v, nil
 }
 func (s *Store) owned(v *Session) error {
+	if v != nil && remote.Is(v.Dir) {
+		return s.ownedSSH(v)
+	}
 	if v == nil || filepath.Clean(v.Dir) != filepath.Join(s.Root, "worktrees", v.ID) || strings.ContainsAny(v.ID, "/\\.") {
 		return errors.New("session directory is not managed by MANA")
 	}
@@ -217,7 +232,7 @@ func captureIndex(dir, index string) (Snapshot, error) {
 		if e != nil {
 			return out, e
 		}
-		info, e := os.Lstat(path)
+		info, e := vfs.Lstat(path)
 		if errors.Is(e, os.ErrNotExist) {
 			continue
 		}
@@ -230,7 +245,7 @@ func captureIndex(dir, index string) (Snapshot, error) {
 		if info.Size() > 16<<20 {
 			return out, fmt.Errorf("checkpoint file exceeds 16 MB: %s", name)
 		}
-		data, e := os.ReadFile(path)
+		data, e := vfs.ReadFileLimit(path, 16<<20)
 		if e != nil {
 			return out, e
 		}
@@ -243,6 +258,18 @@ func captureIndex(dir, index string) (Snapshot, error) {
 	return out, nil
 }
 func safePath(root, name string) (string, error) {
+	if host, _, ok := remote.Split(root); ok {
+		if name == "" || strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\\:") {
+			return "", errors.New("unsafe remote path")
+		}
+		for _, part := range strings.Split(name, "/") {
+			if part == ".." || part == "." || strings.EqualFold(part, ".git") {
+				return "", errors.New("unsafe remote path")
+			}
+		}
+		_, base, _ := remote.Split(root)
+		return vfs.ResolveUnder(root, remote.Path(host, base+"/"+name), true)
+	}
 	canonicalRoot, e := filepath.EvalSymlinks(root)
 	if e != nil {
 		return "", e
@@ -400,7 +427,7 @@ func applyFiles(root string, from, to Snapshot) error {
 		if e != nil {
 			return e
 		}
-		info, e := os.Lstat(path)
+		info, e := vfs.Lstat(path)
 		if e != nil && !errors.Is(e, os.ErrNotExist) {
 			return e
 		}
@@ -409,21 +436,24 @@ func applyFiles(root string, from, to Snapshot) error {
 		}
 	}
 	for _, p := range names {
-		path, _ := safePath(root, p)
+		path, e := safePath(root, p)
+		if e != nil {
+			return e
+		}
 		f, ok := to.Files[p]
 		if !ok {
-			if e := os.Remove(path); e != nil && !errors.Is(e, os.ErrNotExist) {
+			if e := fileRemove(path); e != nil && !errors.Is(e, os.ErrNotExist) {
 				return e
 			}
 			continue
 		}
-		if e := os.MkdirAll(filepath.Dir(path), 0755); e != nil {
+		if e := vfs.MkdirAll(filepath.Dir(path)); e != nil {
 			return e
 		}
-		if e := os.WriteFile(path, f.Data, os.FileMode(f.Mode)); e != nil {
+		if e := fileWrite(path, f.Data, os.FileMode(f.Mode)); e != nil {
 			return e
 		}
-		if e := os.Chmod(path, os.FileMode(f.Mode)); e != nil {
+		if e := fileChmod(path, os.FileMode(f.Mode)); e != nil {
 			return e
 		}
 	}
@@ -451,7 +481,7 @@ func Diff(v *Session) (string, error) {
 		if e != nil {
 			return "", e
 		}
-		info, e := os.Lstat(path)
+		info, e := vfs.Lstat(path)
 		if e != nil {
 			return "", e
 		}
@@ -460,7 +490,7 @@ func Diff(v *Session) (string, error) {
 			out += "[preview omitted]\n"
 			continue
 		}
-		data, e := os.ReadFile(path)
+		data, e := vfs.ReadFileLimit(path, 16<<20)
 		if e != nil {
 			return "", e
 		}

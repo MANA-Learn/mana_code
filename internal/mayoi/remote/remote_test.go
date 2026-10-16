@@ -19,14 +19,14 @@ import (
 
 func TestPaths(t *testing.T) {
 	p := Path("me@box:2222", "/home/me/proj/")
-	if p != "/ssh:me@box:2222/home/me/proj" {
+	if filepath.ToSlash(p) != "/ssh:me@box:2222/home/me/proj" {
 		t.Fatalf("Path = %q", p)
 	}
 	host, rpath, ok := Split(filepath.Join(p, "a", "..", "b.go"))
 	if !ok || host != "me@box:2222" || rpath != "/home/me/proj/b.go" {
 		t.Fatalf("Split = %q %q %v", host, rpath, ok)
 	}
-	if root := Path("box", "/"); root != "/ssh:box" || filepath.Base(root) != "ssh:box" {
+	if root := Path("box", "/"); filepath.ToSlash(root) != "/ssh:box" || filepath.Base(root) != "ssh:box" {
 		t.Fatalf("the root of a host is %q", root)
 	}
 	if _, rpath, _ := Split("/ssh:box"); rpath != "/" {
@@ -37,10 +37,10 @@ func TestPaths(t *testing.T) {
 			t.Errorf("%q is taken for remote", local)
 		}
 	}
-	if got := filepath.ToSlash(filepath.Dir(p)); got != "/ssh:me@box:2222/home/me" {
+	if got := filepath.ToSlash(filepath.Dir(p)); filepath.ToSlash(got) != "/ssh:me@box:2222/home/me" {
 		t.Errorf("Dir = %q", got)
 	}
-	if got := On(p, "/home/me/proj/.git"); got != "/ssh:me@box:2222/home/me/proj/.git" {
+	if got := On(p, "/home/me/proj/.git"); filepath.ToSlash(got) != "/ssh:me@box:2222/home/me/proj/.git" {
 		t.Errorf("On = %q", got)
 	}
 	if got := On("/Users/me", "/x"); got != "/x" {
@@ -56,7 +56,7 @@ func TestPaths(t *testing.T) {
 
 func TestParseURL(t *testing.T) {
 	p, err := ParseURL("ssh://me@box:2222/srv/app")
-	if err != nil || p != "/ssh:me@box:2222/srv/app" {
+	if err != nil || filepath.ToSlash(p) != "/ssh:me@box:2222/srv/app" {
 		t.Fatalf("ParseURL = %q, %v", p, err)
 	}
 	for _, bad := range []string{"http://box/x", "ssh:///x", "ssh://me:pw@box/x", "ssh://-oProxyCommand=x/y"} {

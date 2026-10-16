@@ -7,6 +7,7 @@ package markdown
 import (
 	"github.com/egoist/mygo/ui"
 	east "github.com/yuin/goldmark/extension/ast"
+	"mana/internal/mayoi/vfs"
 	"net/url"
 	"strings"
 )
@@ -90,7 +91,15 @@ func (a *renderer) markdownText(c *ui.Context, runs []markdownInline, size float
 func (a *renderer) markdownLink(c *ui.Context, dest, root, path string, image bool) ui.Element {
 	u, err := url.Parse(dest)
 	remote := err == nil && (u.Scheme == "http" || u.Scheme == "https")
-	local := safeDestination(root, path, dest)
+	local := ""
+	if vfs.IsRemote(root) {
+		candidate := markdownPath(root, path, dest)
+		if vfs.RemoteWithin(root, candidate) {
+			local = candidate
+		}
+	} else {
+		local = safeDestination(root, path, dest)
+	}
 	if !remote && local == "" {
 		return ui.Element{}
 	}

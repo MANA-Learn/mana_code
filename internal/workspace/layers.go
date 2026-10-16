@@ -98,7 +98,7 @@ func readLayer(v *Session, view string) ([]review.Input, error) {
 		} else {
 			data, err = readPreview(path)
 			in.NewExists = err == nil
-			if err != nil && os.IsNotExist(err) {
+			if err != nil && errors.Is(err, os.ErrNotExist) {
 				err = nil
 			}
 		}

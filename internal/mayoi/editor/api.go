@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
 	"os"
 	"path/filepath"
@@ -41,6 +42,9 @@ func Open(root, path string, notify func()) (*Document, error) {
 	return &Document{editor: newEditor(d), Root: root}, nil
 }
 func ValidatePath(root, path string) (string, error) {
+	if remote.Is(root) {
+		return vfs.ResolveUnder(root, path, false)
+	}
 	realRoot, e := filepath.EvalSymlinks(root)
 	if e != nil {
 		return "", e
@@ -71,14 +75,14 @@ func ReadDisk(root, path string) ([]byte, error) {
 	if _, e := ValidatePath(root, path); e != nil {
 		return nil, e
 	}
-	info, e := os.Stat(path)
+	info, e := vfs.Stat(path)
 	if e != nil {
 		return nil, e
 	}
 	if info.Size() > maxOpenBytes {
 		return nil, errors.New("file is too large to open")
 	}
-	return os.ReadFile(path)
+	return vfs.ReadFileLimit(path, maxOpenBytes)
 }
 func (d *Document) Path() string              { return d.path }
 func (d *Document) Text() string              { return d.buf.String() }
@@ -112,6 +116,20 @@ func (d *Document) PrepareSave() (SaveRequest, error) {
 	return SaveRequest{d.Root, d.path, data, d.diskHash, snap, d.crlf}, nil
 }
 func WriteSave(r SaveRequest) error {
+	if c, rp, ok := remote.Lookup(r.Path); ok {
+		if _, e := ValidatePath(r.Root, r.Path); e != nil {
+			return e
+		}
+		info, data, e := c.ReadFileInfo(rp, maxOpenBytes)
+		if e != nil {
+			return e
+		}
+		if sha256.Sum256(data) != r.Expected {
+			return errors.New("remote file changed; save refused")
+		}
+		_, e = c.WriteFileIf(rp, r.Data, info.Stamp())
+		return e
+	}
 	current, e := ReadDisk(r.Root, r.Path)
 	if e != nil {
 		return e
@@ -138,7 +156,7 @@ func (d *Document) ObserveDisk(data []byte, readErr error, force bool) error {
 		return nil
 	}
 	if readErr != nil {
-		d.Missing = os.IsNotExist(readErr)
+		d.Missing = errors.Is(readErr, os.ErrNotExist)
 		d.Conflict = true
 		return readErr
 	}

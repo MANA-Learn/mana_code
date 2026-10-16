@@ -1,7 +1,7 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/remote/fs.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: atomic guarded writes; see UPSTREAM.md.
 
 package remote
 
@@ -301,11 +301,8 @@ exec ` + read + ` -- "$1"`
 }
 
 // WriteFile writes data to a file of the host, and returns what stat says
-// of it then. data goes whole to a file beside the host's temporary ones
-// first, and is copied into the file only once it is all there, so that
-// a connection lost on the way leaves the file as it was. Copied rather
-// than renamed in place, the file keeps its owner, mode, links and
-// attributes, as the editors of a terminal keep them.
+// of it then. A sibling temporary file preserves existing permissions and
+// is renamed only after all bytes arrive. Symlinks are refused.
 func (c *Conn) WriteFile(p string, data []byte) (*FileInfo, error) {
 	return c.WriteFileIf(p, data, "")
 }
@@ -319,20 +316,24 @@ const changedMark = "mayoi: changed since read"
 
 // WriteFileIf writes a file as WriteFile does, unless the file there no
 // longer has the Stamp stamp, which fails with ErrChanged and leaves it
-// as it is: the check and the write are one round trip. An empty stamp,
-// or a file not there, writes as WriteFile does.
+// as it is: the check and the write are one round trip. A deleted file
+// conflicts too. An empty stamp writes as WriteFile does.
 func (c *Conn) WriteFileIf(p string, data []byte, stamp string) (*FileInfo, error) {
 	st := c.Info().statCmd(true)
-	script := `if [ -n "$3" ] && [ -e "$1" ]; then
-  cur=$(` + st + ` -- "$1" | sed -n '1s/^\([^ ]* [^ ]*\) .*/\1/p')
-  if [ "$cur" != "$3" ]; then cat > /dev/null; echo "` + changedMark + `" >&2; exit 3; fi
-fi
-t=$(mktemp "${TMPDIR:-/tmp}/mayoi.XXXXXX") || exit 1
+	script := `test ! -L "$1" && test ! -d "$1" || exit 1
+t=$(mktemp "$(dirname -- "$1")/.mana-write.XXXXXX") || exit 1
 trap 'rm -f "$t"' EXIT
+if test -f "$1"; then cp -p "$1" "$t" || exit 1; fi
 cat > "$t" || exit 1
 n=$(wc -c < "$t")
-if [ $n -ne $2 ]; then echo "the file did not arrive whole" >&2; exit 1; fi
-cat "$t" > "$1" || exit 1
+if [ "$n" -ne "$2" ]; then echo "the file did not arrive whole" >&2; exit 1; fi
+if [ -n "$3" ]; then
+  if [ ! -f "$1" ]; then echo "` + changedMark + `" >&2; exit 3; fi
+  cur=$(` + st + ` -- "$1" | sed -n '1s/^\([^ ]* [^ ]*\) .*/\1/p')
+  if [ "$cur" != "$3" ]; then echo "` + changedMark + `" >&2; exit 3; fi
+fi
+test ! -L "$1" && test ! -d "$1" || exit 1
+mv -f -- "$t" "$1" || exit 1
 ` + st + ` -- "$1"
 `
 	out, err := c.Run(bytes.NewReader(data), script, p, strconv.Itoa(len(data)), stamp)

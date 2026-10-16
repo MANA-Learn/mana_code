@@ -11,6 +11,8 @@ import (
 	"image"
 	"io"
 	"mana/internal/mayoi/highlight"
+	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/vfs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -73,6 +75,13 @@ func safeDestination(root, path, dest string) string {
 	if root == "" || local == "" {
 		return ""
 	}
+	if remote.Is(root) {
+		resolved, e := vfs.ResolveUnder(root, local, false)
+		if e != nil {
+			return ""
+		}
+		return resolved
+	}
 	base, e := filepath.EvalSymlinks(root)
 	if e != nil {
 		return ""
@@ -101,6 +110,9 @@ func safeDestination(root, path, dest string) string {
 // baseline recorded in core.go. Smaller limits bound preview memory; oversized
 // images retain alt text rather than allocating a full image then downscaling.
 func readImage(path string) ([]byte, error) {
+	if remote.Is(path) {
+		return vfs.ReadFileLimit(path, 8<<20)
+	}
 	f, e := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if e != nil {
 		return nil, e

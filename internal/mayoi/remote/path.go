@@ -1,7 +1,7 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/remote/path.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: native virtual path separators on Windows; see UPSTREAM.md.
 
 // Package remote reaches folders on other machines over SSH, with the
 // system's ssh command and nothing installed on the other side: one
@@ -29,9 +29,9 @@ const prefix = "/ssh:"
 func Path(host, p string) string {
 	p = path.Clean("/" + p)
 	if p == "/" {
-		return prefix + host
+		return filepath.FromSlash(prefix + host)
 	}
-	return prefix + host + p
+	return filepath.FromSlash(prefix + host + p)
 }
 
 // Split returns the host of a remote path and the path on the host,

@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.6 验证原型**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览和基础 Vim，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.7 验证原型**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.6 原型](docs/images/prototype-0.6-markdown-vim.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.6 状态 |
+| 能力 | 0.7 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -40,11 +40,20 @@
 | 外部修改保护 | 干净文件自动刷新；脏缓冲冲突提示与保存校验；退出和回滚保护 |
 | Hunk 操作 | 未暂存 hunk 可 Stage / Revert；已暂存 hunk 可 Unstage；行内与左右视图共用 |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
+| Remote SSH | 系统 OpenSSH、配置别名、远程文件/终端/隔离会话、自动 diff、断线提醒与重连 |
 | 整组回退 | 预览、检查点、版本校验和撤销回退 |
 
-搜索替换、Remote SSH 和完整主题尚未完成，后续继续从 Mayoi 复用与适配。
+搜索替换和完整主题尚未完成，后续继续从 Mayoi 复用与适配。
 
-## 0.6 最新进展
+## 0.7 最新进展
+
+- 复用 Mayoi SSH/VFS：通过系统 OpenSSH 连接 Linux/macOS 主机，无需部署 MANA 服务。Windows 不依赖 ControlMaster，macOS/Linux 沿用连接复用。
+- 远程仓库使用独立 worktree，接入文件树、基础编辑、快速打开、全局搜索、Markdown/Vim、Ghostty 终端与三层 diff。
+- hunk stage/unstage/revert 和整组回退继续使用状态校验与本地恢复检查点；远程 hunk 使用独占 index 锁。
+- 断线点亮相关会话，保留脏缓冲；重连刷新状态，不自动重启 agent。远程 diff 每次读取结束后约 3 秒重查，本地继续使用文件事件。
+- 已增加真实 OpenSSH 回环自动测试；未配置外部主机，不宣称已完成外网 Linux/macOS 实机验收。
+
+## 0.6 已保留能力
 
 - 原生 Markdown 分栏实时预览：标题、列表/任务、引用、表格、代码高亮、行内样式和本地图片；显示当前缓冲，未保存也可预览。
 - 复用 Mayoi Vim 引擎：Normal / Insert / Visual / Visual Line、移动、操作符、文本对象、复制粘贴、撤销/重做和点重复；开关默认关闭，偏好保存在 editor.json。
@@ -54,13 +63,13 @@
 
 ## 平台与体积
 
-0.6 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
+0.7 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.9 MB | 原生自动验收通过 |
-| macOS | Apple Silicon | 约 18.4 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 19.5 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 20.0 MB | 原生自动验收通过 |
+| macOS | Apple Silicon | 约 18.5 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 19.6 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
@@ -83,7 +92,7 @@ Windows 下可使用构建脚本；跨平台执行脚本需要 PowerShell 7：
 .\scripts\run.ps1
 ```
 
-构建结果位于 `build/0.6/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
+构建结果位于 `build/0.7/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
 
 ```powershell
 .\scripts\build.ps1 -TargetOS darwin -Arch arm64
@@ -108,6 +117,14 @@ macOS 当前构建不是已签名、公证的 app 安装包。
 
 会话从仓库 HEAD 创建，主工作区未提交的文件不会自动带入。回退仅作用于受管会话目录，要求终端已退出且没有外部写入者。原型的文件大小、符号链接、子模块等限制见[验收说明](docs/prototype-acceptance.md)。
 
+## 连接 Remote SSH
+
+先在系统终端用 `ssh 别名` 配好密钥登录与主机指纹信任。点击顶部 **Remote SSH**，输入 `ssh://别名/绝对路径/仓库`，再点击 **Connect SSH project**。支持 `ssh://user@host:port/path`；别名按钮来自系统 SSH 配置。URL 不接受密码，MANA 不保存私钥。
+
+连接后点击 **New isolated session**，在远端安装并登录所选 agent CLI，再用 **Launch agent** 或 **Open shell**。命令使用远端 shell 语法。**Reconnect SSH** 恢复连接；**Disconnect SSH** 关闭本地 SSH 终端并保留编辑缓冲。重启应用后需手动重连。远程会话文件位于远端 `~/.cache/mana-code/<本地状态目录标识>/worktrees/`，会话元数据和恢复检查点留在本机。
+
+远程主机需要 POSIX shell、Git 和常用文件工具；本版不支持 Windows 远程主机。断线不能保证终止远端自行脱离终端的后台进程；回退前仍须停止所有写入者。传输中断可能留下本次操作的 index 锁或部分整组回退，保留本地检查点并按[验收说明](docs/prototype-acceptance.md)处理。
+
 ## 开发与测试
 
 ```sh
@@ -121,7 +138,7 @@ go vet ./...
 
 MANA 原创代码采用 [MIT](LICENSE) 许可证。Mayoi 的原始版权和许可原文保留在 [licenses/Mayoi-LICENSE.txt](licenses/Mayoi-LICENSE.txt)。导入 Mayoi 代码时保留原有声明，记录准确版本、来源路径和本地修改，不将上游贡献标为 MANA 原创。
 
-- [0.6 验证记录](docs/validation-0.6.md)
+- [0.7 验证记录](docs/validation-0.7.md)
 - [来源与迁移记录](UPSTREAM.md)
 - [第三方声明](THIRD_PARTY_NOTICES.md)
 - [第一期产品与开发方案](docs/project-plan.md)

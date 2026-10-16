@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/remote"
 	"strings"
 )
 
@@ -65,7 +66,7 @@ func (a *application) launchAgent(s *sessionView) {
 	}
 	a.job("Saving agent launch…", func() (func(), error) {
 		e := next.Save(a.store.Root)
-		return func() { a.agents = next; a.launch(s, shell(p.Command)) }, e
+		return func() { a.agents = next; a.launchCommand(s, p.Command) }, e
 	})
 }
 func (a *application) agentBar(c *ui.Context, s *sessionView) {
@@ -91,8 +92,8 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 			})
 			ui.Button(c, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
 			ui.PrimaryButton(c, "Launch agent").Disabled(a.busy || s.running).OnClick(func() { a.launchAgent(s) })
-			ui.Button(c, "Open shell").Disabled(a.busy || s.running).OnClick(func() { a.launch(s, shell("")) })
-			if strings.HasPrefix(s.data.Name, "Agent ") {
+			ui.Button(c, "Open shell").Disabled(a.busy || s.running).OnClick(func() { a.launchCommand(s, "") })
+			if strings.HasPrefix(s.data.Name, "Agent ") && !remote.Is(s.data.Dir) {
 				ui.Button(c, "Run demo agent").Disabled(a.busy || s.running).OnClick(func() {
 					cmd, e := a.demoCommand(s)
 					if e != nil {

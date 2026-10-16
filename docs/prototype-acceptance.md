@@ -1,8 +1,21 @@
-# MANA Code 0.6 原型验收
+# MANA Code 0.7 原型验收
 
-此版本新增复用 Mayoi 的 Markdown 原生预览和基础 Vim，保留 hunk stage / unstage / revert、全局搜索和左右 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
+## 0.7 Remote SSH 验收
 
-源码工作区中的程序位于 build/0.6/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.6；新版本沿用原型数据目录，可以打开原有会话。
+1. 本机需系统 OpenSSH。先在终端配置密钥登录、ssh-agent 和主机指纹信任，确保 `ssh 别名` 可登录 Linux/macOS 主机。MANA 数据连接使用 BatchMode，不弹密码输入，也不绕过主机校验。
+2. 点击 Remote SSH，输入 `ssh://别名/绝对路径/仓库`，点击 Connect SSH project。别名按钮来自 SSH 配置；也接受 `ssh://user@host:port/path`。不接受 URL 密码。目标必须是已有 Git 仓库。
+3. Files 打开、编辑和保存文件；Quick open、Search、Markdown preview、Vim 沿用本地操作。远程路径不可越界、进入 .git 或经过符号链接。干净文件自动重读，脏缓冲遇外部修改保留内容并拒绝覆盖。
+4. New isolated session 在远端创建 detached worktree。Launch agent / Open shell 通过 SSH 在该目录运行；所选 CLI 必须在远端安装并登录，配置命令使用远端 shell 语法。内置本地 demo agent 不在远端提供。
+5. 修改会话文件，确认后台自动 diff、行内/左右视图与三层 diff。远程每次读取结束后约 3 秒重查，本地仍由文件事件触发；网络较慢会增加延迟。停止所有写入者后，测试 hunk Stage/Unstage/Revert、整组回退和 Undo，源仓库与另一会话不得改变。
+6. Disconnect SSH 关闭该主机的本地终端，保留脏缓冲。断线后相关会话产生提醒，变更操作必须拒绝；Reconnect SSH 重读状态与冲突。重启应用后需手动重连，不自动重启 agent。远端脱离终端的后台进程不保证终止。
+
+远程 worktree 位于 `~/.cache/mana-code/<本地状态目录标识>/worktrees/`，元数据、内容快照和恢复检查点在本机。移动本机状态目录会改变远端受管命名空间，勿手动迁移路径。回退不是跨 SSH 的事务：断线可能造成部分整组写入。保留状态目录中的 checkpoints；自动 Undo 只接受完全匹配的操作后状态，部分失败需人工恢复。hunk 写入前使用远端独占 index 锁，只清理自身 token 匹配的锁。断线导致清理失败时，状态栏给出锁与临时 index 路径；重连并确认所有写入者已停止后，核对锁内 token 与同名 `.mana-<token>` 临时文件，再人工处理，勿删除其他 Git 锁。
+
+按本轮约定仅用本机自动测试验收：系统 OpenSSH 连接临时密钥的回环 SSH 服务，Windows 以 Git Bash 模拟 POSIX 主机。该夹具覆盖协议与工作流，不等同于外部 Linux/macOS SSH 服务或交互 PTY 实机验收。测试不请求付费模型。
+
+此版本新增 Remote SSH，复用 Mayoi 的 SSH/VFS；保留 Markdown 原生预览和基础 Vim，保留 hunk stage / unstage / revert、全局搜索和左右 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
+
+源码工作区中的程序位于 build/0.7/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.7；新版本沿用原型数据目录，可以打开原有会话。
 
 ## 五分钟演示
 
@@ -46,7 +59,7 @@ Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可�
 5. 未保存内容的标签关闭会出现 Save / Discard buffer / Cancel；Save 保留标签以供确认，随后可再次关闭。关闭窗口会提醒未保存文件，可取消退出并逐个保存，或显式 Discard and quit。
 6. 有未保存缓冲或保存正在进行时，整组回滚和撤销回滚会被拒绝。先保存或关闭并丢弃对应会话的缓冲，再操作；其他工作区的脏缓冲不会阻止当前会话。
 
-本轮编辑已有的本地 UTF-8 常规文件，保留 CRLF；拒绝二进制、超过 64 MiB 的文件、Git 元数据和越界路径。新增/重命名文件、Save As、搜索替换、Remote SSH 留待后续迁移。未保存缓冲不跨进程持久化；窗口关闭有保护，进程异常终止尚无自动恢复。磁盘指纹检查拒绝已检测到的外部覆盖；没有对其他进程建立跨进程写锁，持续外部写入时需先停止写入者再解决冲突。
+本轮编辑已有的本地/远程 UTF-8 常规文件，保留 CRLF；拒绝二进制、超过 64 MiB 的文件、Git 元数据和越界路径。新增/重命名文件、Save As、搜索替换留待后续迁移。未保存缓冲不跨进程持久化；窗口关闭有保护，进程异常终止尚无自动恢复。磁盘指纹检查拒绝已检测到的外部覆盖；没有对其他进程建立跨进程写锁，持续外部写入时需先停止写入者再解决冲突。
 
 ## 保留的 agent 与自动 diff 验收
 
@@ -57,7 +70,7 @@ Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可�
 5. 通过 Configure 修改命令并保存，退出应用后重新打开，确认配置和会话选择保留。应用退出会结束终端，下一次点击 Launch agent 是重新启动 CLI，不是恢复之前的模型对话。
 6. 结束终端后回退整组，再撤销回退；两次操作之后 diff 均应自动更新。
 
-默认将约 180 ms 内的连续文件事件合并，持续写入时最长合并窗口约 900 ms，另加 Git 读取耗时。空闲时不轮询 Git；被 Git 忽略的依赖目录不会递归监听。Refresh diff 保留作手动重读入口。监听错误显示在会话路径下，保留上一次成功的 diff。
+默认将约 180 ms 内的连续文件事件合并，持续写入时最长合并窗口约 900 ms，另加 Git 读取耗时。本地空闲时不轮询 Git；被 Git 忽略的依赖目录不会递归监听。Refresh diff 保留作手动重读入口。监听错误显示在会话路径下，保留上一次成功的 diff。
 
 退出 agent 后如果 shell 仍在运行，输入 exit 结束 shell，才会开放回退按钮。原型不宣称能强制终止所有后代进程。手动启动的后台程序必须自行停止。
 
@@ -97,7 +110,7 @@ Get-Content $report
 
 原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
 
-此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.6/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
+此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH 外部主机、截图粘贴的真实 agent 兼容性与正式安装器尚未实机验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.7/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
 
 
 ## 0.6 hunk 操作验收

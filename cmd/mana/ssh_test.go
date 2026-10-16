@@ -1,0 +1,185 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/editor"
+	"mana/internal/mayoi/markdown"
+	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/vfs"
+	"mana/internal/sshtest"
+	"mana/internal/workspace"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
+	h := sshtest.Start(t)
+	root := h.Dir
+	for _, args := range [][]string{{"init"}, {"config", "user.name", "SSH test"}, {"config", "user.email", "ssh@mana.local"}, {"config", "core.autocrlf", "false"}} {
+		if _, e := workspace.Git(root, args...); e != nil {
+			t.Fatal(e)
+		}
+	}
+	file := filepath.Join(root, "README.md")
+	if _, e := vfs.WriteFile(file, []byte("# Remote acceptance\n"), 0644); e != nil {
+		t.Fatal(e)
+	}
+	for _, args := range [][]string{{"add", "."}, {"commit", "-m", "base"}} {
+		if _, e := workspace.Git(root, args...); e != nil {
+			t.Fatal(e)
+		}
+	}
+	store, e := workspace.New(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	q := make(chan func(), 4096)
+	a := &application{store: store, sshDialog: true, sshURL: remote.URL(root), dispatch: func(fn func()) { q <- fn }}
+	tt := ui.NewTester(a.view, 1440, 1000)
+	defer func() {
+		for _, f := range a.files {
+			f.close()
+		}
+		for _, v := range a.sshHosts {
+			v.unsubscribe()
+		}
+	}()
+	pump := func(until func() bool) {
+		t.Helper()
+		deadline := time.NewTimer(60 * time.Second)
+		defer deadline.Stop()
+		for !until() {
+			select {
+			case fn := <-q:
+				fn()
+				tt.Frame()
+			case <-deadline.C:
+				t.Fatal("SSH UI timed out: " + a.status)
+			}
+		}
+		tt.Frame()
+	}
+	if e := tt.Click("Connect SSH project"); e != nil {
+		t.Fatal(e)
+	}
+	pump(func() bool { return !a.busy })
+	if a.project != root {
+		t.Fatal("wrong connected project", a.project, a.status)
+	}
+	f := a.fileSpace()
+	pump(func() bool { return f.tree.Loaded(root) })
+	if e := tt.Click("README.md"); e != nil {
+		t.Fatal(e)
+	}
+	pump(func() bool { return f.active != nil })
+	d := f.active
+	a.openQuick()
+	pump(func() bool { return !f.indexing })
+	a.quickOpen = false
+	a.openSearch()
+	f.search.options.Query = "acceptance"
+	a.scheduleSearch(f)
+	pump(func() bool { return !f.search.running })
+	if len(f.search.result.Files) != 1 {
+		t.Fatal("remote search failed", f.search.err)
+	}
+	a.showSearch = false
+	d.SetText("# Saved remote document\n")
+	a.saveFile(f, d)
+	pump(func() bool { return !d.Saving })
+	data, e := vfs.ReadFile(file)
+	if e != nil || d.Dirty() || string(data) != d.Text() {
+		t.Fatal("remote save", e, a.status)
+	}
+	p := markdown.Parse(d.Text(), file, root, nil, func() bool { return true })
+	if !strings.Contains(p.Text(), "Saved remote document") {
+		t.Fatal("remote markdown")
+	}
+	d.SetText("# Unsaved buffer\n")
+	if _, e = vfs.WriteFile(file, []byte("# Agent wrote this\n"), 0644); e != nil {
+		t.Fatal(e)
+	}
+	a.checkDisk(f, d, false)
+	pump(func() bool { return d.Conflict })
+	if d.Text() != "# Unsaved buffer\n" {
+		t.Fatal("remote change discarded dirty buffer")
+	}
+	_, raw, _ := remote.Split(file)
+	info, _, e := h.Conn.ReadFileInfo(raw, 1024)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = h.Conn.Run(nil, `rm -f -- "$1"`, raw); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = h.Conn.WriteFileIf(raw, []byte("stale save"), info.Stamp()); !errors.Is(e, remote.ErrChanged) {
+		t.Fatal("deleted file recreated", e)
+	}
+	if _, e = editor.ValidatePath(root, filepath.Join(root, ".git", "config")); e == nil {
+		t.Fatal("Git metadata editable")
+	}
+	if _, e = h.Conn.Run(nil, `MSYS=winsymlinks:nativestrict ln -s "$HOME" "$1/link"`, remoteRaw(root)); e != nil {
+		if runtime.GOOS != "windows" {
+			t.Fatal(e)
+		}
+		t.Log("Windows fixture cannot create native symlinks; POSIX CI covers this case")
+	} else if _, e = editor.ValidatePath(root, filepath.Join(root, "link", "config")); e == nil {
+		t.Fatal("symlink escape accepted")
+	}
+	h.Conn.Disconnect()
+	pump(func() bool { return a.sshHosts[h.Conn.Host].state == remote.Offline })
+	if d.Text() != "# Unsaved buffer\n" {
+		t.Fatal("disconnect lost buffer")
+	}
+	a.reconnectSSH(h.Conn.Host)
+	pump(func() bool { return !a.busy })
+	if !h.Conn.Connected() || d.Text() != "# Unsaved buffer\n" {
+		t.Fatal("reconnect lost buffer", a.status)
+	}
+	if _, e = vfs.WriteFile(filepath.Join(root, ".mana-terminal-marker"), []byte("marker"), 0644); e != nil {
+		t.Fatal(e)
+	}
+	argv := h.Conn.TerminalRun(remoteRaw(root), `test -f .mana-terminal-marker || exit 9; printf 'MANA_SSH_TERMINAL\007'; exit 0`)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	out, e := exec.CommandContext(ctx, argv[0], argv[1:]...).CombinedOutput()
+	if runtime.GOOS == "windows" {
+		drive := strings.Split(remoteRaw(root), "/")[1]
+		out = []byte(strings.ReplaceAll(string(out), strings.ToUpper(drive)+":/", "/"+drive+"/"))
+	}
+	if e != nil || !strings.Contains(string(out), "MANA_SSH_TERMINAL\a") {
+		t.Fatalf("remote terminal %q %v", out, e)
+	}
+	argv = h.Conn.TerminalRun(remoteRaw(root)+"/missing", `echo WRONG_DIRECTORY`)
+	out, e = exec.CommandContext(ctx, argv[0], argv[1:]...).CombinedOutput()
+	if e == nil || strings.Contains(string(out), "WRONG_DIRECTORY") {
+		t.Fatalf("terminal fell back to wrong directory %q %v", out, e)
+	}
+	isolated, e := store.Create(root, "remote auto diff")
+	if e != nil {
+		t.Fatal(e)
+	}
+	a.watchContext, a.stopWatch = context.WithCancel(context.Background())
+	defer a.stopWatch()
+	s := a.addSession(isolated)
+	defer s.monitor.Close()
+	pump(func() bool { return s.watchRevision > 0 && s.diffError == "" })
+	if _, e = vfs.WriteFile(filepath.Join(isolated.Dir, "README.md"), []byte("# Automated remote agent change\n"), 0644); e != nil {
+		t.Fatal(e)
+	}
+	pump(func() bool { return strings.Contains(s.diff, "Automated remote agent change") })
+	a.selected = nil
+	h.Conn.Disconnect()
+	pump(func() bool { return s.attention > 0 })
+	if d.Text() != "# Unsaved buffer\n" {
+		t.Fatal("background disconnect lost dirty buffer")
+	}
+}
+
+func remoteRaw(p string) string { _, raw, _ := remote.Split(p); return raw }

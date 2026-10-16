@@ -11,7 +11,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/highlight"
 	"mana/internal/mayoi/vfs"
-	"os"
 	"path/filepath"
 	"unicode/utf8"
 )
@@ -67,14 +66,14 @@ func (d *editor) selectRange(start, end int, _ bool) { d.pending = &[2]int{start
 
 // readDocument reads a file into a document.
 func readDocument(id int, path string, notify func()) (*document, error) {
-	info, err := os.Stat(path)
+	info, err := vfs.Stat(path)
 	if err != nil {
 		return nil, err
 	}
 	if info.Size() > maxOpenBytes {
 		return nil, errors.New("file is too large to open")
 	}
-	data, err := os.ReadFile(path)
+	data, err := vfs.ReadFileLimit(path, maxOpenBytes)
 	if err != nil {
 		return nil, err
 	}
