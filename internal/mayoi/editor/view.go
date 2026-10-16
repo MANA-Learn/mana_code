@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/highlight"
+	"mana/internal/mayoi/theme"
 	"runtime"
 )
 
@@ -26,12 +27,31 @@ func codeFont() string {
 }
 
 func (d *Document) View(c *ui.Context) {
+	if d.font.charW == 0 {
+		d.Configure(d.style, nil)
+	}
+	p := d.pal
+	if p == nil {
+		p = theme.For("", c.Theme().Dark)
+	}
+	f := d.font
+	lineHeight := f.lineH
 	d.vimEngine.services = c.Services()
 	edited := d.buf.Version() != d.hist.snap.Version()
 	d.observe()
 	snap := d.buf.Snapshot()
-	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(ui.Hex("#111923")).Children(func() {
-		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(codeFont()).FontSize(13).FixedLineHeight(lineHeight).TextColor(ui.Hex("#d9e2ef")).FillHeight().Padding(8, 24, 8, 58).NoWrap()
+	gutterW := f.gutterWidth(snap.LineCount())
+	g := geometry{lineH: lineHeight, n: snap.LineCount()}
+	if d.style.WordWrap {
+		g.lines = &d.lines
+	}
+	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(p.Editor).Children(func() {
+		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(f.family).FontSize(f.size).FontWeight(f.weight).FontFeatures(f.featureList()...).FixedLineHeight(lineHeight).TextColor(p.Text).FillHeight().Padding(8, 24, 8, gutterW)
+		if d.style.WordWrap {
+			area.Wrap().TrackLines(&d.lines)
+		} else {
+			area.NoWrap()
+		}
 		area.ReadOnly(d.locked() || d.vimEnabled && d.vim.mode != vimInsert)
 		area.HandleInput(func(ev ui.InputEvent) bool {
 			if d.locked() {
@@ -74,13 +94,17 @@ func (d *Document) View(c *ui.Context) {
 		area.TrackScroll(&d.vscroll)
 		rect := d.hscroll.Bounds(c)
 		d.vim.viewH = rect.H
-		first := max(0, int(d.vscroll.Y/lineHeight)-1)
-		last := min(snap.LineCount()-1, first+int(rect.H/lineHeight)+4)
+		first := max(0, g.at(max(0, d.vscroll.Y-8))-1)
+		last := min(snap.LineCount()-1, g.at(max(0, d.vscroll.Y+rect.H-8))+4)
 		for i := first; i <= last; i++ {
 			s, e := snap.LineRange(i)
 			d.widest = max(d.widest, columns(snap.Slice(s, min(e, s+12000))))
 		}
-		area.Width(max(rect.W, 58+float32(d.widest)*8+24))
+		if d.style.WordWrap {
+			area.Width(rect.W)
+		} else {
+			area.Width(max(rect.W, gutterW+float32(d.widest)*f.charW+24))
+		}
 		if d.hl != nil {
 			d.hl.Request(snap, first, last)
 			var ranges []ui.TextRange
@@ -88,33 +112,42 @@ func (d *Document) View(c *ui.Context) {
 				s, e := snap.LineRange(i)
 				text := snap.Slice(s, e)
 				for _, token := range d.hl.Line(i, text) {
-					ranges = append(ranges, ui.TextRange{Start: s + token.Start, End: s + token.End, Color: tokenColor(token.Kind)})
+					ranges = append(ranges, ui.TextRange{Start: s + token.Start, End: s + token.End, Color: p.Syntax[token.Kind]})
 				}
 			}
 			area.TextRanges(ranges...)
 		}
+		palette := p
 		area.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if d.vimEnabled && d.vim.mode != vimInsert && d.vscroll.Focused(c) {
 				at := vimCursor(d.editor, snap)
 				line := snap.LineAt(at)
 				start, end := snap.LineRange(line)
 				if at-start < 12000 {
-					font := ui.Font{Family: codeFont(), Size: 13}
-					x, _ := ui.ShapeText(snap.Slice(start, at), font, 0).Size()
+					font := f.font()
+					row, startRow := 0, start
+					if g.lines != nil {
+						row = g.row(line, at-start)
+						offsets := g.lines.Rows(line)
+						if row < len(offsets) {
+							startRow += offsets[row]
+						}
+					}
+					x, _ := ui.ShapeText(snap.Slice(startRow, at), font, 0).Size()
 					w := float32(8)
 					if at < end {
-						next, _ := ui.ShapeText(snap.Slice(start, at+1), font, 0).Size()
+						next, _ := ui.ShapeText(snap.Slice(startRow, at+1), font, 0).Size()
 						w = max(next-x, 2)
 					}
-					p.Stroke(ui.Rect{X: r.X + 58 + x, Y: r.Y + 8 + float32(line)*lineHeight - d.vscroll.Y, W: w, H: lineHeight}, ui.Hex("#8fdfc4"), 0, 1)
+					p.Stroke(ui.Rect{X: r.X + gutterW + x, Y: r.Y + 8 + g.top(line) + float32(row)*lineHeight - d.vscroll.Y, W: w, H: lineHeight}, palette.Accent, 0, 1)
 				}
 			}
 			for i := first; i <= last; i++ {
-				y := r.Y + 8 + float32(i)*lineHeight - d.vscroll.Y
+				y := r.Y + 8 + g.top(i) - d.vscroll.Y
 				if y+lineHeight < r.Y || y > r.Y+r.H {
 					continue
 				}
-				p.Text(r.X+8, y, fmt.Sprintf("%4d", i+1), 11, ui.Hex("#8795aa"))
+				p.Text(r.X+8, y, fmt.Sprintf("%4d", i+1), max(9, f.size-2), palette.Gutter)
 			}
 		})
 	})

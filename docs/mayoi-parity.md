@@ -1,0 +1,150 @@
+# Mayoi 固定基线对照清单
+
+基线：sorrycc/Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。当前开发目标是全部用户功能与可测性能对齐，保留 MANA 会话隔离、自动 diff、Remote SSH 与回滚保护。尚未达到完整基线，不发起逐版本验收。
+
+本清单按基线 `cmd/mayoi/commands.go` 的命令逐项登记；复用基础算法不等于已经接入完整交互。“已接入”仍须在本轮回归、原生运行及平台 CI 中验证。平台实机能力与自动测试分开记录。
+
+## 命令对照
+
+| 命令 | 基线能力 | 当前状态 |
+| --- | --- | --- |
+| `file.new` | New File | 待迁移 |
+| `file.openFolder` | Open Folder… | 部分接入，需补齐 |
+| `file.openFolderWindow` | Open Folder in New Window… | 待迁移 |
+| `file.openRecent` | Open Recent… | 部分接入，需补齐 |
+| `file.clearRecent` | Clear Recently Opened | 待迁移 |
+| `remote.connect` | Connect to Host… | 已接入，继续验证 |
+| `remote.openFolder` | Open Remote Folder… | 部分接入，需补齐 |
+| `remote.reconnect` | Reconnect to Host | 已接入，继续验证 |
+| `remote.disconnect` | Disconnect from Host | 已接入，继续验证 |
+| `remote.forwardPort` | Forward a Port… | 待迁移 |
+| `file.save` | Save | 已接入，继续验证 |
+| `file.saveAs` | Save As… | 待迁移 |
+| `file.saveAll` | Save All | 待迁移 |
+| `file.autoSave` | Auto Save | 已接入，继续验证 |
+| `file.settings` | Open Settings | 已接入，继续验证 |
+| `file.keybindings` | Open Keyboard Shortcuts | 待迁移 |
+| `file.copyPath` | Copy Path of Active File | 待迁移 |
+| `file.copyRelativePath` | Copy Relative Path of Active File | 待迁移 |
+| `file.close` | Close Tab | 已接入，继续验证 |
+| `file.reopenClosed` | Reopen Closed Tab | 待迁移 |
+| `file.closeFolder` | Close Folder | 待迁移 |
+| `file.closeProject` | Close Project | 待迁移 |
+| `file.installCLI` | Install 'mayoi' Command | 待迁移 |
+| `file.uninstallCLI` | Uninstall 'mayoi' Command | 待迁移 |
+| `edit.undo` | Undo | 已接入，继续验证 |
+| `edit.redo` | Redo | 已接入，继续验证 |
+| `edit.find` | Find | 待迁移 |
+| `edit.replace` | Replace | 待迁移 |
+| `edit.findNext` | Find Next | 待迁移 |
+| `edit.findPrev` | Find Previous | 待迁移 |
+| `edit.findInFiles` | Find in Files | 已接入，继续验证 |
+| `edit.replaceInFiles` | Replace in Files | 待迁移 |
+| `sel.comment` | Toggle Line Comment | 已接入，继续验证 |
+| `sel.indent` | Indent Lines | 待迁移 |
+| `sel.outdent` | Outdent Lines | 待迁移 |
+| `sel.moveUp` | Move Line Up | 已接入，继续验证 |
+| `sel.moveDown` | Move Line Down | 已接入，继续验证 |
+| `sel.copyUp` | Copy Line Up | 已接入，继续验证 |
+| `sel.copyDown` | Copy Line Down | 已接入，继续验证 |
+| `sel.deleteLine` | Delete Line | 待迁移 |
+| `sel.lineBelow` | Insert Line Below | 待迁移 |
+| `sel.lineAbove` | Insert Line Above | 待迁移 |
+| `sel.line` | Select Line | 待迁移 |
+| `sel.indentTabs` | Indent Using Tabs | 待迁移 |
+| `sel.indent2` | Indent Using 2 Spaces | 待迁移 |
+| `sel.indent4` | Indent Using 4 Spaces | 待迁移 |
+| `sel.indent8` | Indent Using 8 Spaces | 待迁移 |
+| `sel.camelCase` | Transform to Camel Case | 待迁移 |
+| `sel.sortAsc` | Sort Lines Ascending | 待迁移 |
+| `sel.sortDesc` | Sort Lines Descending | 待迁移 |
+| `go.bracket` | Go to Bracket | 待迁移 |
+| `go.quickOpen` | Quick Open… | 已接入，继续验证 |
+| `go.commands` | Command Palette… | 待迁移 |
+| `go.line` | Go to Line… | 已接入，继续验证 |
+| `go.symbol` | Go to Symbol… | 待迁移 |
+| `go.nextTab` | Next Tab | 待迁移 |
+| `go.prevTab` | Previous Tab | 待迁移 |
+| `go.nextProject` | Next Project | 待迁移 |
+| `go.prevProject` | Previous Project | 待迁移 |
+| `view.sidebar` | Toggle Sidebar | 待迁移 |
+| `view.sidebarRight` | Sidebar on Right | 待迁移 |
+| `view.explorer` | Explorer | 部分接入，需补齐 |
+| `view.search` | Search | 已接入，继续验证 |
+| `view.scm` | Source Control | 部分接入，需补齐 |
+| `git.commit` | Commit | 待迁移 |
+| `git.commitPush` | Commit & Push | 待迁移 |
+| `git.amend` | Amend Last Commit | 待迁移 |
+| `git.openChanges` | Open Changes | 部分接入，需补齐 |
+| `git.openAllChanges` | Open All Changes | 部分接入，需补齐 |
+| `git.nextChange` | Next Change | 已接入，继续验证 |
+| `git.prevChange` | Previous Change | 已接入，继续验证 |
+| `git.showChange` | Show Change | 待迁移 |
+| `git.revertChange` | Revert Change | 已接入，继续验证 |
+| `git.stageChange` | Stage Change | 已接入，继续验证 |
+| `git.stageFile` | Stage File | 待迁移 |
+| `git.unstageFile` | Unstage File | 待迁移 |
+| `git.stageAll` | Stage All Changes | 待迁移 |
+| `git.undoCommit` | Undo Last Commit | 待迁移 |
+| `git.continue` | Continue Merge, Rebase or Cherry-Pick | 待迁移 |
+| `git.abort` | Abort Merge, Rebase or Cherry-Pick… | 待迁移 |
+| `git.switchBranch` | Switch Branch… | 待迁移 |
+| `git.createBranch` | Create Branch… | 待迁移 |
+| `git.blame` | Inline Blame | 待迁移 |
+| `git.fetch` | Fetch | 待迁移 |
+| `git.pull` | Pull | 待迁移 |
+| `git.push` | Push | 待迁移 |
+| `git.refresh` | Refresh Source Control | 待迁移 |
+| `review.comment` | Add Review Comment | 待迁移 |
+| `review.next` | Go to Next Review Comment | 待迁移 |
+| `review.previous` | Go to Previous Review Comment | 待迁移 |
+| `review.copy` | Copy Review Comments | 待迁移 |
+| `review.send` | Send Review Comments to Terminal | 待迁移 |
+| `review.clear` | Clear Review Comments | 待迁移 |
+| `view.terminal` | Toggle Terminal | 部分接入，需补齐 |
+| `view.newTerminal` | New Terminal | 部分接入，需补齐 |
+| `view.terminalTab` | New Terminal in Editor Area | 部分接入，需补齐 |
+| `view.terminalMove` | Move Terminal to Editor Area or Panel | 已接入，继续验证 |
+| `view.terminalLockRight` | Move Terminal to Locked Right Column | 待迁移 |
+| `view.lockColumn` | Toggle Column Lock | 待迁移 |
+| `view.splitRight` | Split Right | 待迁移 |
+| `view.nextColumn` | Focus Next Column | 待迁移 |
+| `view.prevColumn` | Focus Previous Column | 待迁移 |
+| `view.moveTabNext` | Move Tab to Next Column | 待迁移 |
+| `view.moveTabPrev` | Move Tab to Previous Column | 待迁移 |
+| `view.wordWrap` | Word Wrap | 已接入，继续验证 |
+| `view.vim` | Vim Mode | 已接入，继续验证 |
+| `view.projectTabs` | Project Tabs | 部分接入，需补齐 |
+| `view.projectIcons` | Project Icons | 待迁移 |
+| `view.wordWrapTab` | Toggle Word Wrap in Tab | 待迁移 |
+| `view.togglePreview` | Toggle Preview | 已接入，继续验证 |
+| `view.zoomIn` | Zoom In | 待迁移 |
+| `view.zoomOut` | Zoom Out | 待迁移 |
+| `view.zoomReset` | Reset Zoom | 待迁移 |
+| `view.appearance.system` | System | 已接入，继续验证 |
+| `view.appearance.light` | Light | 已接入，继续验证 |
+| `view.appearance.dark` | Dark | 已接入，继续验证 |
+| `view.theme.mayoi` | Mayoi | 已接入，继续验证 |
+| `view.theme.matrix` | The Matrix | 已接入，继续验证 |
+| `view.theme.claude` | Claude | 已接入，继续验证 |
+| `view.theme.qoder` | Qoder | 已接入，继续验证 |
+
+## 命令之外的功能与运行约束
+
+- 文件树上下文菜单、拖放、文件/文件夹创建重命名删除、文件复制与剪贴板。
+- 文本输入、中文/日文 IME、CRLF、长行、大文件、撤销分组、装饰层、Tab 与字体几何。
+- 图片/SVG 预览、Markdown GFM、分栏、预览缓存与后台取消。
+- 项目和终端标签、拖动/分栏/布局恢复、待处理通知与审阅评论持久化。
+- Git 变更树、文件/全仓库暂存、提交/历史/分支/图、冲突与操作中的状态。
+- Remote SSH 目录选择、端口转发、文件传输、断线与重连；Windows 客户端额外适配。
+- 终端截图粘贴、剪贴板权限、快捷键透传、不同 shell 与远程终端行为。
+- 命令行入口、多窗口与单窗口项目组织、原生菜单、快捷键自定义和设置热加载。
+- 发行版更新入口须指向 MANA，不能继承 Mayoi 发布或品牌；不导入未经单独核实授权的素材。
+
+## 性能基线
+
+固定相同 Go 版本、设备与输入，分别测量上游和 MANA：100k 文件 fuzzy、索引/搜索、大文件首次打开、编辑/滚动、diff 构建/滚动、Markdown 预览、远程往返、启动到可交互、空闲 CPU/内存、多终端内存及完整安装体积。原生 GUI 性能不能仅由 headless 或交叉编译结果替代。
+
+## 连续推进顺序
+
+主题/设置与视觉一致性 → 查找替换/命令面板/文件管理 → Git 与审阅 → 分栏/终端/远程扩展 → 快捷键/布局恢复/CLI → 全清单回归和性能优化。每批完成测试、来源记录与推送，继续下一批，不等待用户逐版本确认。

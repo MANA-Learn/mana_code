@@ -20,3 +20,5 @@ Prototype 0.7 exposes the imported Mayoi SSH/VFS with Windows transport, guarded
 - Mayoi: https://github.com/sorrycc/Mayoi/tree/119343b4458453c0a52f9bce8238fc5903cd9eff
 - Pinned MyGo fork: https://github.com/sorrycc/mygo/tree/f58e5a0d8ba9
 - Ghostty: https://github.com/ghostty-org/ghostty/tree/befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028
+
+Prototype 0.8 additionally reuses Mayoi's palettes, settings storage/watching, font and wrap geometry, Matrix rain, autosave lifecycle and contrast tests. Original MIT notices and the exact pinned sources remain in UPSTREAM.md. No branding artwork was imported.

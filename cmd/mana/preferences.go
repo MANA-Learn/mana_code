@@ -21,6 +21,16 @@ func loadEditorPreferences(root string) (editorPreferences, error) {
 	return p, e
 }
 func (a *application) saveEditorPreferences() {
+	value := a.vimEnabled
+	a.ensureSettings()
+	p := a.settings.Prefs
+	p.Vim = value
+	if e := a.settings.PersistPrefs(p); e != nil {
+		a.vimEnabled = a.settings.Vim
+		a.status = "Editor settings: " + e.Error()
+		return
+	}
+	a.vimEnabled = value
 	if a.store != nil {
 		data, _ := json.MarshalIndent(editorPreferences{Vim: a.vimEnabled}, "", "  ")
 		path := filepath.Join(a.store.Root, "editor.json")
@@ -29,9 +39,7 @@ func (a *application) saveEditorPreferences() {
 			e = os.Rename(path+".tmp", path)
 		}
 		if e != nil {
-			a.vimEnabled = !a.vimEnabled
-			a.status = "Editor settings: " + e.Error()
-			return
+			a.status = "Legacy editor preference backup: " + e.Error()
 		}
 	}
 	for _, f := range a.files {

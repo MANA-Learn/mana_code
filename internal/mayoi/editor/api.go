@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/settings"
+	"mana/internal/mayoi/theme"
 	"mana/internal/mayoi/vfs"
 	"os"
 	"path/filepath"
@@ -30,6 +32,19 @@ type SaveRequest struct {
 }
 
 func (d *Document) SetReadOnly(value bool) { d.readOnly = value }
+
+func DefaultFont() string { return codeFont() }
+func (d *Document) Configure(p settings.Prefs, pal *theme.Palette) {
+	if p.FontSize == 0 {
+		p = settings.Default().Prefs
+		p.FontFamily = codeFont()
+	}
+	if !d.font.is(p) {
+		d.font = newFontMetrics(p)
+		d.widest = 0
+	}
+	d.style, d.pal = p, pal
+}
 
 func Open(root, path string, notify func()) (*Document, error) {
 	if _, e := ValidatePath(root, path); e != nil {

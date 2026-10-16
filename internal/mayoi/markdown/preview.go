@@ -12,6 +12,8 @@ import (
 	"io"
 	"mana/internal/mayoi/highlight"
 	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/settings"
+	"mana/internal/mayoi/theme"
 	"mana/internal/mayoi/vfs"
 	"maps"
 	"os"
@@ -150,7 +152,7 @@ func decodeImage(path string) (*ui.Bitmap, int, int, int64, error) {
 type palette struct {
 	mono                                                                                bool
 	text, muted, accent, editor, chrome, border, guideNow, fill, fillText, surfaceHover ui.Color
-	syntax                                                                              map[highlight.Kind]ui.Color
+	syntax                                                                              [highlight.Kinds]ui.Color
 }
 type style struct {
 	FontSize, LineHeight float32
@@ -165,9 +167,11 @@ type renderer struct {
 }
 
 func (p *Preview) View(c *ui.Context, open func(string)) {
-	r := renderer{open: open, settings: style{FontSize: 13, LineHeight: 1.6, FontFamily: "monospace", FontWeight: 400}, pal: palette{
-		text: ui.Hex("#d9e2ef"), muted: ui.Hex("#8795aa"), accent: ui.Hex("#8fdfc4"), editor: ui.Hex("#111923"), chrome: ui.Hex("#171e29"), border: ui.Hex("#334052"), guideNow: ui.Hex("#42556b"), fill: ui.Hex("#8fdfc4"), fillText: ui.Hex("#111923"), surfaceHover: ui.Hex("#273143"),
-		syntax: map[highlight.Kind]ui.Color{highlight.Keyword: ui.Hex("#bb9af7"), highlight.Type: ui.Hex("#bb9af7"), highlight.String: ui.Hex("#9ece6a"), highlight.Comment: ui.Hex("#73849a"), highlight.Number: ui.Hex("#e0af68"), highlight.Function: ui.Hex("#7aa2f7")},
+	p.ViewStyled(c, open, theme.For("", c.Theme().Dark), settings.Default().Prefs)
+}
+func (p *Preview) ViewStyled(c *ui.Context, open func(string), pal *theme.Palette, prefs settings.Prefs) {
+	r := renderer{open: open, settings: style{FontSize: prefs.FontSize, LineHeight: prefs.LineHeight, FontFamily: prefs.FontFamily, FontWeight: prefs.FontWeight, FontFeatures: prefs.FontFeatures}, pal: palette{
+		mono: pal.Mono, text: pal.Text, muted: pal.Muted, accent: pal.Accent, editor: pal.Editor, chrome: pal.Chrome, border: pal.Border, guideNow: pal.GuideNow, fill: pal.Fill, fillText: pal.FillText, surfaceHover: pal.SurfaceHover, syntax: pal.Syntax,
 	}}
 	r.markdownView(c, p, filepath.Base(p.path))
 }

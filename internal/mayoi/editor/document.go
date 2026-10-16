@@ -10,6 +10,8 @@ import (
 	"errors"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/highlight"
+	"mana/internal/mayoi/settings"
+	"mana/internal/mayoi/theme"
 	"mana/internal/mayoi/vfs"
 	"path/filepath"
 	"unicode/utf8"
@@ -39,6 +41,10 @@ type document struct {
 }
 type editor struct {
 	*document
+	font             fontMetrics
+	style            settings.Prefs
+	pal              *theme.Palette
+	lines            ui.TextLines
 	vim              vimState
 	vimEnabled       bool
 	vimEngine        vimEngine

@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.7 验证原型**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.8 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.6 原型](docs/images/prototype-0.6-markdown-vim.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.7 状态 |
+| 能力 | 0.8 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -41,11 +41,27 @@
 | Hunk 操作 | 未暂存 hunk 可 Stage / Revert；已暂存 hunk 可 Unstage；行内与左右视图共用 |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
 | Remote SSH | 系统 OpenSSH、配置别名、远程文件/终端/隔离会话、自动 diff、断线提醒与重连 |
+| 主题与设置 | Mayoi/Claude/Qoder 明暗与 Matrix，实时应用并持久化，JSON 热加载 |
 | 整组回退 | 预览、检查点、版本校验和撤销回退 |
 
-搜索替换和完整主题尚未完成，后续继续从 Mayoi 复用与适配。
+主题与基础设置已接入；搜索替换等其余基线能力持续迁移。完整对照见 [Mayoi 清单](docs/mayoi-parity.md)，尚未宣称全部功能和性能对齐。
 
-## 0.7 最新进展
+## 连续迁移进展
+
+按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.8 主题与设置
+
+- 复用 Mayoi、Claude、Qoder 的明暗调色板与 Matrix；界面、编辑器、diff、Markdown 和运行中的 Ghostty 终端共同切换。
+- 原生设置界面：字体/字号/字重/OpenType、行高、换行、Vim、自动保存、终端字体/复制、默认 diff 布局与减少动画。Ctrl/⌘ , 打开，Apply settings 生效并保存，settings.json 可热加载。
+- Matrix 欢迎页代码雨只在聚焦时运行，支持关闭动画并遵循系统减少动态效果偏好。
+- 自动保存沿用冲突校验；旧会话默认仍手动保存，迁移 editor.json 的 Vim 偏好，不改动 agent/会话/检查点格式。
+- 当前 Windows 完整目录约 20.2 MB。目标仍为约 20 MB；迁移期 CI 硬上限为 21 MB，包含所有库、资源和许可，不以压缩包大小代替安装体积。
+
+![Claude 明亮主题与自动换行](docs/images/prototype-0.8-light.png)
+![Matrix 欢迎页](docs/images/prototype-0.8-matrix.png)
+
+## 0.7 已保留能力
 
 - 复用 Mayoi SSH/VFS：通过系统 OpenSSH 连接 Linux/macOS 主机，无需部署 MANA 服务。Windows 不依赖 ControlMaster，macOS/Linux 沿用连接复用。
 - 远程仓库使用独立 worktree，接入文件树、基础编辑、快速打开、全局搜索、Markdown/Vim、Ghostty 终端与三层 diff。
@@ -63,11 +79,11 @@
 
 ## 平台与体积
 
-0.7 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
+0.8 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 20.0 MB | 原生自动验收通过 |
+| Windows | x64 | 约 20.2 MB | 原生自动验收通过 |
 | macOS | Apple Silicon | 约 18.5 MB | 交叉编译通过，待实机验收 |
 | Linux | x64 | 约 19.6 MB | 交叉编译通过，待实机验收 |
 
@@ -92,7 +108,7 @@ Windows 下可使用构建脚本；跨平台执行脚本需要 PowerShell 7：
 .\scripts\run.ps1
 ```
 
-构建结果位于 `build/0.7/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
+构建结果位于 `build/0.8/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
 
 ```powershell
 .\scripts\build.ps1 -TargetOS darwin -Arch arm64
@@ -138,7 +154,7 @@ go vet ./...
 
 MANA 原创代码采用 [MIT](LICENSE) 许可证。Mayoi 的原始版权和许可原文保留在 [licenses/Mayoi-LICENSE.txt](licenses/Mayoi-LICENSE.txt)。导入 Mayoi 代码时保留原有声明，记录准确版本、来源路径和本地修改，不将上游贡献标为 MANA 原创。
 
-- [0.7 验证记录](docs/validation-0.7.md)
+- [0.8 验证记录](docs/validation-0.8.md)
 - [来源与迁移记录](UPSTREAM.md)
 - [第三方声明](THIRD_PARTY_NOTICES.md)
 - [第一期产品与开发方案](docs/project-plan.md)

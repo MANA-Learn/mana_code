@@ -1326,7 +1326,10 @@ func (a *vimEngine) vimNormalRun(d *editor, c vimCmd, next vimMode) {
 // cursor with it.
 func (a *vimEngine) vimScroll(d *editor, snap ui.TextSnapshot, cur int, key string, count int) {
 	v := &d.vim
-	lineH := lineHeight
+	lineH := d.font.lineH
+	if lineH == 0 {
+		lineH = lineHeight
+	}
 	if lineH <= 0 {
 		return
 	}

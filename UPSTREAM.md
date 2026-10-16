@@ -4,6 +4,22 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.8 主题与基础设置
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，原始 MIT 版权和许可证保留。
+
+| MANA 路径 | Mayoi 原始路径 | 适配与验证 |
+| --- | --- | --- |
+| internal/mayoi/theme/palette.go、apply.go | cmd/mayoi/theme.go 调色板/derive/paletteFor/themeSource/applyTheme；panel.go termTheme | 导出字段和选择器、应用当前 context；固定 Hex 色改为等值 RGB，减少初始化解析；未导入品牌素材 |
+| internal/mayoi/theme/upstream_test.go | cmd/mayoi/theme_test.go contrast/TestButtonContrast | 保留全部主题的按钮/正文对比度测试主体，适配导出名 |
+| internal/mayoi/settings/ | internal/settings/settings.go、settings_test.go | 完整存储/迁移/热加载模型；增加显式保存错误返回、原子写、无效 JSON 加载保护、减少动画偏好和 Windows 路径归一；TestSessions 夹具改用平台分隔符 |
+| internal/mayoi/editor/font.go、geometry.go | cmd/mayoi/editor.go 字体度量；wrap.go geometry | 保留字体测量/Tab/行号与换行几何；接入独立 Document，动态字号和字重，更新 Vim 滚动行高 |
+| cmd/mana/rain.go | cmd/mayoi/rain.go | 保留算法，接入欢迎页、聚焦与减少动态效果控制 |
+| cmd/mana/autosave.go | cmd/mayoi/autosave.go 的延迟/版本校验/失焦保存生命周期 | 按 MANA 工作区隔离，复用既有冲突保护保存接口；关闭/丢弃缓冲不再自动写入，回滚锁与断线阻止写入 |
+| cmd/mana/settings.go 的 terminalFont | cmd/mayoi/panel.go termFont | 保留字号与字体回退规则，实时更新已有终端，不重启进程 |
+
+原生设置面板和旧 editor.json 的迁移接入为 MANA 新代码。Markdown 和两种 diff 使用主题调色板，设置单独存储，不改动 agent、会话和恢复检查点格式。完整基线差距按 `docs/mayoi-parity.md` 的 120 个原始命令继续推进；此批不代表已完成全部功能和性能对齐。
+
 0.7 的 `internal/mayoi/remote/transfer_test.go` 同步调整上游 `TestWriteFileIf`：保留无 stamp 创建文件测试；有 stamp 的文件被删除后必须返回 ErrChanged 且保持删除，匹配 MANA 的冲突保护。
 
 0.7 延续相同固定 commit，开放此前作为依赖保留的 SSH/VFS。`internal/mayoi/remote/{conn,fs,path}.go` 保留 MIT 头，新增 Windows 系统 OpenSSH（无 ControlMaster）、隐藏子进程、严格会话目录终端、系统分隔符虚拟路径及同目录原子写入/删除冲突校验。原始路径仍为上游 `internal/remote/`。POSIX 继续使用上游连接复用与 framed shell 协议。

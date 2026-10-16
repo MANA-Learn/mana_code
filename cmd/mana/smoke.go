@@ -26,6 +26,7 @@ func (a *application) smoke(report string) {
 		stage := 0
 		var finished atomic.Bool
 		var liveA, liveB bool
+		var liveTheme bool
 		var beforeA, beforeB, probe string
 		finish := func(result map[string]any) {
 			if finished.Swap(true) {
@@ -42,7 +43,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
+			finish(map[string]any{"theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -96,6 +97,23 @@ func (a *application) smoke(report string) {
 					a.launchAgent(y)
 					stage = 2
 				case 2:
+					if !liveTheme && x.term != nil && y.term != nil && x.running && y.running {
+						first, second := x.term, y.term
+						p := a.settings.Prefs
+						p.Theme = "claude"
+						p.FontSize = 14
+						p.TerminalCopyOnSelect = true
+						if e := a.settings.PersistPrefs(p); e != nil {
+							fail(e)
+							return
+						}
+						a.applyPreferences()
+						if x.term != first || y.term != second || !x.running || !y.running {
+							fail(fmt.Errorf("settings restarted live terminals"))
+							return
+						}
+						liveTheme = true
+					}
 					if x.running && strings.Contains(x.diff, "Hello from agent A") {
 						liveA = true
 					}

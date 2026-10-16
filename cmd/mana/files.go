@@ -27,6 +27,7 @@ type fileWorkspace struct {
 	afterOpen       map[string]func(*editor.Document)
 	closed          bool
 	previews        map[*editor.Document]*markdownState
+	autoSave        map[*editor.Document]*autoSave
 }
 
 func (a *application) fileRoot() string {
@@ -61,6 +62,11 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	for _, s := range f.autoSave {
+		if s.timer != nil {
+			s.timer.Stop()
+		}
+	}
 	for _, m := range f.previews {
 		m.cancel()
 	}
@@ -319,6 +325,7 @@ func (a *application) fileView(c *ui.Context) {
 				}
 				d.SetReadOnly(a.hunkBusyRoot == f.root)
 				d.SetVim(a.vimEnabled)
+				d.Configure(a.settings.Prefs, a.pal)
 				m := f.previews[d]
 				if m != nil && m.enabled {
 					ui.Row(c).Grow(1).MinHeight(0).Children(func() {
@@ -377,7 +384,7 @@ func (a *application) quickView(c *ui.Context) {
 		}
 	}
 	ui.Overlay(c, func() {
-		back := ui.Column(c).Fill().Background(ui.Hex("#10151df0")).Padding(75, 100).Gap(8)
+		back := ui.Column(c).Fill().Background(a.pal.Editor.Alpha(0.98)).Padding(75, 100).Gap(8)
 		if back.OverlayShortcut(0, ui.KeyEscape) {
 			a.quickOpen = false
 		}

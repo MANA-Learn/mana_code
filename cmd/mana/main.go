@@ -19,6 +19,8 @@ import (
 	"mana/internal/changes"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/review"
+	"mana/internal/mayoi/settings"
+	"mana/internal/mayoi/theme"
 	"mana/internal/workspace"
 )
 
@@ -52,6 +54,15 @@ type sessionView struct {
 	reviewBuild, reviewCursor int
 }
 type application struct {
+	settings                 *settings.Settings
+	settingsDraft            settings.Prefs
+	settingsOpen             bool
+	lastDiffLayout           string
+	layoutApplied            bool
+	stopSettings             func()
+	pal                      *theme.Palette
+	rain                     rainState
+	blurred                  bool
 	store                    *workspace.Store
 	win                      *mygo.Window
 	projects                 []string
@@ -145,7 +156,11 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.7", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.8", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.startSettingsWatch()
+		a.applyPreferences()
+		a.win.OnFocus(func() { a.blurred = false })
+		a.win.OnBlur(func() { a.blurred = true; a.autoSaveAll() })
 		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 		for _, s := range a.sessions {
 			a.startMonitor(s)
@@ -157,6 +172,9 @@ func main() {
 			}
 		})
 		a.win.OnClosed(func() {
+			if a.stopSettings != nil {
+				a.stopSettings()
+			}
 			for _, f := range a.files {
 				f.close()
 			}
@@ -235,6 +253,9 @@ func (a *application) addSession(s *workspace.Session) *sessionView {
 		a.agents = agent.Defaults()
 	}
 	v := &sessionView{data: s, hasBackup: s.Backup != "", agentID: a.agents.For(s.ID, s.Project).ID, diff: "Loading session changes…", message: "Stopped"}
+	if a.settings != nil {
+		v.reviewSplit = a.settings.DiffLayout == "split"
+	}
 	v.list.Key = func(row int) any {
 		if row >= 0 && row < len(v.rowKeys) {
 			return v.rowKeys[row]
@@ -298,6 +319,9 @@ func (a *application) create() {
 	})
 }
 func (a *application) launch(s *sessionView, command []string) {
+	a.ensureSettings()
+	prefs := a.settings.Prefs
+	prefs.FontFeatures = append([]string(nil), prefs.FontFeatures...)
 	if a.busy || s == nil || s.running {
 		return
 	}
@@ -315,7 +339,12 @@ func (a *application) launch(s *sessionView, command []string) {
 		if remote.Is(dir) {
 			dir = ""
 		}
+		copyOnSelect := terminal.CopyOnSelectNone
+		if prefs.TerminalCopyOnSelect {
+			copyOnSelect = terminal.CopyOnSelectClipboard
+		}
 		term, e := terminal.New(terminal.Options{Dir: dir, Command: command, Scrollback: 2 << 20,
+			Font: terminalFont(prefs), Theme: theme.For(prefs.Theme, false).Terminal(), DarkTheme: theme.For(prefs.Theme, true).Terminal(), CopyOnSelect: copyOnSelect,
 			OnKey: func(mods ui.Modifiers, key ui.Key) bool {
 				if key == ui.KeyF && mods == ui.Cmd|ui.Shift {
 					a.post(a.openSearch)
@@ -362,7 +391,12 @@ func (a *application) launch(s *sessionView, command []string) {
 				a.refreshSession(s)
 			}, nil
 		}
-		return func() { s.term = term; a.status = "Terminal started · " + s.data.Name; a.refreshSession(s) }, nil
+		return func() {
+			s.term = term
+			a.applyPreferences()
+			a.status = "Terminal started · " + s.data.Name
+			a.refreshSession(s)
+		}, nil
 	})
 }
 func shell(command string) []string {
@@ -494,12 +528,17 @@ func demoAgent(args []string) error {
 	return nil
 }
 func (a *application) view(c *ui.Context) {
+	a.applyPalette(c)
+	a.autoSaveTick()
 	frame := ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13)
 	if frame.OverlayShortcut(ui.Cmd, ui.KeyP) || frame.OverlayShortcut(ui.Ctrl, ui.KeyP) {
 		a.openQuick()
 	}
 	if frame.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyF) {
 		a.openSearch()
+	}
+	if frame.OverlayShortcut(ui.Cmd, ui.KeyComma) {
+		a.openSettings()
 	}
 	frame.Children(func() {
 		ui.Row(c).Height(66).Padding(18, 22).Gap(18).AlignItems(ui.Center).Children(func() {
@@ -510,6 +549,7 @@ func (a *application) view(c *ui.Context) {
 			ui.Button(c, "Next attention").OnClick(a.nextAttention)
 			ui.Button(c, "Open repository").Disabled(a.busy).OnClick(a.openProject)
 			ui.Button(c, "Remote SSH").Disabled(a.busy).OnClick(a.openSSH)
+			ui.Button(c, "Settings").OnClick(a.openSettings)
 			ui.PrimaryButton(c, "Create demo").Disabled(a.busy).OnClick(a.demo)
 		})
 		if a.quitPrompt {
@@ -522,6 +562,10 @@ func (a *application) view(c *ui.Context) {
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.sidebar(c)
 			ui.Column(c).Grow(1).MinWidth(0).Padding(18).Gap(12).Children(func() {
+				if a.settingsOpen {
+					a.settingsView(c)
+					return
+				}
 				a.sshDialogView(c)
 				a.sshStatus(c)
 				s := a.selected
@@ -530,7 +574,13 @@ func (a *application) view(c *ui.Context) {
 						a.fileView(c)
 						return
 					}
-					ui.Column(c).Fill().Center().Gap(16).Children(func() {
+					welcome := ui.Column(c).Fill().Center().Gap(16)
+					if a.settings.Theme == "matrix" {
+						welcome.Draw(func(pt *ui.Painter, r ui.Rect) {
+							a.drawRain(pt, r, a.blurred || a.settings.ReduceMotion || c.Preferences().ReduceMotion)
+						})
+					}
+					welcome.Children(func() {
 						ui.Text(c, "Your attention, in the right place.").FontSize(29).Bold()
 						ui.Text(c, "Open a repository or create the two-agent demo.").TextColor(muted)
 						ui.Text(c, "Isolated changes · real Ghostty terminals · reversible checkpoints").TextColor(accent)
@@ -558,7 +608,7 @@ func (a *application) view(c *ui.Context) {
 				})
 				if a.preview != nil {
 					p := a.preview
-					ui.Row(c).Background(ui.Hex("#372c21")).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Background(a.pal.Modified.Alpha(0.13)).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, fmt.Sprintf("%d files · recovery checkpoint will be saved", p.Files)).Grow(1).TextColor(amber)
 						ui.Button(c, "Cancel").OnClick(func() { a.preview = nil })
 						ui.Button(c, "Confirm · no external writers").Disabled(a.busy || s.running).OnClick(a.apply)
@@ -572,7 +622,7 @@ func (a *application) view(c *ui.Context) {
 					}
 				}
 				a.agentBar(c, s)
-				box := ui.Column(c.Key(s.data.ID + "-terminal")).Background(ui.Hex("#0c1017")).Radius(8).MinHeight(100)
+				box := ui.Column(c.Key(s.data.ID + "-terminal")).Background(a.pal.Panel).Radius(8).MinHeight(100)
 				if a.tabTerminal {
 					box.Grow(1)
 				} else {
@@ -589,7 +639,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.7  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.8  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -660,7 +710,7 @@ func (a *application) sidebar(c *ui.Context) {
 	})
 }
 func (a *application) diffView(c *ui.Context, s *sessionView) {
-	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(ui.Hex("#111923")).Radius(8).Padding(8).Children(func() {
+	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(a.pal.Editor).Radius(8).Padding(8).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
 			ui.Button(c, "Unified diff").OnClick(func() { s.reviewSplit = false })
 			ui.Button(c, "Side by side").OnClick(func() { s.reviewSplit = true })
@@ -713,12 +763,12 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			background := ui.Transparent
 			if strings.HasPrefix(line, "+") {
 				color = accent
-				background = ui.Hex("#142b27")
+				background = a.pal.Added.Alpha(0.13)
 			} else if strings.HasPrefix(line, "-") {
-				color = ui.Hex("#f39ba7")
-				background = ui.Hex("#302027")
+				color = a.pal.Removed
+				background = a.pal.Removed.Alpha(0.13)
 			} else if strings.HasPrefix(line, "@@") {
-				color = ui.Hex("#8eb8f0")
+				color = a.pal.Changed
 			}
 			ui.Row(c).MinHeight(20).Background(background).Padding(1, 8).Children(func() {
 				ui.Text(c, fmt.Sprintf("%4d", i+1)).Font("monospace").FontSize(11).TextColor(muted).Width(45)

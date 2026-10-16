@@ -67,7 +67,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 		a.buildReview(s)
 	}
 	model := s.reviewModel
-	ui.Column(c.Key(s.data.ID + ":split")).Grow(1).MinHeight(90).Gap(4).Background(ui.Hex("#111923")).Children(func() {
+	ui.Column(c.Key(s.data.ID + ":split")).Grow(1).MinHeight(90).Gap(4).Background(a.pal.Editor).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
 			label := "Session start  ←  →  Working tree · saved files"
 			if s.reviewMode == workspace.UnstagedView {
@@ -170,10 +170,10 @@ func (a *application) diffCell(c *ui.Context, file review.File, r review.Row, ol
 	color := ink
 	if r.Changed {
 		if old {
-			background = ui.Hex("#302027")
-			color = ui.Hex("#f39ba7")
+			background = a.pal.Removed.Alpha(0.13)
+			color = a.pal.Removed
 		} else {
-			background = ui.Hex("#142b27")
+			background = a.pal.Added.Alpha(0.13)
 			color = accent
 		}
 	}
@@ -212,7 +212,7 @@ func (a *application) diffCell(c *ui.Context, file review.File, r review.Row, ol
 				changed, _ := linediff.Words(text, compare)
 				at := 0
 				for _, span := range changed {
-					spans = append(spans, ui.Span{Text: text[at:span.Start], Color: color}, ui.Span{Text: text[span.Start:span.End], Color: ui.Hex("#ffffff"), Weight: 700})
+					spans = append(spans, ui.Span{Text: text[at:span.Start], Color: color}, ui.Span{Text: text[span.Start:span.End], Color: a.pal.Text, Weight: 700})
 					at = span.End
 				}
 				spans = append(spans, ui.Span{Text: text[at:], Color: color})
