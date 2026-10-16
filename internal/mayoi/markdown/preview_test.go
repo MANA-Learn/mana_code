@@ -27,7 +27,11 @@ func TestLocalResourcesStayInsideWorkspace(t *testing.T) {
 	os.WriteFile(outside, []byte("outside"), 0600)
 	os.Mkdir(filepath.Join(root, ".git"), 0700)
 	os.WriteFile(filepath.Join(root, ".git", "config"), []byte("private"), 0600)
-	if p := safeDestination(root, path, "/art.png"); p != filepath.Join(root, "art.png") {
+	want, e := filepath.EvalSymlinks(filepath.Join(root, "art.png"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if p := safeDestination(root, path, "/art.png"); p != want {
 		t.Fatal("root-relative image", p)
 	}
 	for _, dest := range []string{"https://example.com/art.png", "//example.com/a", "file:///tmp/a", "javascript:alert(1)", "data:image/png,abc", ".git/config", outside, "../secret.png"} {
