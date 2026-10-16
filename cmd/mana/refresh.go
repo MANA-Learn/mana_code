@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"mana/internal/changes"
+	"mana/internal/workspace"
 	"strings"
 	"time"
 )
@@ -15,8 +16,8 @@ func (a *application) startMonitor(s *sessionView) {
 	gen := s.watchGeneration
 	s.watchRevision = 0
 	m, e := changes.StartDetailed(a.watchContext, s.data.Dir, func() changes.Result {
-		raw, files, key, err := a.store.ReadReview(s.data)
-		return changes.Result{Diff: raw, Review: files, Key: key, Err: err}
+		raw, layers, key, err := a.store.ReadLayers(s.data)
+		return changes.Result{Diff: raw, Review: layers[workspace.SessionView], Layers: layers, Key: key, Err: err}
 	}, func(r changes.Result) { a.post(func() { a.receiveDiff(s, gen, r) }) })
 	if e != nil {
 		s.diffError = e.Error()
@@ -39,12 +40,16 @@ func (a *application) receiveDiff(s *sessionView, gen int, r changes.Result) {
 	}
 	s.reviewKey = r.Key
 	s.reviewInputs = r.Review
+	s.reviewLayers = r.Layers
+	if s.reviewMode != "" {
+		s.reviewInputs = r.Layers[s.reviewMode]
+	}
 	s.reviewBuild++ // Invalidate comparisons still running for an older revision.
-	if !s.reviewSplit {
+	if !s.reviewSplit && s.reviewMode == "" {
 		s.reviewModel = nil
 		s.reviewLoading = false
 	}
-	if s.reviewSplit {
+	if s.reviewSplit || s.reviewMode != "" {
 		a.buildReview(s)
 	}
 	if f := a.files[s.data.Dir]; f != nil {
@@ -57,6 +62,7 @@ func (a *application) receiveDiff(s *sessionView, gen int, r changes.Result) {
 	// A rollback preview is a promise about one version, never about later edits.
 	if a.selected == s {
 		a.preview = nil
+		a.hunkPreview = nil
 	}
 }
 func (a *application) refresh() {

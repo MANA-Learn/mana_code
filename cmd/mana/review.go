@@ -6,6 +6,7 @@ import (
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/review"
+	"mana/internal/workspace"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -68,7 +69,14 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 	model := s.reviewModel
 	ui.Column(c.Key(s.data.ID + ":split")).Grow(1).MinHeight(90).Gap(4).Background(ui.Hex("#111923")).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
-			ui.Text(c, "Session start  ←  →  Working tree · saved files").Grow(1).FontSize(11).TextColor(muted)
+			label := "Session start  ←  →  Working tree · saved files"
+			if s.reviewMode == workspace.UnstagedView {
+				label = "Unstaged · Index  ←  →  Working tree"
+			}
+			if s.reviewMode == workspace.StagedView {
+				label = "Staged · HEAD  ←  →  Index"
+			}
+			ui.Text(c, label).Grow(1).FontSize(11).TextColor(muted)
 			if s.reviewLoading {
 				ui.Text(c, "Updating…").FontSize(11).TextColor(amber)
 			}
@@ -83,12 +91,16 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			ui.Text(c, "No changes in this session.").TextColor(muted)
 			return
 		}
+		rows := model.Split
+		if !s.reviewSplit {
+			rows = model.Unified
+		}
 		frame := ui.ScrollHorizontal(c).Fill()
 		width := max(float32(820), frame.Bounds().W)
 		half := (width - 16) / 2
 		frame.Children(func() {
-			ui.List(c, &s.reviewList, len(model.Split), func(i int) {
-				r := model.Split[i]
+			ui.List(c, &s.reviewList, len(rows), func(i int) {
+				r := rows[i]
 				file := model.Files[r.File]
 				if r.Kind == "file" {
 					ui.Row(c).Width(width).Height(30).Background(panel).Padding(4, 8).Gap(8).Children(func() {
@@ -111,7 +123,19 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 					ui.Text(c, r.Label).FontSize(11).TextColor(muted).Width(width)
 					return
 				}
-				ui.Row(c).Width(width).Height(22).Gap(16).Children(func() { a.diffCell(c, file, r, true, half); a.diffCell(c, file, r, false, half) })
+				ui.Column(c).Width(width).Children(func() {
+					if r.Changed && (i == 0 || rows[i-1].File != r.File || rows[i-1].Hunk != r.Hunk || !rows[i-1].Changed) {
+						a.hunkActions(c, s, file, r.Hunk)
+					}
+					ui.Row(c).Width(width).Height(22).Gap(16).Children(func() {
+						if s.reviewSplit {
+							a.diffCell(c, file, r, true, half)
+							a.diffCell(c, file, r, false, half)
+						} else {
+							a.diffCell(c, file, r, r.New < 0, width)
+						}
+					})
+				})
 			}).Width(width).FillHeight()
 		})
 	})
@@ -121,6 +145,9 @@ func stepReview(s *sessionView, dir int) {
 		return
 	}
 	rows := s.reviewModel.Split
+	if !s.reviewSplit {
+		rows = s.reviewModel.Unified
+	}
 	start := s.reviewCursor
 	if start < 0 || start >= len(rows) {
 		start = 0
@@ -155,7 +182,7 @@ func (a *application) diffCell(c *ui.Context, file review.File, r review.Row, ol
 			ui.Text(c, " ").Width(40)
 			return
 		}
-		if old {
+		if old || (a.selected != nil && a.selected.reviewMode == workspace.StagedView) {
 			ui.Text(c, fmt.Sprint(line+1)).Width(42).FontSize(10).TextColor(muted)
 		} else {
 			num := ui.ButtonBase(c).Width(42).Height(22).Label(fmt.Sprintf("Open line %d", line+1))

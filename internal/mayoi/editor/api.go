@@ -28,6 +28,8 @@ type SaveRequest struct {
 	CRLF       bool
 }
 
+func (d *Document) SetReadOnly(value bool) { d.readOnly = value }
+
 func Open(root, path string, notify func()) (*Document, error) {
 	if _, e := ValidatePath(root, path); e != nil {
 		return nil, e
@@ -130,6 +132,11 @@ func (d *Document) Saved(r SaveRequest) {
 
 // ObserveDisk never discards dirty buffers. force is used only after explicit reload.
 func (d *Document) ObserveDisk(data []byte, readErr error, force bool) error {
+	// A hunk mutation can notify the file watcher before its UI completion.
+	// Do not mark unseen disk bytes as saved while edits are locked.
+	if d.locked() {
+		return nil
+	}
 	if readErr != nil {
 		d.Missing = os.IsNotExist(readErr)
 		d.Conflict = true

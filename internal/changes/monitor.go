@@ -25,6 +25,7 @@ type Result struct {
 	Err      error
 	Revision uint64
 	Review   []review.Input
+	Layers   map[string][]review.Input
 	Key      string
 }
 type Monitor struct {

@@ -87,6 +87,9 @@ func ID() string {
 	return hex.EncodeToString(b[:])
 }
 func Git(dir string, args ...string) ([]byte, error) {
+	return gitInput(dir, nil, "", args...)
+}
+func gitInput(dir string, stdin []byte, index string, args ...string) ([]byte, error) {
 	c := exec.Command("git", append([]string{"-c", "core.quotepath=false", "-c", "color.ui=false", "-C", dir}, args...)...)
 	hide(c)
 	// Inherited repository overrides must never redirect a managed operation.
@@ -99,6 +102,12 @@ func Git(dir string, args ...string) ([]byte, error) {
 		c.Env = append(c.Env, entry)
 	}
 	c.Env = append(c.Env, "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
+	if index != "" {
+		c.Env = append(c.Env, "GIT_INDEX_FILE="+index)
+	}
+	if stdin != nil {
+		c.Stdin = bytes.NewReader(stdin)
+	}
 	var stderr bytes.Buffer
 	c.Stderr = &stderr
 	b, err := c.Output()
@@ -170,23 +179,27 @@ func (s *Store) owned(v *Session) error {
 	return nil
 }
 func Capture(dir string) (Snapshot, error) {
+	return captureIndex(dir, "")
+}
+func captureIndex(dir, index string) (Snapshot, error) {
+	git := func(args ...string) ([]byte, error) { return gitInput(dir, nil, index, args...) }
 	out := Snapshot{Files: map[string]File{}}
-	b, e := Git(dir, "rev-parse", "HEAD")
+	b, e := git("rev-parse", "HEAD")
 	if e != nil {
 		return out, e
 	}
 	out.Head = strings.TrimSpace(string(b))
-	b, e = Git(dir, "write-tree")
+	b, e = git("write-tree")
 	if e != nil {
 		return out, e
 	}
 	out.Index = strings.TrimSpace(string(b))
-	b, e = Git(dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	b, e = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	if e != nil {
 		return out, e
 	}
 	// Submodules cannot be checkpointed as ordinary files.
-	stages, e := Git(dir, "ls-files", "--stage", "-z")
+	stages, e := git("ls-files", "--stage", "-z")
 	if e != nil {
 		return out, e
 	}

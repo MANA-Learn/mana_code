@@ -31,7 +31,13 @@ func (d *Document) View(c *ui.Context) {
 	snap := d.buf.Snapshot()
 	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(ui.Hex("#111923")).Children(func() {
 		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(codeFont()).FontSize(13).FixedLineHeight(lineHeight).TextColor(ui.Hex("#d9e2ef")).FillHeight().Padding(8, 24, 8, 58).NoWrap().TrackScroll(&d.vscroll)
-		area.HandleInput(func(ev ui.InputEvent) bool { return d.key(ev) })
+		area.ReadOnly(d.locked())
+		area.HandleInput(func(ev ui.InputEvent) bool {
+			if d.locked() {
+				return false
+			}
+			return d.key(ev)
+		})
 		if d.pending != nil {
 			area.SetTextSelection(d.pending[0], d.pending[1])
 			d.sel = *d.pending

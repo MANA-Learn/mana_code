@@ -18,6 +18,9 @@ import (
 func (s *Store) ReadReview(v *Session) (string, []review.Input, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.readReview(v)
+}
+func (s *Store) readReview(v *Session) (string, []review.Input, string, error) {
 	raw, err := Diff(v)
 	if err != nil {
 		return "", nil, "", err

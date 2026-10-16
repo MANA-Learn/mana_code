@@ -43,6 +43,27 @@ func fixture(t *testing.T, text string) *Document {
 	t.Cleanup(d.Close)
 	return d
 }
+
+func TestDiskNotificationWhileHunkLockedKeepsFingerprint(t *testing.T) {
+	d := fixture(t, "original\n")
+	hash := d.DiskFingerprint()
+	d.SetReadOnly(true)
+	d.SetText("typing")
+	d.Undo()
+	if e := d.ObserveDisk([]byte("after revert\n"), nil, false); e != nil {
+		t.Fatal(e)
+	}
+	if d.Text() != "original\n" || d.DiskFingerprint() != hash || d.Dirty() {
+		t.Fatal("locked buffer accepted edits or unseen disk fingerprint")
+	}
+	d.SetReadOnly(false)
+	if e := d.ObserveDisk([]byte("after revert\n"), nil, false); e != nil {
+		t.Fatal(e)
+	}
+	if d.Text() != "after revert\n" || d.Dirty() {
+		t.Fatal("unlock did not allow disk refresh")
+	}
+}
 func TestSaveCRLFUndoAndConcurrentTyping(t *testing.T) {
 	d := fixture(t, "package 日本語\r\n")
 	d.SetText("package 世界\n")

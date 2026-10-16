@@ -133,7 +133,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 	a.tabTerminal = false
 }
 func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
-	if d == nil || d.Saving {
+	if d == nil || d.Saving || a.hunkBusyRoot == f.root {
 		return
 	}
 	r, err := d.PrepareSave()
@@ -300,6 +300,7 @@ func (a *application) fileView(c *ui.Context) {
 						ui.Button(c, "Reload disk (discard edits)").Disabled(d.Saving || f.checking[d]).OnClick(func() { a.checkDisk(f, d, true) })
 					})
 				}
+				d.SetReadOnly(a.hunkBusyRoot == f.root)
 				d.View(c)
 				ui.Text(c, d.Status()).FontSize(10).TextColor(muted)
 			})

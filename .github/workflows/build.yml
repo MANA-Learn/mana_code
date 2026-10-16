@@ -30,9 +30,9 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/build.ps1 -TargetOS '${{ matrix.target }}' -Arch '${{ matrix.arch }}'
-          $size = Get-Content 'build/0.4/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
+          $size = Get-Content 'build/0.5/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
           if ($size.bytes -gt 20000000) { throw 'Distribution exceeds 20 MB prototype budget' }
       - uses: actions/upload-artifact@v4
         with:
           name: mana-${{ matrix.target }}-${{ matrix.arch }}
-          path: build/0.4/${{ matrix.target }}-${{ matrix.arch }}/
+          path: build/0.5/${{ matrix.target }}-${{ matrix.arch }}/

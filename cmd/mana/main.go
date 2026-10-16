@@ -40,6 +40,8 @@ type sessionView struct {
 	hasBackup                 bool
 	reviewKey                 string
 	reviewInputs              []review.Input
+	reviewMode                string
+	reviewLayers              map[string][]review.Input
 	reviewModel               *review.Model
 	reviewList                ui.ListState
 	reviewKeys                []string
@@ -58,6 +60,8 @@ type application struct {
 	name, status             string
 	busy, tabTerminal        bool
 	preview                  *workspace.Preview
+	hunkPreview              *workspace.HunkPreview
+	hunkBusyRoot             string
 	agents                   agent.Config
 	editingAgent             bool
 	editProfile, editCommand string
@@ -128,7 +132,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.4", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.5", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 		for _, s := range a.sessions {
 			a.startMonitor(s)
@@ -226,6 +230,7 @@ func (a *application) addSession(s *workspace.Session) *sessionView {
 	return v
 }
 func (a *application) selectSession(s *sessionView) {
+	a.hunkPreview = nil
 	a.selected = s
 	a.project = s.data.Project
 	a.preview = nil
@@ -519,7 +524,7 @@ func (a *application) view(c *ui.Context) {
 					ui.Button(c, "Files").OnClick(func() { a.showFiles = true; a.showSearch = false; a.tabTerminal = false })
 					ui.Button(c, "Search").OnClick(a.openSearch)
 					ui.Button(c, "Preview group revert").Disabled(a.busy || s.running).OnClick(func() { a.prepare(false) })
-					ui.Button(c, "Undo last rollback").Disabled(a.busy || s.running || !s.hasBackup).OnClick(func() { a.prepare(true) })
+					ui.Button(c, "Undo last operation").Disabled(a.busy || s.running || !s.hasBackup).OnClick(func() { a.prepare(true) })
 					ui.Text(c, "Exit the terminal before rollback.").TextColor(muted).FontSize(11)
 				})
 				if a.preview != nil {
@@ -555,7 +560,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.4  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.5  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -630,14 +635,26 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 		ui.Row(c).Gap(8).Children(func() {
 			ui.Button(c, "Unified diff").OnClick(func() { s.reviewSplit = false })
 			ui.Button(c, "Side by side").OnClick(func() { s.reviewSplit = true })
-			if s.reviewSplit {
+			for _, mode := range []string{workspace.SessionView, workspace.UnstagedView, workspace.StagedView} {
+				ui.Button(c, mode+" changes").Disabled(a.busy).OnClick(func() { a.setReviewMode(s, mode) })
+			}
+			if s.reviewSplit || s.reviewMode != "" {
 				ui.Checkbox(c, &s.reviewFull, "Show all lines").OnClick(func() { a.buildReview(s) })
 			}
 		})
 		ui.Row(c).Padding(6).Children(func() {
-			ui.Text(c, "SESSION CHANGES").FontSize(10).Bold().TextColor(muted)
-			ui.Text(c, "  ·  compared with session start").FontSize(10).TextColor(muted)
-			label := "  ·  manual"
+			label, comparison := "SESSION CHANGES", "  ·  compared with session start"
+			if s.reviewMode == workspace.UnstagedView {
+				label = "UNSTAGED CHANGES"
+				comparison = "  ·  index → working tree"
+			}
+			if s.reviewMode == workspace.StagedView {
+				label = "STAGED CHANGES"
+				comparison = "  ·  HEAD → index"
+			}
+			ui.Text(c, label).FontSize(10).Bold().TextColor(muted)
+			ui.Text(c, comparison).FontSize(10).TextColor(muted)
+			label = "  ·  manual"
 			if s.monitor != nil {
 				label = "  ·  LIVE"
 			}
@@ -646,7 +663,14 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			}
 			ui.Text(c, label).FontSize(10).TextColor(accent)
 		})
-		if s.reviewSplit {
+		if a.hunkPreview != nil && a.hunkPreview.Request.SessionID == s.data.ID {
+			ui.Row(c).Gap(8).Children(func() {
+				ui.Text(c, "Revert selected hunk: "+a.hunkPreview.Request.Path).Grow(1)
+				ui.Button(c, "Confirm hunk revert").Disabled(a.busy || s.running).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
+				ui.Button(c, "Cancel hunk revert").OnClick(func() { a.hunkPreview = nil })
+			})
+		}
+		if s.reviewSplit || s.reviewMode != "" {
 			a.splitDiffView(c, s)
 			return
 		}

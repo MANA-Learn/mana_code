@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/agent"
+	"mana/internal/workspace"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,7 +42,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true})
+			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -248,6 +249,68 @@ func (a *application) smoke(report string) {
 					}
 					if f.search.err != "" || f.search.result.Count != 1 || len(f.search.result.Files) != 1 || f.search.result.Files[0].Rel != "hello.go" {
 						fail(fmt.Errorf("native workspace search failed: %s", f.search.err))
+						return
+					}
+					a.showSearch = false
+					a.showFiles = false
+					a.setReviewMode(x, workspace.UnstagedView)
+					stage = 11
+				case 11, 13, 15:
+					if x.reviewLoading || x.reviewModel == nil {
+						return
+					}
+					action := "Stage"
+					if stage == 13 {
+						action = "Unstage"
+					}
+					if stage == 15 {
+						action = "Revert"
+					}
+					found := false
+					for _, f := range x.reviewModel.Files {
+						if f.Path == "hello.go" && len(f.Hunks) > 0 {
+							a.startHunk(x, workspace.HunkRequest{SessionID: x.data.ID, View: x.reviewMode, Path: f.Path, Action: action, Old: f.Old, New: f.New, Hunk: f.Hunks[0]})
+							found = true
+							break
+						}
+					}
+					if !found {
+						fail(fmt.Errorf("native hunk missing at stage %d", stage))
+						return
+					}
+					stage++
+				case 12:
+					if len(x.reviewLayers[workspace.StagedView]) == 0 {
+						return
+					}
+					a.setReviewMode(x, workspace.StagedView)
+					stage = 13
+				case 14:
+					if len(x.reviewLayers[workspace.StagedView]) != 0 {
+						return
+					}
+					a.setReviewMode(x, workspace.UnstagedView)
+					stage = 15
+				case 16:
+					if a.hunkPreview == nil {
+						return
+					}
+					a.applyHunk(x, *a.hunkPreview)
+					stage = 17
+				case 17:
+					if strings.Contains(x.diff, "Hello from agent A") {
+						return
+					}
+					a.prepare(true)
+					stage = 18
+				case 18:
+					if a.preview == nil {
+						return
+					}
+					a.apply()
+					stage = 19
+				case 19:
+					if !strings.Contains(x.diff, "Hello from agent A") {
 						return
 					}
 					complete()

@@ -36,6 +36,7 @@ type document struct {
 	views          []*editor
 	typist         *editor
 	diskHash       [32]byte
+	readOnly       bool
 }
 type editor struct {
 	*document
@@ -58,7 +59,7 @@ func newEditor(doc *document) *editor {
 func (d *document) main() *editor                    { return d.typist }
 func (d *document) name() string                     { return filepath.Base(d.path) }
 func (d *document) dirty() bool                      { return d.buf.Version() != d.saved || d.crlf != d.diskCRLF }
-func (d *document) locked() bool                     { return false }
+func (d *document) locked() bool                     { return d.readOnly }
 func (d *editor) selectRange(start, end int, _ bool) { d.pending = &[2]int{start, end} }
 
 // readDocument reads a file into a document.

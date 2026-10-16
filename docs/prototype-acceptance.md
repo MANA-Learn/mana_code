@@ -1,8 +1,8 @@
-# MANA Code 0.4 原型验收
+# MANA Code 0.5 原型验收
 
-此版本新增从 Mayoi 迁移的全局搜索和左右对照 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
+此版本新增复用 Mayoi hunk 算法的 stage / unstage / revert，保留全局搜索和左右对照 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
 
-源码工作区中的程序位于 build/0.4/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.4；新版本沿用原型数据目录，可以打开原有会话。
+源码工作区中的程序位于 build/0.5/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.5；新版本沿用原型数据目录，可以打开原有会话。
 
 ## 五分钟演示
 
@@ -11,7 +11,7 @@
 3. 每个进程约五秒结束。文件在进程运行期间就会自动出现在 diff 中，不用点击 Refresh diff。后台会话响铃并发送通知，对应项目和会话显示橙色圆点与计数。Next attention 跳转到需处理会话；进入会话不清除提醒，Mark handled 才清除。
 4. 切换两个会话查看不同的 diff。新增、修改、删除、重命名及原子保存都会触发更新，后台会话也会监听。标题中的 LIVE 表示已启动监听，时间表示上次内容变化被显示的时间。
 5. 选中 A，确认进程已结束，点击 Preview group revert，再点击 Confirm · no external writers。A 回到起点，B 的 diff 保留。原型按整个会话工作目录操作，确认前勿让其他程序继续修改它。
-6. 点击 Undo last rollback，再确认，A 的改动恢复。演示仓库中的 my-notes.txt 始终保留。
+6. 点击 Undo last operation，再确认，A 的改动恢复。演示仓库中的 my-notes.txt 始终保留。
 
 ## 使用自己的仓库
 
@@ -25,12 +25,12 @@ Configure 打开所选配置的命令编辑栏，Save command 保存命令及参
 
 Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可以自行输入命令。会话之间切换后进程继续运行。Expand 与 Dock 切换终端大小，不重启进程。
 
-## 0.4 全局搜索与左右 diff 验收
+## 0.5 全局搜索与左右 diff 验收
 
 1. 点击 Search 或 Ctrl/⌘ Shift F。在当前仓库/会话内搜索文本；切换 Case、Word、Regex，测试 Include / Exclude（如 `*.go`、`src/**`、`*_test.go`）。非法正则应显示错误，不能卡住或沿用旧结果。
 2. 点击结果，确认打开当前 worktree 的文件并选中匹配文本。先编辑而不保存，再搜索新内容，应包含脏缓冲；切换会话后结果不得串到另一个 worktree。结果已经过期时会重搜，不按旧偏移乱跳。
 3. 在 Changes 点击 Side by side，确认左侧为会话起点、右侧为已保存的当前工作区；新增/删除的一侧留空，行号正确，词级改动强调。点击右侧行号或 Open file 可打开对应源文件。
-4. 用较长文件测试折叠：Show N unchanged lines 展开该段，Show all lines 显示全文件；Previous/Next change 跳转变更。Unified diff 回到既有行内视图。左右视图只读，不提供本轮尚未迁移的 stage/hunk revert。
+4. 用较长文件测试折叠：Show N unchanged lines 展开该段，Show all lines 显示全文件；Previous/Next change 跳转变更。Unified diff 回到既有行内视图。Session changes 保留起点总览；切换 Unstaged changes / Staged changes 可进行 hunk 操作。
 5. 保持真实 agent 运行，在两个会话间切换。保存、后台写入、回滚、撤销回滚后，两种 diff 视图均应跟随自动刷新；源仓库和其他会话保持不变。
 
 搜索使用 Git 文件索引及 `.gitignore`，没有 Git 索引时使用上游目录遍历规则；最多 20,000 个匹配，跳过二进制和超过 4 MiB 的文件/缓冲。搜索输入约 150 ms 去抖，旧任务取消；编辑缓冲、已加载目录及最多 256 个结果目录的变化会触发重搜。未监听的折叠目录中出现全新文件时，使用 Refresh search 重新索引。
@@ -63,7 +63,7 @@ Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可�
 
 ## 回退与检查点
 
-回退前保存文件内容、HEAD 和 index 状态；预览后内容有变化就拒绝操作。回退只触及对应受管 worktree。Undo last rollback 检查回退后是否又有修改，有修改则拒绝自动覆盖。
+回退前保存文件内容、HEAD 和 index 状态；预览后内容有变化就拒绝操作。回退只触及对应受管 worktree。Undo last operation 检查回退后是否又有修改，有修改则拒绝自动覆盖。
 
 会话内提交、暂存和未跟踪文件属于检查点范围；忽略文件不自动删除。原型拒绝子模块、符号链接、已切换到命名分支的会话，以及超过单文件 16 MB 或总计 64 MB 的检查点。正在 merge 的未合并 index 也会拒绝。文件目录类型互换和包含空目录的回退尚未完整支持。
 
@@ -87,9 +87,9 @@ macOS/Linux 的交叉构建产物尚须在对应系统实机验收。macOS 当�
 自动原生验收会打开短暂窗口，运行两个真实终端并检查提醒、diff、回退、恢复和主工作区隔离：
 
 ```powershell
-$report = Join-Path $PWD 'build\0.4\native-smoke.json'
+$report = Join-Path $PWD 'build\0.5\native-smoke.json'
 $state = Join-Path $PWD ('.mana\acceptance-' + [guid]::NewGuid().ToString('N'))
-$process = Start-Process -FilePath "$PWD\build\0.4\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+$process = Start-Process -FilePath "$PWD\build\0.5\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
 Get-Content $report
 ```
 
@@ -97,4 +97,17 @@ Get-Content $report
 
 原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
 
-此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。hunk stage/revert、SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.4/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
+此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.5/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
+
+
+## 0.5 hunk 操作验收
+
+1. 在会话中修改一个已有文件的两处，间隔数行；停止 agent 并保存该会话全部缓冲。
+2. Changes → Unstaged changes，选一个 Stage hunk。该 hunk 应进入 Staged changes，另一个仍在 Unstaged；磁盘内容不变。Session changes 仍显示两处会话改动。
+3. Staged changes → Unstage hunk，只有选中的暂存改动退回未暂存；磁盘内容不变。
+4. Unstaged changes → Revert hunk，先 Cancel hunk revert 确认无写入，再执行并 Confirm hunk revert。只恢复选中 hunk，其他未暂存与已暂存改动保留。
+5. Undo last operation → 预览并确认，恢复最近一次 hunk 操作前的文件与 index。操作后又有文件、HEAD 或 index 变化时拒绝自动覆盖。
+6. Unified diff 与 Side by side 重复上述操作。只有 Git index 改变时两种视图也应自动刷新；源工作区和其他会话不受影响。
+7. agent 运行、脏缓冲或保存进行中不允许 hunk 操作；执行期间对应编辑缓冲短暂只读。外部 Git 的 index.lock 会阻止操作，MANA 不删除别人的锁。
+
+新增/删除文件、元数据、二进制、末尾换行变化、混合换行不支持部分 hunk 操作；不要把这些视为数据丢失。hunk 操作使用现有检查点的单文件 16 MB / 总计 64 MB 限额，文件预览限制仍适用。Git index 锁不能阻止外部编辑器写文件，确认前须停止所有外部写入者。每次操作保留检查点，界面仅提供最近一次安全撤销。

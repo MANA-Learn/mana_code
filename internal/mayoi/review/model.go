@@ -30,6 +30,7 @@ type Row struct {
 	Label    string
 	Gap, N   int
 	Changed  bool
+	Hunk     int
 }
 type File struct {
 	Input
@@ -80,7 +81,7 @@ func Build(inputs []Input, full bool, open map[string]bool) *Model {
 				if r.kind == rowHunk {
 					kind = "hunk"
 				}
-				out = append(out, Row{i, r.old, r.new, kind, r.label, r.gap, r.n, r.changed()})
+				out = append(out, Row{i, r.old, r.new, kind, r.label, r.gap, r.n, r.changed(), r.hunk})
 			}
 			return out
 		}
