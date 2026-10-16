@@ -2,11 +2,17 @@
 
 MANA Code prototype uses MyGo and its terminal plugin (MIT), including the pinned sorrycc/mygo fork. The bundled Ghostty virtual terminal library is built from commit befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028 (MIT). Their license texts are included in the licenses directory of each distribution.
 
+MyGo's runtime source subset is retained in third_party/mygo at f58e5a0d8ba9 with one Windows Tab layout patch. Copyright (c) 2026 MyGo contributors. Its original MIT LICENSE remains in that directory and is copied into the distribution. See third_party/mygo/MANA_PATCHES.md in the source repository for the exact change and scope.
+
+MyGo also includes a shader compiler derived from Ebiten: Copyright 2020 The Ebiten Authors, licensed under Apache License 2.0, modified by MyGo contributors for uint/uvecN and dynamic loops. Original file headers and internal/shader/LICENSE are retained; the Apache license is included as licenses/mygo-Ebiten-shader-Apache-2.0.txt in each distribution. MANA has not changed those shader compiler sources.
+
 The Go runtime and linked Go dependencies are governed by their respective license files in that directory. The exact dependency versions are recorded in go.mod and go.sum in the source distribution. Windows, macOS and Linux system libraries and system fonts are provided by the operating system.
 
 MANA Code's original source is distributed under the MIT license in LICENSE. Existing third-party copyright and license notices remain applicable to their respective code and assets.
 
-Phase one uses Mayoi as its feature and implementation baseline. As of prototype 0.2, no Mayoi application source or artwork has been imported. Its original MIT license and copyright notice are retained in licenses/Mayoi-LICENSE.txt as the upstream baseline reference. Future imports must retain the original notices and be recorded with their source paths, exact revisions and local modifications in UPSTREAM.md. MANA Code is independently maintained and is not an official Mayoi release.
+Prototype 0.3 incorporates Mayoi's workspace tree, file index, fuzzy matcher, highlighting, VFS/remote dependencies and extracted document/editing algorithms under internal/mayoi, plus its gotoLine parser. Copyright (c) 2026 chencheng <sorrycc@gmail.com>. Mayoi is licensed under MIT; the complete original notice is included in licenses/Mayoi-LICENSE.txt. Derived source files retain their notices and provenance. Exact paths, revision and adaptations are recorded in UPSTREAM.md, included with the distribution. No Mayoi artwork or branding was imported. MANA Code is independently maintained and is not an official Mayoi release.
+
+Syntax highlighting uses Chroma v2 (MIT) and regexp2 (MIT); their original licenses are bundled alongside other linked Go dependencies.
 
 - MyGo: https://github.com/egoist/mygo
 - Mayoi: https://github.com/sorrycc/Mayoi/tree/119343b4458453c0a52f9bce8238fc5903cd9eff

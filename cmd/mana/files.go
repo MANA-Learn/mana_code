@@ -1,0 +1,382 @@
+package main
+
+import (
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/editor"
+	tree "mana/internal/mayoi/workspace"
+	"path/filepath"
+	"strings"
+)
+
+// Each source repository and session worktree owns its own buffers and tree.
+type fileWorkspace struct {
+	root            string
+	tree            *tree.Tree
+	outline         ui.OutlineState[string]
+	docs            []*editor.Document
+	active          *editor.Document
+	pendingClose    *editor.Document
+	opening         map[string]bool
+	checking        map[*editor.Document]bool
+	checkAgain      map[*editor.Document]bool
+	index           []string
+	indexing, stale bool
+}
+
+func (a *application) fileRoot() string {
+	if a.selected != nil {
+		return a.selected.data.Dir
+	}
+	return a.project
+}
+func (a *application) fileSpace() *fileWorkspace {
+	root := a.fileRoot()
+	if root == "" {
+		return nil
+	}
+	if a.files == nil {
+		a.files = make(map[string]*fileWorkspace)
+	}
+	if f := a.files[root]; f != nil {
+		return f
+	}
+	f := &fileWorkspace{root: root, opening: map[string]bool{}, checking: map[*editor.Document]bool{}, checkAgain: map[*editor.Document]bool{}, stale: true}
+	f.tree = tree.NewTree(root, a.post)
+	f.tree.OnChange = func(changed, removed []string) {
+		f.stale = true
+		for _, d := range f.docs {
+			a.checkDisk(f, d, false)
+		}
+	}
+	f.tree.Load(root)
+	a.files[root] = f
+	return f
+}
+func (f *fileWorkspace) close() {
+	f.tree.Close()
+	for _, d := range f.docs {
+		d.Close()
+	}
+}
+func (a *application) dirtyRoot(root string) bool {
+	f := a.files[root]
+	if f != nil {
+		for _, d := range f.docs {
+			if d.Dirty() || d.Saving {
+				return true
+			}
+		}
+	}
+	return false
+}
+func (a *application) anyDirty() bool {
+	for root := range a.files {
+		if a.dirtyRoot(root) {
+			return true
+		}
+	}
+	return false
+}
+func (a *application) anySaving() bool {
+	for _, f := range a.files {
+		for _, d := range f.docs {
+			if d.Saving {
+				return true
+			}
+		}
+	}
+	return false
+}
+func (a *application) openFile(f *fileWorkspace, path string) {
+	for _, d := range f.docs {
+		if d.Path() == path {
+			f.active = d
+			d.Focus()
+			a.showFiles = true
+			a.tabTerminal = false
+			return
+		}
+	}
+	if f.opening[path] {
+		return
+	}
+	f.opening[path] = true
+	go func() {
+		d, err := editor.Open(f.root, path, func() { a.post(func() {}) })
+		a.post(func() {
+			delete(f.opening, path)
+			if err != nil {
+				a.status = "Open: " + err.Error()
+				return
+			}
+			f.docs = append(f.docs, d)
+			f.active = d
+			f.tree.Watch(path)
+			a.status = "Opened " + f.tree.Rel(path)
+		})
+	}()
+	a.showFiles = true
+	a.tabTerminal = false
+}
+func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
+	if d == nil || d.Saving {
+		return
+	}
+	r, err := d.PrepareSave()
+	if err != nil {
+		a.status = err.Error()
+		return
+	}
+	d.Saving = true
+	go func() {
+		err := editor.WriteSave(r)
+		a.post(func() {
+			d.Saving = false
+			if err != nil {
+				a.status = "Save: " + err.Error()
+				a.checkDisk(f, d, false)
+				return
+			}
+			d.Saved(r)
+			a.status = "Saved " + f.tree.Rel(d.Path())
+			a.checkDisk(f, d, false)
+		})
+	}()
+}
+func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool) {
+	if f.checking[d] {
+		f.checkAgain[d] = true
+		return
+	}
+	f.checking[d] = true
+	version := d.Version()
+	fingerprint := d.DiskFingerprint()
+	go func() {
+		data, err := editor.ReadDisk(f.root, d.Path())
+		a.post(func() {
+			delete(f.checking, d)
+			if version != d.Version() || fingerprint != d.DiskFingerprint() {
+				if force {
+					a.status = "Reload cancelled: buffer changed while reading."
+				}
+				f.checkAgain[d] = true
+			} else if e := d.ObserveDisk(data, err, force); e != nil {
+				a.status = "Disk: " + e.Error()
+			}
+			if f.checkAgain[d] {
+				delete(f.checkAgain, d)
+				a.checkDisk(f, d, false)
+			}
+		})
+	}()
+}
+func (a *application) closeFile(f *fileWorkspace, d *editor.Document) {
+	if d.Saving {
+		return
+	}
+	if d.Dirty() {
+		f.pendingClose = d
+		return
+	}
+	a.discardFile(f, d)
+}
+func (a *application) discardFile(f *fileWorkspace, d *editor.Document) {
+	for i, v := range f.docs {
+		if v == d {
+			f.docs = append(f.docs[:i], f.docs[i+1:]...)
+			break
+		}
+	}
+	f.tree.Unwatch(d.Path())
+	d.Close()
+	if f.active == d {
+		f.active = nil
+		if len(f.docs) > 0 {
+			f.active = f.docs[len(f.docs)-1]
+		}
+	}
+	f.pendingClose = nil
+}
+func (a *application) fileView(c *ui.Context) {
+	f := a.fileSpace()
+	if f == nil {
+		return
+	}
+	ui.Column(c.Key("files:" + f.root)).Grow(1).MinHeight(0).Gap(6).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "FILES · "+f.root).SingleLine().Grow(1).FontSize(11).TextColor(muted)
+			ui.Button(c, "Quick open").OnClick(a.openQuick)
+			ui.Button(c, "Refresh files").OnClick(func() {
+				f.tree.Refresh()
+				f.stale = true
+				for _, d := range f.docs {
+					a.checkDisk(f, d, false)
+				}
+			})
+		})
+		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+			ui.Column(c).Width(220).Background(panel).Padding(6).Children(func() {
+				children := func(path string) []string {
+					kids := f.tree.Children(path)
+					if kids != nil && f.outline.Open.Has(path) {
+						f.tree.Load(path)
+					}
+					return kids
+				}
+				clicked := ""
+				ui.Outline(c, &f.outline, f.tree.Children(f.root), children, func(path string) {
+					row := ui.Row(c).Height(24).Grow(1).AlignItems(ui.Center)
+					if row.Clicked() && !f.tree.IsDir(path) {
+						clicked = path
+					}
+					row.Children(func() { ui.Text(c, filepath.Base(path)).SingleLine().FontSize(12) })
+				}).Grow(1)
+				if clicked != "" {
+					a.openFile(f, clicked)
+				}
+			})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+				ui.ScrollHorizontal(c).Height(34).Children(func() {
+					ui.Row(c).Gap(5).Children(func() {
+						for _, d := range f.docs {
+							label := filepath.Base(d.Path())
+							if d.Dirty() {
+								label = "● " + label
+							}
+							if d == f.active {
+								label = "▸ " + label
+							}
+							ui.Button(c.Key(d.Path()), label).OnClick(func() { f.active = d; d.Focus(); a.checkDisk(f, d, false) })
+							ui.Button(c.Key(d.Path()+":close"), "×").OnClick(func() { a.closeFile(f, d) })
+						}
+					})
+				})
+				if p := f.pendingClose; p != nil {
+					ui.Row(c).Gap(8).Background(panel).Padding(8).Children(func() {
+						ui.Text(c, "Unsaved: "+filepath.Base(p.Path())).Grow(1).TextColor(amber)
+						ui.Button(c, "Save").Disabled(p.Saving).OnClick(func() { a.saveFile(f, p) })
+						ui.Button(c, "Discard buffer").Disabled(p.Saving).OnClick(func() { a.discardFile(f, p) })
+						ui.Button(c, "Cancel").OnClick(func() { f.pendingClose = nil })
+					})
+				}
+				d := f.active
+				if d == nil {
+					ui.Text(c, "Choose a file, or press Ctrl/⌘ P.").TextColor(muted)
+					return
+				}
+				tools := ui.Row(c).Gap(8).AlignItems(ui.Center)
+				if tools.OverlayShortcut(ui.Cmd, ui.KeyS) || tools.OverlayShortcut(ui.Ctrl, ui.KeyS) {
+					a.saveFile(f, d)
+				}
+				tools.Children(func() {
+					ui.Text(c, f.tree.Rel(d.Path())).SingleLine().Grow(1).FontSize(11)
+					ui.Button(c, "Undo").OnClick(func() { d.Undo(); d.Focus() })
+					ui.Button(c, "Redo").OnClick(func() { d.Redo(); d.Focus() })
+					ui.Button(c, "Save").Disabled(d.Saving || d.Conflict).OnClick(func() { a.saveFile(f, d) })
+				})
+				if d.Conflict {
+					ui.Row(c).Gap(8).Children(func() {
+						ui.Text(c, "Changed or removed on disk. Your buffer is preserved.").Grow(1).TextColor(amber)
+						ui.Button(c, "Reload disk (discard edits)").Disabled(d.Saving || f.checking[d]).OnClick(func() { a.checkDisk(f, d, true) })
+					})
+				}
+				d.View(c)
+				ui.Text(c, d.Status()).FontSize(10).TextColor(muted)
+			})
+		})
+	})
+}
+func (a *application) openQuick() {
+	f := a.fileSpace()
+	if f == nil {
+		return
+	}
+	a.quickOpen = true
+	f.stale = true // New files can appear in directories the lazy tree has not watched yet.
+	a.quickQuery = ""
+	a.quickSelection = 0
+	a.refreshIndex(f)
+}
+func (a *application) refreshIndex(f *fileWorkspace) {
+	if f.indexing || (!f.stale && f.index != nil) {
+		return
+	}
+	f.indexing = true
+	f.stale = false
+	go func() {
+		files := tree.Index(f.root)
+		a.post(func() {
+			f.index = files
+			f.indexing = false
+			if f.stale && a.quickOpen {
+				a.refreshIndex(f)
+			}
+		})
+	}()
+}
+func (a *application) quickView(c *ui.Context) {
+	if !a.quickOpen {
+		return
+	}
+	f := a.fileSpace()
+	if f == nil {
+		return
+	}
+	results := tree.Fuzzy(f.index, a.quickQuery, 40)
+	choose := func(i int) {
+		if i >= 0 && i < len(results) {
+			a.openFile(f, filepath.Join(f.root, filepath.FromSlash(f.index[results[i].Index])))
+			a.quickOpen = false
+		}
+	}
+	ui.Overlay(c, func() {
+		back := ui.Column(c).Fill().Background(ui.Hex("#10151df0")).Padding(75, 100).Gap(8)
+		if back.OverlayShortcut(0, ui.KeyEscape) {
+			a.quickOpen = false
+		}
+		back.Children(func() {
+			ui.Text(c, "QUICK OPEN · "+filepath.Base(f.root)).Bold()
+			in := ui.TextInput(c, &a.quickQuery).Label("Quick Open").Placeholder("File name · :line:column").AutoFocus()
+			if in.Changed() {
+				a.quickSelection = 0
+			}
+			if in.Shortcut(0, ui.KeyDown) {
+				a.quickSelection = min(a.quickSelection+1, len(results)-1)
+			}
+			if in.Shortcut(0, ui.KeyUp) {
+				a.quickSelection = max(a.quickSelection-1, 0)
+			}
+			if in.Submitted() {
+				if line, col, ok := gotoLine(a.quickQuery); ok {
+					if line > 0 && f.active != nil {
+						f.active.GoTo(line, col)
+						a.showFiles = true
+						a.tabTerminal = false
+						a.quickOpen = false
+					}
+				} else {
+					choose(a.quickSelection)
+				}
+			}
+			ui.Button(c, "Close · Esc").OnClick(func() { a.quickOpen = false })
+			if f.indexing {
+				ui.Text(c, "Indexing files…").TextColor(muted)
+			}
+			ui.Scroll(c).Grow(1).Children(func() {
+				ui.Column(c).Gap(3).Children(func() {
+					for i, m := range results {
+						label := f.index[m.Index]
+						if i == a.quickSelection {
+							label = "▸ " + label
+						}
+						ui.Button(c.Key(fmt.Sprint(i)), label).OnClick(func() { choose(i) })
+					}
+				})
+			})
+			if strings.HasPrefix(strings.TrimSpace(a.quickQuery), ":") {
+				ui.Text(c, "Enter jumps to a line in the active file.").TextColor(muted)
+			}
+		})
+	})
+}

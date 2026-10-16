@@ -1,0 +1,13 @@
+# MANA's pinned MyGo runtime
+
+Source: https://github.com/sorrycc/mygo/tree/f58e5a0d8ba9
+
+Module version: `v0.4.9-0.20261016072702-f58e5a0d8ba9`, originally used through the `github.com/egoist/mygo` module path. Original MIT license and copyright remain in `LICENSE`.
+
+This directory contains the runtime Go sources, assembly, embedded resources, module metadata and license from that version. Upstream CLI, examples, documentation, test files and test fixtures are omitted. It is a local `replace` dependency so a clean checkout builds the same fix without editing the Go module cache or requiring custom build flags.
+
+Local change: `internal/text/dwrite_windows.go`, in `dwrite.shape`, retains DirectWrite Tab hit-test width as a non-painted object cluster. DirectWrite does not draw a glyph for Tab; dropping that advance caused leading indentation to disappear and collapsed its caret and selection geometry. The buffer, rune offsets, clipboard and file bytes stay unchanged. The patch reuses DirectWrite's own positioning rather than replacing tabs in the document with spaces.
+
+Validation: MANA editor tests assert that moving across Tab moves the visible caret and copying the selection still returns a literal Tab. The Windows native smoke verifies real layout width, terminal launch/notifications and editor save/undo driving live diff. macOS/Linux builds keep their original text backend.
+
+Original sources are otherwise unchanged. Future upgrades should compare this patch against the original pinned file and rerun these checks.

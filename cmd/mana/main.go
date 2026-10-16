@@ -53,6 +53,12 @@ type application struct {
 	editProfile, editCommand string
 	watchContext             context.Context
 	stopWatch                context.CancelFunc
+	files                    map[string]*fileWorkspace
+	showFiles, quickOpen     bool
+	quickQuery               string
+	quickSelection           int
+	quitPrompt, allowQuit    bool
+	dispatch                 func(func())
 }
 
 var bg = ui.Hex("#10151d")
@@ -111,12 +117,21 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.2", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.3", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 		for _, s := range a.sessions {
 			a.startMonitor(s)
 		}
+		a.win.OnClose(func(e *mygo.CloseEvent) {
+			if !a.allowQuit && a.anyDirty() {
+				e.PreventDefault()
+				a.quitPrompt = true
+			}
+		})
 		a.win.OnClosed(func() {
+			for _, f := range a.files {
+				f.close()
+			}
 			log.Println("native window closed")
 			if a.stopWatch != nil {
 				a.stopWatch()
@@ -140,6 +155,10 @@ func main() {
 	}
 }
 func (a *application) post(f func()) {
+	if a.dispatch != nil {
+		a.dispatch(f)
+		return
+	}
 	if a.win != nil {
 		a.win.Update(f)
 	} else {
@@ -258,6 +277,13 @@ func (a *application) launch(s *sessionView, command []string) {
 	a.preview = nil
 	a.job("Starting Ghostty terminal…", func() (func(), error) {
 		term, e := terminal.New(terminal.Options{Dir: s.data.Dir, Command: command, Scrollback: 2 << 20,
+			OnKey: func(mods ui.Modifiers, key ui.Key) bool {
+				if key == ui.KeyP && (mods == ui.Cmd || mods == ui.Ctrl) {
+					a.post(a.openQuick)
+					return true
+				}
+				return false
+			},
 			OnBell: func() {
 				a.post(func() {
 					if s.generation == gen {
@@ -317,6 +343,10 @@ func (a *application) prepare(undo bool) {
 	if s == nil || s.running {
 		return
 	}
+	if a.dirtyRoot(s.data.Dir) {
+		a.status = "Save or discard this worktree's editor buffers before rollback."
+		return
+	}
 	a.job("Checking rollback scope…", func() (func(), error) {
 		p, e := a.store.Preview(s.data, undo)
 		return func() {
@@ -331,6 +361,10 @@ func (a *application) prepare(undo bool) {
 func (a *application) apply() {
 	s, p := a.selected, a.preview
 	if s == nil || p == nil || s.running {
+		return
+	}
+	if a.dirtyRoot(s.data.Dir) {
+		a.status = "Save or discard this worktree's editor buffers before rollback."
 		return
 	}
 	a.preview = nil
@@ -414,19 +448,36 @@ func demoAgent(args []string) error {
 	return nil
 }
 func (a *application) view(c *ui.Context) {
-	ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13).Children(func() {
+	frame := ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13)
+	if frame.OverlayShortcut(ui.Cmd, ui.KeyP) || frame.OverlayShortcut(ui.Ctrl, ui.KeyP) {
+		a.openQuick()
+	}
+	frame.Children(func() {
 		ui.Row(c).Height(66).Padding(18, 22).Gap(18).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
 			ui.Text(c, "CODE  /  SESSION WORKSPACE").FontSize(11).TextColor(muted).Grow(1)
+			ui.Button(c, "Quick open").OnClick(a.openQuick)
+			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() { a.selected = nil; a.preview = nil; a.showFiles = true })
 			ui.Button(c, "Next attention").OnClick(a.nextAttention)
 			ui.Button(c, "Open repository").Disabled(a.busy).OnClick(a.openProject)
 			ui.PrimaryButton(c, "Create demo").Disabled(a.busy).OnClick(a.demo)
 		})
+		if a.quitPrompt {
+			ui.Row(c).Padding(12).Gap(12).Background(panel).Children(func() {
+				ui.Text(c, "Unsaved files: save them before quitting, or explicitly discard.").Grow(1).TextColor(amber)
+				ui.Button(c, "Cancel close").OnClick(func() { a.quitPrompt = false })
+				ui.Button(c, "Discard and quit").Disabled(a.anySaving()).OnClick(func() { a.allowQuit = true; a.win.Close() })
+			})
+		}
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.sidebar(c)
 			ui.Column(c).Grow(1).MinWidth(0).Padding(18).Gap(12).Children(func() {
 				s := a.selected
 				if s == nil {
+					if a.project != "" {
+						a.fileView(c)
+						return
+					}
 					ui.Column(c).Fill().Center().Gap(16).Children(func() {
 						ui.Text(c, "Your attention, in the right place.").FontSize(29).Bold()
 						ui.Text(c, "Open a repository or create the two-agent demo.").TextColor(muted)
@@ -446,6 +497,8 @@ func (a *application) view(c *ui.Context) {
 					ui.Text(c, "Auto refresh: "+s.diffError).TextColor(amber).FontSize(11).SingleLine()
 				}
 				ui.Row(c).Gap(8).Children(func() {
+					ui.Button(c, "Changes").OnClick(func() { a.showFiles = false })
+					ui.Button(c, "Files").OnClick(func() { a.showFiles = true; a.tabTerminal = false })
 					ui.Button(c, "Preview group revert").Disabled(a.busy || s.running).OnClick(func() { a.prepare(false) })
 					ui.Button(c, "Undo last rollback").Disabled(a.busy || s.running || !s.hasBackup).OnClick(func() { a.prepare(true) })
 					ui.Text(c, "Exit the terminal before rollback.").TextColor(muted).FontSize(11)
@@ -459,7 +512,11 @@ func (a *application) view(c *ui.Context) {
 					})
 				}
 				if !a.tabTerminal {
-					a.diffView(c, s)
+					if a.showFiles {
+						a.fileView(c)
+					} else {
+						a.diffView(c, s)
+					}
 				}
 				a.agentBar(c, s)
 				box := ui.Column(c.Key(s.data.ID + "-terminal")).Background(ui.Hex("#0c1017")).Radius(8).MinHeight(100)
@@ -479,9 +536,10 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.2  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.3  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
+	a.quickView(c)
 }
 func (a *application) sidebar(c *ui.Context) {
 	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {

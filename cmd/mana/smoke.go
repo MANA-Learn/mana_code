@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/egoist/mygo/ui"
 	"mana/internal/agent"
 	"os"
 	"os/exec"
@@ -38,8 +39,15 @@ func (a *application) smoke(report string) {
 		fail := func(e error) {
 			finish(map[string]any{"passed": false, "error": e.Error(), "stage": stage, "status": a.status})
 		}
+		complete := func() {
+			// Completion is reached only after editor save and undo update live diff.
+			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true})
+		}
 		success := func() {
-			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe})
+			stage = 6
+			a.selected = a.sessions[len(a.sessions)-2]
+			f := a.fileSpace()
+			a.openFile(f, filepath.Join(f.root, "hello.go"))
 		}
 		for range ticker.C {
 			if finished.Load() {
@@ -175,6 +183,42 @@ func (a *application) smoke(report string) {
 						return
 					}
 					success()
+				case 6:
+					font := ui.Font{Family: "Consolas", Size: 13}
+					plain, _ := ui.ShapeText("x", font, 0).Size()
+					indented, _ := ui.ShapeText("\tx", font, 0).Size()
+					if runtime.GOOS == "windows" && indented <= plain {
+						fail(fmt.Errorf("native text layout did not expand indentation tabs"))
+						return
+					}
+					f := a.fileSpace()
+					if f.active == nil {
+						return
+					}
+					f.active.SetText(f.active.Text() + "// native editor smoke\n")
+					a.saveFile(f, f.active)
+					stage = 7
+				case 7:
+					f := a.fileSpace()
+					if f.active.Saving || !strings.Contains(x.diff, "native editor smoke") {
+						return
+					}
+					if f.active.Dirty() || !f.active.Undo() {
+						fail(fmt.Errorf("native editor save or undo failed"))
+						return
+					}
+					a.saveFile(f, f.active)
+					stage = 8
+				case 8:
+					f := a.fileSpace()
+					if f.active.Saving || strings.Contains(x.diff, "native editor smoke") {
+						return
+					}
+					if f.active.Dirty() {
+						fail(fmt.Errorf("native editor undo/save remained dirty"))
+						return
+					}
+					complete()
 				}
 			})
 		}

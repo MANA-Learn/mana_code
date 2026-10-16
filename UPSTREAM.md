@@ -10,9 +10,9 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 | 初始分析与迁移基线 | 119343b4458453c0a52f9bce8238fc5903cd9eff |
 | 原始版权 | Copyright (c) 2026 chencheng <sorrycc@gmail.com> |
 | 上游许可 | MIT，完整原文保留在 licenses/Mayoi-LICENSE.txt |
-| 当前状态 | 0.2 是先行验证原型，尚未合并 Mayoi 应用源码或美术资源 |
+| 当前状态 | 0.3 已导入文件树、索引、语法高亮与基础编辑核心；没有导入品牌或美术资源 |
 
-当前 MyGo 依赖固定为 sorrycc/mygo 的 f58e5a0d8ba9 修订，见 go.mod。它是单独的第三方依赖，不等于已经导入 Mayoi 的应用代码。
+当前 MyGo 运行时固定为 sorrycc/mygo 的 f58e5a0d8ba9 修订，源码子集保存在 `third_party/mygo`，通过 go.mod 的本地 replace 引用。保留运行时 Go/汇编源码、嵌入资源、模块元数据和 MIT LICENSE，省略 CLI、示例、文档、上游测试及测试夹具。唯一功能补丁为 `internal/text/dwrite_windows.go`：保留 DirectWrite 不绘制的 Tab 字符宽度及光标几何，修复 Windows 下零宽缩进；不修改文件里的 Tab 字节。来源、差异和验证见 [MANA_PATCHES.md](third_party/mygo/MANA_PATCHES.md)。它是独立的第三方依赖，许可与 Mayoi 应用源码分开记录。
 
 ## 迁移顺序
 
@@ -31,6 +31,19 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 | MANA 路径 | Mayoi 原始路径 | 上游 commit | 本地修改 | 验证 |
 | --- | --- | --- | --- | --- |
-| 暂无 | 0.2 尚未导入应用源码 | — | — | — |
+| internal/mayoi/workspace/ | internal/workspace/ 全部 Go 文件及测试 | 119343b4458453c0a52f9bce8238fc5903cd9eff | 调整 import；索引先验证 Git worktree；非 Git 测试隔离祖先仓库 | 原有树监听、索引、fuzzy 排序、glob 测试 |
+| internal/mayoi/highlight/ | internal/highlight/ 全部 Go 文件及测试 | 同上 | 调整 import 和来源头 | 原有分词、高亮、缓存测试 |
+| internal/mayoi/vfs/ | internal/vfs/ 全部 Go 文件及测试 | 同上 | 调整 import 和来源头；保留 Windows 隐藏子进程支持 | 原有 VFS 测试 |
+| internal/mayoi/remote/ | internal/remote/ 全部 Go 文件及测试 | 同上 | 调整 import；测试路径斜线归一；Windows 跳过依赖 POSIX fake SSH 的测试 | 解析与配置测试；真实 SSH 测试需环境变量 |
+| internal/mayoi/editor/history.go、autoclose.go | cmd/mayoi/history.go、autoclose.go | 同上 | 提取为 editor 包 | 移植的输入、补括号、撤销测试 |
+| internal/mayoi/editor/editing.go | cmd/mayoi/editing.go | 同上 | 保留独立编辑算法；移除 app 键路由和依赖装饰层的 goToBracket | 缩进、换行、Home 与撤销测试 |
+| internal/mayoi/editor/document.go | cmd/mayoi/document.go 的读取、新建、编码、保存、宽度计算部分 | 同上 | 精简为独立文档；新增磁盘 SHA256，用于保存冲突检测 | CRLF、Unicode、保存中继续输入、冲突测试 |
+| internal/mayoi/editor/view.go | cmd/mayoi/editor.go 的文本区域生命周期、editing.go 键路由 | 同上 | 适配 MANA 布局、高亮颜色和行号；保留连续输入分组语义 | 真实 TextArea headless 输入测试 |
+| internal/mayoi/editor/upstream_test.go | cmd/mayoi/editing_test.go | 同上 | 独立 harness；保留 TabIndents、TabWithSpaces、EnterKeepsIndent、AutoClose、SmartHome、ShortDocumentDoesNotScroll、AutoCloseForgetsDeletedCloser 测试主体 | Windows 本地通过 |
+| cmd/mana/gotoline.go | cmd/mayoi/quickopen.go 的 gotoLine | 同上 | 调整包与 import | 快速打开 :line:column UI 测试 |
+
+`editor/api.go`、`editor/api_test.go` 与 `cmd/mana/files.go`、`files_test.go` 是本项目新增适配层：分别提供磁盘冲突保护和多工作区 UI，并调用上述上游组件。快速打开直接复用 `workspace.Index/Fuzzy`，文件树直接复用 `workspace.Tree`；没有移植上游整套 app 状态。Remote 作为 VFS 依赖随迁移保留，本轮没有开放 Remote SSH 产品入口。
+
+基线测试记录：Windows 运行原始 `internal/workspace` 时，非 Git 测试临时目录意外位于用户主目录 Git 仓库之下，导致包含 node_modules；迁移测试增加 `GIT_CEILING_DIRECTORIES` 隔离该夹具。原始 highlight 测试通过。原始编辑 UI 测试依赖完整 app，本轮采用上述独立 harness 运行已迁移的测试主体。POSIX fake SSH 测试未被当作 Windows 已验证功能。
 
 MANA Code 是独立维护的项目，不代表 Mayoi 或其作者的官方版本。产品名称与自身图标单独维护；上游贡献在 README 和第三方声明中持续列出。

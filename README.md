@@ -4,9 +4,9 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.2 验证原型**，已验证会话、终端、提醒和自动 diff 流程，尚未合并 Mayoi 应用源码，也尚未达到第一期完整编辑器的功能范围。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.3 验证原型**，已迁移 Mayoi 文件树、基础编辑和快速打开，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
-![MANA Code 0.2 原型](docs/images/prototype-0.2.png)
+![MANA Code 0.3 原型](docs/images/prototype-0.3.png)
 
 ## 为什么做 MANA Code
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.2 状态 |
+| 能力 | 0.3 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -31,19 +31,22 @@
 | 后台提醒 | bell / OSC 通知点亮项目和会话，手动标记已处理 |
 | 会话 diff | 行内只读视图，展示相对会话起点的改动 |
 | 自动刷新 | 文件事件触发，合并连续写入，后台会话也会更新 |
+| 文件树与快速打开 | Mayoi 懒加载树、Git 文件索引和 fuzzy；Ctrl/⌘ P，:行:列跳转 |
+| 基础编辑 | 多文件、行号、高亮、缩进、补括号、撤销/重做、保存；工作区独立缓冲 |
+| 外部修改保护 | 干净文件自动刷新；脏缓冲冲突提示与保存校验；退出和回滚保护 |
 | 整组回退 | 预览、检查点、版本校验和撤销回退 |
 
-文件编辑、左右对照 diff、hunk stage、文件树与快速打开、全局搜索、Markdown、Vim、Remote SSH 和完整主题尚未完成，后续优先从 Mayoi 复用与适配。
+左右对照 diff、hunk stage、全局搜索、Markdown、Vim、Remote SSH 和完整主题尚未完成，后续继续从 Mayoi 复用与适配。
 
 ## 平台与体积
 
-0.2 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
+0.3 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 15.1 MB | 原生自动验收通过 |
-| macOS | Apple Silicon | 约 13.7 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 14.8 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 18.9 MB | 原生自动验收通过 |
+| macOS | Apple Silicon | 约 17.4 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 18.5 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
@@ -66,7 +69,7 @@ Windows 下可使用构建脚本；跨平台执行脚本需要 PowerShell 7：
 .\scripts\run.ps1
 ```
 
-构建结果位于 `build/0.2/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
+构建结果位于 `build/0.3/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
 
 ```powershell
 .\scripts\build.ps1 -TargetOS darwin -Arch arm64
@@ -81,7 +84,9 @@ macOS 当前构建不是已签名、公证的 app 安装包。
 2. 分别在两个会话点击 **Run demo agent**，观察运行中自动更新的 diff。
 3. 切换会话，观察后台通知与 **Next attention** 跳转；**Mark handled** 清除提醒。
 4. 等终端退出后，在一个会话预览并回退整组，确认另一个会话保持不变，再执行 **Undo last rollback**。
-5. 测试真实项目时，选择 **Open repository → New isolated session**，选择或配置 agent，点击 **Launch agent**。
+5. 切换 **Files**，展开文件夹打开文件，修改后 **Save**；切回 **Changes** 确认 diff 自动更新。**Source files** 打开主工作区，和会话工作目录分开。
+6. 按 **Ctrl/⌘ P** 搜索文件；输入 **:10:3** 跳转。编辑器脏缓冲与外部 agent 冲突时保留内容，选择显式重新加载才丢弃编辑。
+7. 测试真实项目时，选择 **Open repository → New isolated session**，选择或配置 agent，点击 **Launch agent**。
 
 会话从仓库 HEAD 创建，主工作区未提交的文件不会自动带入。回退仅作用于受管会话目录，要求终端已退出且没有外部写入者。原型的文件大小、符号链接、子模块等限制见[验收说明](docs/prototype-acceptance.md)。
 

@@ -2,7 +2,7 @@
 
 MANA Code 第一期以 Mayoi 为功能与实现基线，优先按 MIT 许可复用代码和测试，完成轻量编辑器的核心体验，再补齐 Windows、macOS 与 Linux 的平台差异。开发方式采用 Go + MyGo 原生 UI + libghostty-vt，不从零重建上游已经具备的基础能力。
 
-当前 0.2 是先行验证原型，已实现会话 worktree、CLI 配置启动、提醒、自动 diff 和可恢复回退，尚未合并 Mayoi 应用源码。下一阶段先构建固定的上游基线，再迁移和集成；来源、许可与导入记录见 [UPSTREAM.md](../UPSTREAM.md)。
+当前 0.3 已完成首轮 Mayoi 代码迁移：文件树、索引和 fuzzy、高亮、基础文档与编辑核心；保留会话 worktree、CLI 配置启动、提醒、自动 diff 和可恢复回退。下一阶段继续迁移全局搜索及 diff 审阅交互；来源、许可与导入记录见 [UPSTREAM.md](../UPSTREAM.md)。
 
 ## 第一期功能基线
 

@@ -1,0 +1,172 @@
+package editor
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/vfs"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode"
+)
+
+// Document exposes the extracted Mayoi editing core to the MANA shell.
+// All methods except ReadDisk and WriteSave are called on the UI thread.
+type Document struct {
+	*editor
+	Root                      string
+	Conflict, Missing, Saving bool
+}
+type SaveRequest struct {
+	Root, Path string
+	Data       []byte
+	Expected   [32]byte
+	Snapshot   ui.TextSnapshot
+	CRLF       bool
+}
+
+func Open(root, path string, notify func()) (*Document, error) {
+	if _, e := ValidatePath(root, path); e != nil {
+		return nil, e
+	}
+	d, e := readDocument(0, path, notify)
+	if e != nil {
+		return nil, e
+	}
+	return &Document{editor: newEditor(d), Root: root}, nil
+}
+func ValidatePath(root, path string) (string, error) {
+	realRoot, e := filepath.EvalSymlinks(root)
+	if e != nil {
+		return "", e
+	}
+	real, e := filepath.EvalSymlinks(path)
+	if e != nil {
+		return "", e
+	}
+	rel, e := filepath.Rel(realRoot, real)
+	if e != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", errors.New("file is outside the current workspace")
+	}
+	for _, p := range strings.Split(filepath.ToSlash(rel), "/") {
+		if strings.EqualFold(p, ".git") {
+			return "", errors.New("Git metadata is not editable here")
+		}
+	}
+	info, e := os.Lstat(path)
+	if e != nil {
+		return "", e
+	}
+	if !info.Mode().IsRegular() {
+		return "", errors.New("only regular files can be edited")
+	}
+	return real, nil
+}
+func ReadDisk(root, path string) ([]byte, error) {
+	if _, e := ValidatePath(root, path); e != nil {
+		return nil, e
+	}
+	info, e := os.Stat(path)
+	if e != nil {
+		return nil, e
+	}
+	if info.Size() > maxOpenBytes {
+		return nil, errors.New("file is too large to open")
+	}
+	return os.ReadFile(path)
+}
+func (d *Document) Path() string              { return d.path }
+func (d *Document) Text() string              { return d.buf.String() }
+func (d *Document) Version() uint64           { return d.buf.Version() }
+func (d *Document) DiskFingerprint() [32]byte { return d.diskHash }
+func (d *Document) Dirty() bool               { return d.dirty() }
+func (d *Document) Close() {
+	if d.hl != nil {
+		d.hl.Close()
+	}
+}
+func (d *Document) Focus()              { d.focusNext = true }
+func (d *Document) SetText(text string) { d.edit(d.sel, textEdit{0, d.buf.Len(), text}) }
+func (d *Document) Undo() bool          { return d.undo() }
+func (d *Document) Redo() bool          { return d.redo() }
+func (d *Document) GoTo(line, col int) {
+	snap := d.buf.Snapshot()
+	line = min(max(line-1, 0), snap.LineCount()-1)
+	s, e := snap.LineRange(line)
+	at := min(s+max(col-1, 0), e)
+	d.selectRange(at, at, true)
+	d.focusNext = true
+}
+func (d *Document) PrepareSave() (SaveRequest, error) {
+	if d.Conflict || d.Missing {
+		return SaveRequest{}, errors.New("file changed on disk; reload or resolve the conflict before saving")
+	}
+	d.observe()
+	snap, data := d.encode()
+	return SaveRequest{d.Root, d.path, data, d.diskHash, snap, d.crlf}, nil
+}
+func WriteSave(r SaveRequest) error {
+	current, e := ReadDisk(r.Root, r.Path)
+	if e != nil {
+		return e
+	}
+	if sha256.Sum256(current) != r.Expected {
+		return errors.New("file changed on disk; save refused to preserve external changes")
+	}
+	_, e = vfs.WriteFile(r.Path, r.Data, 0644)
+	return e
+}
+func (d *Document) Saved(r SaveRequest) {
+	d.wrote(r.Snapshot, r.CRLF)
+	d.diskHash = sha256.Sum256(r.Data)
+	d.Saving = false
+	d.Conflict = false
+	d.Missing = false
+}
+
+// ObserveDisk never discards dirty buffers. force is used only after explicit reload.
+func (d *Document) ObserveDisk(data []byte, readErr error, force bool) error {
+	if readErr != nil {
+		d.Missing = os.IsNotExist(readErr)
+		d.Conflict = true
+		return readErr
+	}
+	hash := sha256.Sum256(data)
+	if !force && hash == d.diskHash {
+		d.Conflict = false
+		d.Missing = false
+		return nil
+	}
+	if !force && (d.Dirty() || d.Saving) {
+		d.Conflict = true
+		return nil
+	}
+	if isBinary(data) {
+		d.Conflict = true
+		return errBinary
+	}
+	crlf := bytes.Contains(data, []byte("\r\n"))
+	text := string(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
+	d.edit(d.sel, textEdit{0, d.buf.Len(), text})
+	d.crlf, d.diskCRLF = crlf, crlf
+	d.markSaved()
+	d.diskHash = hash
+	d.Conflict = false
+	d.Missing = false
+	return nil
+}
+func isWordRune(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+func (d *Document) Status() string {
+	snap := d.buf.Snapshot()
+	at := min(d.sel[1], snap.Len())
+	line := snap.LineAt(at)
+	start, _ := snap.LineRange(line)
+	ending := "LF"
+	if d.crlf {
+		ending = "CRLF"
+	}
+	return fmt.Sprintf("Ln %d, Col %d  ·  %s  ·  %s", line+1, at-start+1, d.indent.String(), ending)
+}

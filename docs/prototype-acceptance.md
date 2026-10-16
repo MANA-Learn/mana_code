@@ -1,8 +1,8 @@
-# MANA Code 0.2 原型验收
+# MANA Code 0.3 原型验收
 
-此版本新增保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
+此版本新增从 Mayoi 迁移的文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
 
-源码工作区中的程序位于 build/0.2/windows-amd64/MANA.exe，0.1 程序目录保留。先退出 0.1 再启动 0.2；新版本沿用原型数据目录，可以打开原有会话。
+源码工作区中的程序位于 build/0.3/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.3；新版本沿用原型数据目录，可以打开原有会话。
 
 ## 五分钟演示
 
@@ -25,7 +25,18 @@ Configure 打开所选配置的命令编辑栏，Save command 保存命令及参
 
 Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可以自行输入命令。会话之间切换后进程继续运行。Expand 与 Dock 切换终端大小，不重启进程。
 
-## 0.2 本轮验收
+## 0.3 文件与编辑验收
+
+1. 在会话点击 Files，展开文件夹并打开多个文件；标签切换后内容与撤销历史保留。主工作区用顶部 Source files 打开，与会话 worktree 分离。
+2. 输入、选择、复制粘贴、Tab / Shift Tab、Enter、Ctrl/⌘ Z、Shift Ctrl/⌘ Z、Ctrl/⌘ /；Save 或 Ctrl/⌘ S 保存。确认 Changes 自动出现改动，无需手动刷新。
+3. Ctrl/⌘ P 或 Quick open 输入模糊文件名，用上下键选择、Enter 打开、Esc 关闭。输入 :10:3 并回车跳转当前文件第 10 行第 3 列。
+4. 用外部工具修改未编辑的打开文件，确认自动刷新。先在 MANA 输入未保存内容，再从外部修改同一文件，确认冲突提示出现、缓冲区内容保留、Save 禁用；只有显式 Reload disk (discard edits) 才丢弃内容。
+5. 未保存内容的标签关闭会出现 Save / Discard buffer / Cancel；Save 保留标签以供确认，随后可再次关闭。关闭窗口会提醒未保存文件，可取消退出并逐个保存，或显式 Discard and quit。
+6. 有未保存缓冲或保存正在进行时，整组回滚和撤销回滚会被拒绝。先保存或关闭并丢弃对应会话的缓冲，再操作；其他工作区的脏缓冲不会阻止当前会话。
+
+本轮编辑已有的本地 UTF-8 常规文件，保留 CRLF；拒绝二进制、超过 64 MiB 的文件、Git 元数据和越界路径。新增/重命名文件、Save As、查找替换、Vim、Remote SSH 留待后续迁移。未保存缓冲不跨进程持久化；窗口关闭有保护，进程异常终止尚无自动恢复。磁盘指纹检查拒绝已检测到的外部覆盖；没有对其他进程建立跨进程写锁，持续外部写入时需先停止写入者再解决冲突。
+
+## 保留的 agent 与自动 diff 验收
 
 1. 用已安装且已配置好的 CLI 打开真实仓库，创建会话，选择 agent 后点击 Launch agent。确认终端位于标题显示的 worktree。
 2. 给 agent 一个小任务，保持进程运行。确认修改文件后 diff 自动更新，并且无需点击 Refresh diff。
@@ -64,9 +75,9 @@ macOS/Linux 的交叉构建产物尚须在对应系统实机验收。macOS 当�
 自动原生验收会打开短暂窗口，运行两个真实终端并检查提醒、diff、回退、恢复和主工作区隔离：
 
 ```powershell
-$report = Join-Path $PWD 'build\0.2\native-smoke.json'
+$report = Join-Path $PWD 'build\0.3\native-smoke.json'
 $state = Join-Path $PWD ('.mana\acceptance-' + [guid]::NewGuid().ToString('N'))
-$process = Start-Process -FilePath "$PWD\build\0.2\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+$process = Start-Process -FilePath "$PWD\build\0.3\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
 Get-Content $report
 ```
 
@@ -74,4 +85,4 @@ Get-Content $report
 
 原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
 
-此原型提供行内只读 diff，真实 Ghostty 终端和工作目录隔离。文件编辑、左右对照 diff、hunk stage、SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.2/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。
+此原型提供文件树、基础文件编辑、快速打开、行内只读 diff、真实 Ghostty 终端和工作目录隔离。左右对照 diff、hunk stage、SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.3/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存的链路。
