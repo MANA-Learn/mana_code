@@ -88,10 +88,11 @@ func (d *Document) Close() {
 		d.hl.Close()
 	}
 }
-func (d *Document) Focus()              { d.focusNext = true }
-func (d *Document) SetText(text string) { d.edit(d.sel, textEdit{0, d.buf.Len(), text}) }
-func (d *Document) Undo() bool          { return d.undo() }
-func (d *Document) Redo() bool          { return d.redo() }
+func (d *Document) Focus()                { d.focusNext = true }
+func (d *Document) Select(start, end int) { d.selectRange(start, end, true); d.focusNext = true }
+func (d *Document) SetText(text string)   { d.edit(d.sel, textEdit{0, d.buf.Len(), text}) }
+func (d *Document) Undo() bool            { return d.undo() }
+func (d *Document) Redo() bool            { return d.redo() }
 func (d *Document) GoTo(line, col int) {
 	snap := d.buf.Snapshot()
 	line = min(max(line-1, 0), snap.LineCount()-1)

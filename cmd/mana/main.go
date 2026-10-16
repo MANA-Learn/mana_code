@@ -17,26 +17,36 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/agent"
 	"mana/internal/changes"
+	"mana/internal/mayoi/review"
 	"mana/internal/workspace"
 )
 
 type sessionView struct {
-	data            *workspace.Session
-	term            *terminal.Terminal
-	running         bool
-	attention       int
-	message, diff   string
-	list            ui.ListState
-	lines           []string
-	generation      int
-	agentID         string
-	monitor         *changes.Monitor
-	watchGeneration int
-	watchRevision   uint64
-	diffError       string
-	updated         time.Time
-	rowKeys         []string
-	hasBackup       bool
+	data                      *workspace.Session
+	term                      *terminal.Terminal
+	running                   bool
+	attention                 int
+	message, diff             string
+	list                      ui.ListState
+	lines                     []string
+	generation                int
+	agentID                   string
+	monitor                   *changes.Monitor
+	watchGeneration           int
+	watchRevision             uint64
+	diffError                 string
+	updated                   time.Time
+	rowKeys                   []string
+	hasBackup                 bool
+	reviewKey                 string
+	reviewInputs              []review.Input
+	reviewModel               *review.Model
+	reviewList                ui.ListState
+	reviewKeys                []string
+	reviewSplit, reviewFull   bool
+	reviewOpen                map[string]bool
+	reviewLoading             bool
+	reviewBuild, reviewCursor int
 }
 type application struct {
 	store                    *workspace.Store
@@ -56,6 +66,7 @@ type application struct {
 	files                    map[string]*fileWorkspace
 	showFiles, quickOpen     bool
 	quickQuery               string
+	showSearch               bool
 	quickSelection           int
 	quitPrompt, allowQuit    bool
 	dispatch                 func(func())
@@ -117,7 +128,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.3", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.4", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 		for _, s := range a.sessions {
 			a.startMonitor(s)
@@ -278,6 +289,10 @@ func (a *application) launch(s *sessionView, command []string) {
 	a.job("Starting Ghostty terminal…", func() (func(), error) {
 		term, e := terminal.New(terminal.Options{Dir: s.data.Dir, Command: command, Scrollback: 2 << 20,
 			OnKey: func(mods ui.Modifiers, key ui.Key) bool {
+				if key == ui.KeyF && mods == ui.Cmd|ui.Shift {
+					a.post(a.openSearch)
+					return true
+				}
 				if key == ui.KeyP && (mods == ui.Cmd || mods == ui.Ctrl) {
 					a.post(a.openQuick)
 					return true
@@ -452,6 +467,9 @@ func (a *application) view(c *ui.Context) {
 	if frame.OverlayShortcut(ui.Cmd, ui.KeyP) || frame.OverlayShortcut(ui.Ctrl, ui.KeyP) {
 		a.openQuick()
 	}
+	if frame.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyF) {
+		a.openSearch()
+	}
 	frame.Children(func() {
 		ui.Row(c).Height(66).Padding(18, 22).Gap(18).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
@@ -498,7 +516,8 @@ func (a *application) view(c *ui.Context) {
 				}
 				ui.Row(c).Gap(8).Children(func() {
 					ui.Button(c, "Changes").OnClick(func() { a.showFiles = false })
-					ui.Button(c, "Files").OnClick(func() { a.showFiles = true; a.tabTerminal = false })
+					ui.Button(c, "Files").OnClick(func() { a.showFiles = true; a.showSearch = false; a.tabTerminal = false })
+					ui.Button(c, "Search").OnClick(a.openSearch)
 					ui.Button(c, "Preview group revert").Disabled(a.busy || s.running).OnClick(func() { a.prepare(false) })
 					ui.Button(c, "Undo last rollback").Disabled(a.busy || s.running || !s.hasBackup).OnClick(func() { a.prepare(true) })
 					ui.Text(c, "Exit the terminal before rollback.").TextColor(muted).FontSize(11)
@@ -536,7 +555,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.3  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.4  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -608,6 +627,13 @@ func (a *application) sidebar(c *ui.Context) {
 }
 func (a *application) diffView(c *ui.Context, s *sessionView) {
 	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(ui.Hex("#111923")).Radius(8).Padding(8).Children(func() {
+		ui.Row(c).Gap(8).Children(func() {
+			ui.Button(c, "Unified diff").OnClick(func() { s.reviewSplit = false })
+			ui.Button(c, "Side by side").OnClick(func() { s.reviewSplit = true })
+			if s.reviewSplit {
+				ui.Checkbox(c, &s.reviewFull, "Show all lines").OnClick(func() { a.buildReview(s) })
+			}
+		})
 		ui.Row(c).Padding(6).Children(func() {
 			ui.Text(c, "SESSION CHANGES").FontSize(10).Bold().TextColor(muted)
 			ui.Text(c, "  ·  compared with session start").FontSize(10).TextColor(muted)
@@ -620,6 +646,10 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			}
 			ui.Text(c, label).FontSize(10).TextColor(accent)
 		})
+		if s.reviewSplit {
+			a.splitDiffView(c, s)
+			return
+		}
 		if len(s.lines) == 0 {
 			s.lines = strings.Split(s.diff, "\n")
 			s.rowKeys = diffKeys(s.lines)

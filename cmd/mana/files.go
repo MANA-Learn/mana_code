@@ -22,6 +22,9 @@ type fileWorkspace struct {
 	checkAgain      map[*editor.Document]bool
 	index           []string
 	indexing, stale bool
+	search          searchState
+	afterOpen       map[string]func(*editor.Document)
+	closed          bool
 }
 
 func (a *application) fileRoot() string {
@@ -45,6 +48,7 @@ func (a *application) fileSpace() *fileWorkspace {
 	f.tree = tree.NewTree(root, a.post)
 	f.tree.OnChange = func(changed, removed []string) {
 		f.stale = true
+		a.scheduleSearch(f)
 		for _, d := range f.docs {
 			a.checkDisk(f, d, false)
 		}
@@ -54,6 +58,13 @@ func (a *application) fileSpace() *fileWorkspace {
 	return f
 }
 func (f *fileWorkspace) close() {
+	f.closed = true
+	if f.search.cancel != nil {
+		f.search.cancel()
+	}
+	if f.search.timer != nil {
+		f.search.timer.Stop()
+	}
 	f.tree.Close()
 	for _, d := range f.docs {
 		d.Close()
@@ -92,6 +103,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 	for _, d := range f.docs {
 		if d.Path() == path {
 			f.active = d
+			a.finishOpen(f, d)
 			d.Focus()
 			a.showFiles = true
 			a.tabTerminal = false
@@ -112,6 +124,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 			}
 			f.docs = append(f.docs, d)
 			f.active = d
+			a.finishOpen(f, d)
 			f.tree.Watch(path)
 			a.status = "Opened " + f.tree.Rel(path)
 		})
@@ -207,6 +220,8 @@ func (a *application) fileView(c *ui.Context) {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "FILES · "+f.root).SingleLine().Grow(1).FontSize(11).TextColor(muted)
 			ui.Button(c, "Quick open").OnClick(a.openQuick)
+			ui.Button(c, "Files").OnClick(func() { a.showSearch = false })
+			ui.Button(c, "Search").OnClick(a.openSearch)
 			ui.Button(c, "Refresh files").OnClick(func() {
 				f.tree.Refresh()
 				f.stale = true
@@ -216,26 +231,30 @@ func (a *application) fileView(c *ui.Context) {
 			})
 		})
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Width(220).Background(panel).Padding(6).Children(func() {
-				children := func(path string) []string {
-					kids := f.tree.Children(path)
-					if kids != nil && f.outline.Open.Has(path) {
-						f.tree.Load(path)
+			if a.showSearch {
+				a.searchView(c, f)
+			} else {
+				ui.Column(c).Width(220).Background(panel).Padding(6).Children(func() {
+					children := func(path string) []string {
+						kids := f.tree.Children(path)
+						if kids != nil && f.outline.Open.Has(path) {
+							f.tree.Load(path)
+						}
+						return kids
 					}
-					return kids
-				}
-				clicked := ""
-				ui.Outline(c, &f.outline, f.tree.Children(f.root), children, func(path string) {
-					row := ui.Row(c).Height(24).Grow(1).AlignItems(ui.Center)
-					if row.Clicked() && !f.tree.IsDir(path) {
-						clicked = path
+					clicked := ""
+					ui.Outline(c, &f.outline, f.tree.Children(f.root), children, func(path string) {
+						row := ui.Row(c).Height(24).Grow(1).AlignItems(ui.Center)
+						if row.Clicked() && !f.tree.IsDir(path) {
+							clicked = path
+						}
+						row.Children(func() { ui.Text(c, filepath.Base(path)).SingleLine().FontSize(12) })
+					}).Grow(1)
+					if clicked != "" {
+						a.openFile(f, clicked)
 					}
-					row.Children(func() { ui.Text(c, filepath.Base(path)).SingleLine().FontSize(12) })
-				}).Grow(1)
-				if clicked != "" {
-					a.openFile(f, clicked)
-				}
-			})
+				})
+			}
 			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 				ui.ScrollHorizontal(c).Height(34).Children(func() {
 					ui.Row(c).Gap(5).Children(func() {

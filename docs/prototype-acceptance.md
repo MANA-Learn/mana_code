@@ -1,8 +1,8 @@
-# MANA Code 0.3 原型验收
+# MANA Code 0.4 原型验收
 
-此版本新增从 Mayoi 迁移的文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
+此版本新增从 Mayoi 迁移的全局搜索和左右对照 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
 
-源码工作区中的程序位于 build/0.3/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.3；新版本沿用原型数据目录，可以打开原有会话。
+源码工作区中的程序位于 build/0.4/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.4；新版本沿用原型数据目录，可以打开原有会话。
 
 ## 五分钟演示
 
@@ -25,7 +25,19 @@ Configure 打开所选配置的命令编辑栏，Save command 保存命令及参
 
 Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可以自行输入命令。会话之间切换后进程继续运行。Expand 与 Dock 切换终端大小，不重启进程。
 
-## 0.3 文件与编辑验收
+## 0.4 全局搜索与左右 diff 验收
+
+1. 点击 Search 或 Ctrl/⌘ Shift F。在当前仓库/会话内搜索文本；切换 Case、Word、Regex，测试 Include / Exclude（如 `*.go`、`src/**`、`*_test.go`）。非法正则应显示错误，不能卡住或沿用旧结果。
+2. 点击结果，确认打开当前 worktree 的文件并选中匹配文本。先编辑而不保存，再搜索新内容，应包含脏缓冲；切换会话后结果不得串到另一个 worktree。结果已经过期时会重搜，不按旧偏移乱跳。
+3. 在 Changes 点击 Side by side，确认左侧为会话起点、右侧为已保存的当前工作区；新增/删除的一侧留空，行号正确，词级改动强调。点击右侧行号或 Open file 可打开对应源文件。
+4. 用较长文件测试折叠：Show N unchanged lines 展开该段，Show all lines 显示全文件；Previous/Next change 跳转变更。Unified diff 回到既有行内视图。左右视图只读，不提供本轮尚未迁移的 stage/hunk revert。
+5. 保持真实 agent 运行，在两个会话间切换。保存、后台写入、回滚、撤销回滚后，两种 diff 视图均应跟随自动刷新；源仓库和其他会话保持不变。
+
+搜索使用 Git 文件索引及 `.gitignore`，没有 Git 索引时使用上游目录遍历规则；最多 20,000 个匹配，跳过二进制和超过 4 MiB 的文件/缓冲。搜索输入约 150 ms 去抖，旧任务取消；编辑缓冲、已加载目录及最多 256 个结果目录的变化会触发重搜。未监听的折叠目录中出现全新文件时，使用 Refresh search 重新索引。
+
+左右 diff 限制单侧文件 2 MiB / 20,000 行、会话文本预览合计 8 MiB、2,000 个变更文件；超限、二进制和非常规文件显示原因。CRLF 按 LF 对齐；末尾换行差异显示单独提示，重命名按删除与新增呈现。长行显示前 2,000 字节，窄窗口可横向滚动整个左右区域；完整行可打开文件查看。diff 展示磁盘状态，搜索包含未保存缓冲，两者的差别在界面中明确标注。
+
+## 文件与编辑验收
 
 1. 在会话点击 Files，展开文件夹并打开多个文件；标签切换后内容与撤销历史保留。主工作区用顶部 Source files 打开，与会话 worktree 分离。
 2. 输入、选择、复制粘贴、Tab / Shift Tab、Enter、Ctrl/⌘ Z、Shift Ctrl/⌘ Z、Ctrl/⌘ /；Save 或 Ctrl/⌘ S 保存。确认 Changes 自动出现改动，无需手动刷新。
@@ -34,7 +46,7 @@ Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可�
 5. 未保存内容的标签关闭会出现 Save / Discard buffer / Cancel；Save 保留标签以供确认，随后可再次关闭。关闭窗口会提醒未保存文件，可取消退出并逐个保存，或显式 Discard and quit。
 6. 有未保存缓冲或保存正在进行时，整组回滚和撤销回滚会被拒绝。先保存或关闭并丢弃对应会话的缓冲，再操作；其他工作区的脏缓冲不会阻止当前会话。
 
-本轮编辑已有的本地 UTF-8 常规文件，保留 CRLF；拒绝二进制、超过 64 MiB 的文件、Git 元数据和越界路径。新增/重命名文件、Save As、查找替换、Vim、Remote SSH 留待后续迁移。未保存缓冲不跨进程持久化；窗口关闭有保护，进程异常终止尚无自动恢复。磁盘指纹检查拒绝已检测到的外部覆盖；没有对其他进程建立跨进程写锁，持续外部写入时需先停止写入者再解决冲突。
+本轮编辑已有的本地 UTF-8 常规文件，保留 CRLF；拒绝二进制、超过 64 MiB 的文件、Git 元数据和越界路径。新增/重命名文件、Save As、搜索替换、Vim、Remote SSH 留待后续迁移。未保存缓冲不跨进程持久化；窗口关闭有保护，进程异常终止尚无自动恢复。磁盘指纹检查拒绝已检测到的外部覆盖；没有对其他进程建立跨进程写锁，持续外部写入时需先停止写入者再解决冲突。
 
 ## 保留的 agent 与自动 diff 验收
 
@@ -75,9 +87,9 @@ macOS/Linux 的交叉构建产物尚须在对应系统实机验收。macOS 当�
 自动原生验收会打开短暂窗口，运行两个真实终端并检查提醒、diff、回退、恢复和主工作区隔离：
 
 ```powershell
-$report = Join-Path $PWD 'build\0.3\native-smoke.json'
+$report = Join-Path $PWD 'build\0.4\native-smoke.json'
 $state = Join-Path $PWD ('.mana\acceptance-' + [guid]::NewGuid().ToString('N'))
-$process = Start-Process -FilePath "$PWD\build\0.3\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+$process = Start-Process -FilePath "$PWD\build\0.4\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
 Get-Content $report
 ```
 
@@ -85,4 +97,4 @@ Get-Content $report
 
 原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
 
-此原型提供文件树、基础文件编辑、快速打开、行内只读 diff、真实 Ghostty 终端和工作目录隔离。左右对照 diff、hunk stage、SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.3/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存的链路。
+此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。hunk stage/revert、SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.4/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。

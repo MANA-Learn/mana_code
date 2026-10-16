@@ -41,7 +41,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true})
+			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true})
 		}
 		success := func() {
 			stage = 6
@@ -216,6 +216,38 @@ func (a *application) smoke(report string) {
 					}
 					if f.active.Dirty() {
 						fail(fmt.Errorf("native editor undo/save remained dirty"))
+						return
+					}
+					x.reviewSplit = true
+					a.showFiles = false
+					a.buildReview(x)
+					stage = 9
+				case 9:
+					if x.reviewLoading || x.reviewModel == nil {
+						return
+					}
+					matched := false
+					for _, file := range x.reviewModel.Files {
+						if file.Path == "hello.go" && strings.Contains(file.Old, "Hello") && strings.Contains(file.New, "Hello from agent A") {
+							matched = true
+						}
+					}
+					if !matched {
+						fail(fmt.Errorf("native split diff lost session baseline"))
+						return
+					}
+					a.openSearch()
+					f := a.fileSpace()
+					f.search.options.Query = "Hello from agent A"
+					a.scheduleSearch(f)
+					stage = 10
+				case 10:
+					f := a.fileSpace()
+					if f.search.running {
+						return
+					}
+					if f.search.err != "" || f.search.result.Count != 1 || len(f.search.result.Files) != 1 || f.search.result.Files[0].Rel != "hello.go" {
+						fail(fmt.Errorf("native workspace search failed: %s", f.search.err))
 						return
 					}
 					complete()

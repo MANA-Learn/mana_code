@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"mana/internal/mayoi/review"
 	"mana/internal/workspace"
 )
 
@@ -23,6 +24,8 @@ type Result struct {
 	Diff     string
 	Err      error
 	Revision uint64
+	Review   []review.Input
+	Key      string
 }
 type Monitor struct {
 	request chan struct{}
@@ -32,6 +35,9 @@ type Monitor struct {
 }
 
 func Start(parent context.Context, dir string, read func() (string, error), publish func(Result)) (*Monitor, error) {
+	return StartDetailed(parent, dir, func() Result { d, e := read(); return Result{Diff: d, Err: e} }, publish)
+}
+func StartDetailed(parent context.Context, dir string, read func() Result, publish func(Result)) (*Monitor, error) {
 	w, e := fsnotify.NewWatcher()
 	if e != nil {
 		return nil, e
@@ -50,12 +56,14 @@ func (m *Monitor) Request() {
 func (m *Monitor) Close()                { m.once.Do(m.cancel) }
 func (m *Monitor) Done() <-chan struct{} { return m.done }
 
-func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read func() (string, error), publish func(Result)) {
+func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read func() Result, publish func(Result)) {
 	defer close(m.done)
 	defer w.Close()
 	watches := map[string]bool{}
 	gitdir := ""
 	var previous, previousError string
+	var previousKey string
+	var last Result
 	first := true
 	var revision uint64
 	// The first event is a full read. Subsequent work is driven only by real changes.
@@ -76,7 +84,8 @@ func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read
 		}
 		timer.Reset(time.Until(due))
 	}
-	emit := func(d string, e error) {
+	emit := func(result Result) {
+		d, e := result.Diff, result.Err
 		if ctx.Err() != nil {
 			return
 		}
@@ -84,14 +93,18 @@ func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read
 		if e != nil {
 			msg = e.Error()
 		}
-		if !first && d == previous && msg == previousError {
+		if !first && d == previous && msg == previousError && result.Key == previousKey {
 			return
 		}
 		first = false
 		previous, previousError = d, msg
+		previousKey = result.Key
+		last = result
 		revision++
-		publish(Result{d, e, revision})
+		result.Revision = revision
+		publish(result)
 	}
+	emitError := func(e error) { r := last; r.Diff = previous; r.Err = e; emit(r) }
 	for {
 		select {
 		case <-ctx.Done():
@@ -116,7 +129,7 @@ func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read
 			if !ok {
 				return
 			}
-			emit(previous, fmt.Errorf("file watcher: %w", e))
+			emitError(fmt.Errorf("file watcher: %w", e))
 			topologyDirty = true
 			schedule()
 		case <-timer.C:
@@ -127,7 +140,7 @@ func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read
 			if topologyDirty {
 				dirs, gd, e := watchDirs(dir)
 				if e != nil {
-					emit(previous, e)
+					emitError(e)
 					continue
 				}
 				gitdir = gd
@@ -144,7 +157,7 @@ func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read
 					}
 				}
 				if e != nil {
-					emit(previous, fmt.Errorf("watch directories: %w", e))
+					emitError(fmt.Errorf("watch directories: %w", e))
 					continue
 				}
 				for path := range watches {
@@ -155,8 +168,7 @@ func (m *Monitor) run(ctx context.Context, w *fsnotify.Watcher, dir string, read
 				}
 				topologyDirty = false
 			}
-			d, e := read()
-			emit(d, e)
+			emit(read())
 		}
 	}
 }

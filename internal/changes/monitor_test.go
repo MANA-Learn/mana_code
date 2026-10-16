@@ -2,6 +2,8 @@ package changes
 
 import (
 	"context"
+	"fmt"
+	"mana/internal/mayoi/review"
 	"mana/internal/workspace"
 	"os"
 	"path/filepath"
@@ -10,6 +12,32 @@ import (
 	"testing"
 	"time"
 )
+
+func TestDetailedRefreshPublishesChangesBeyondRawPreview(t *testing.T) {
+	root := t.TempDir()
+	gitOK(t, root, "init")
+	write(t, filepath.Join(root, "x.txt"), "x")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	results := make(chan Result, 8)
+	var version atomic.Int64
+	version.Store(1)
+	m, e := StartDetailed(ctx, root, func() Result {
+		v := version.Load()
+		return Result{Diff: "same truncated raw preview", Key: fmt.Sprint(v), Review: []review.Input{{Path: "x.txt", New: fmt.Sprint(v), NewExists: true}}}
+	}, func(r Result) { results <- r })
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	first := await(t, results, "same truncated")
+	version.Store(2)
+	m.Request()
+	next := await(t, results, "same truncated")
+	if next.Revision <= first.Revision || next.Key != "2" || next.Review[0].New != "2" {
+		t.Fatal("structured change was suppressed by raw diff deduplication")
+	}
+}
 
 func gitOK(t *testing.T, dir string, args ...string) {
 	t.Helper()

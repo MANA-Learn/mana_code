@@ -14,7 +14,10 @@ func (a *application) startMonitor(s *sessionView) {
 	s.watchGeneration++
 	gen := s.watchGeneration
 	s.watchRevision = 0
-	m, e := changes.Start(a.watchContext, s.data.Dir, func() (string, error) { return a.store.ReadDiff(s.data) }, func(r changes.Result) { a.post(func() { a.receiveDiff(s, gen, r) }) })
+	m, e := changes.StartDetailed(a.watchContext, s.data.Dir, func() changes.Result {
+		raw, files, key, err := a.store.ReadReview(s.data)
+		return changes.Result{Diff: raw, Review: files, Key: key, Err: err}
+	}, func(r changes.Result) { a.post(func() { a.receiveDiff(s, gen, r) }) })
 	if e != nil {
 		s.diffError = e.Error()
 		return
@@ -31,8 +34,21 @@ func (a *application) receiveDiff(s *sessionView, gen int, r changes.Result) {
 		return
 	}
 	s.diffError = ""
-	if r.Diff == s.diff {
+	if r.Diff == s.diff && r.Key == s.reviewKey {
 		return
+	}
+	s.reviewKey = r.Key
+	s.reviewInputs = r.Review
+	s.reviewBuild++ // Invalidate comparisons still running for an older revision.
+	if !s.reviewSplit {
+		s.reviewModel = nil
+		s.reviewLoading = false
+	}
+	if s.reviewSplit {
+		a.buildReview(s)
+	}
+	if f := a.files[s.data.Dir]; f != nil {
+		a.scheduleSearch(f)
 	}
 	s.diff = r.Diff
 	s.lines = strings.Split(r.Diff, "\n")

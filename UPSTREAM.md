@@ -10,7 +10,7 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 | 初始分析与迁移基线 | 119343b4458453c0a52f9bce8238fc5903cd9eff |
 | 原始版权 | Copyright (c) 2026 chencheng <sorrycc@gmail.com> |
 | 上游许可 | MIT，完整原文保留在 licenses/Mayoi-LICENSE.txt |
-| 当前状态 | 0.3 已导入文件树、索引、语法高亮与基础编辑核心；没有导入品牌或美术资源 |
+| 当前状态 | 0.4 已导入文件树、索引、基础编辑、全局搜索和左右 diff 核心；没有导入品牌或美术资源 |
 
 当前 MyGo 运行时固定为 sorrycc/mygo 的 f58e5a0d8ba9 修订，源码子集保存在 `third_party/mygo`，通过 go.mod 的本地 replace 引用。保留运行时 Go/汇编源码、嵌入资源、模块元数据和 MIT LICENSE，省略 CLI、示例、文档、上游测试及测试夹具。功能补丁位于 `internal/text/dwrite_windows.go` 和 `internal/text/pango_linux.go`：分别保留 DirectWrite 和 Pango 不绘制的 Tab 字符宽度及光标几何，修复零宽缩进；不修改文件里的 Tab 字节。来源、差异和验证见 [MANA_PATCHES.md](third_party/mygo/MANA_PATCHES.md)。它是独立的第三方依赖，许可与 Mayoi 应用源码分开记录。
 
@@ -41,6 +41,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 | internal/mayoi/editor/view.go | cmd/mayoi/editor.go 的文本区域生命周期、editing.go 键路由 | 同上 | 适配 MANA 布局、高亮颜色和行号；保留连续输入分组语义 | 真实 TextArea headless 输入测试 |
 | internal/mayoi/editor/upstream_test.go | cmd/mayoi/editing_test.go | 同上 | 独立 harness；保留 TabIndents、TabWithSpaces、EnterKeepsIndent、AutoClose、SmartHome、ShortDocumentDoesNotScroll、AutoCloseForgetsDeletedCloser 测试主体 | Windows 本地通过 |
 | cmd/mana/gotoline.go | cmd/mayoi/quickopen.go 的 gotoLine | 同上 | 调整包与 import | 快速打开 :line:column UI 测试 |
+| internal/mayoi/search/core.go | cmd/mayoi/search.go 的 searchMatch/searchFile、searchFileText、readSearchText、foldQuery、matchesAt、runeStart；cmd/mayoi/find.go 的 compileQuery | 同上 | 提取为本地搜索包；保留 CRLF、Unicode、预览和匹配语义，省略 Remote 与替换功能 | 复用 fold-query 与正则一致性测试，补充过滤、缓冲、限额、取消和边界测试 |
+| internal/mayoi/search/search.go 的 isBinary | cmd/mayoi/document.go 的 isBinary | 同上 | 保留 UTF-8 检测逻辑，其余为 MANA 并发/索引适配 | 二进制跳过与搜索用例 |
+| internal/mayoi/search/upstream_test.go | cmd/mayoi/search_test.go 的 TestFoldQueryMatchesAsRegexp | 同上 | 调整包与 import，测试主体保留 | Windows 本地通过；三平台 CI 运行 |
+| internal/mayoi/linediff/ | internal/linediff/ 全部 Go 文件及测试 | 同上 | 原算法保留，增加版权与来源头 | 上游 Myers/hunk/word diff 测试 |
+| internal/mayoi/review/rows.go | cmd/mayoi/diffrows.go 的 rowKind、diffRow、lineRow、lineRows、foldRows 等基础类型和布局算法 | 同上 | 提取为独立包，去除 app/SCM/review 评论依赖 | 行对齐、增删改、折叠和展开测试 |
+| internal/mayoi/review/model.go 的 splitLines/hunkHeader | cmd/mayoi/diffview.go 的 splitLines；cmd/mayoi/diffrows.go 的 hunkHeader | 同上 | 保留拆行；简化 hunk 标题，省略代码 scope；MANA 补充末尾换行与文件元数据提示 | 空文件、删除、末尾换行和 full/context 布局测试 |
+
+0.4 的 `cmd/mana/search.go`、`review.go` 与 `internal/workspace/review.go` 是本项目的接入代码：搜索使用上游索引和匹配器，按工作区隔离并合入脏缓冲；diff 使用上游比较与行布局，基线仍为会话开始快照，后台读取与回滚共用 Store 锁。左右视图只读，未加入 stage/hunk revert。搜索结果通过字节内容校验后选中，过期结果触发重搜。当前只开放本地全局搜索，不开放搜索替换和 Remote SSH。
 
 `editor/api.go`、`editor/api_test.go` 与 `cmd/mana/files.go`、`files_test.go` 是本项目新增适配层：分别提供磁盘冲突保护和多工作区 UI，并调用上述上游组件。快速打开直接复用 `workspace.Index/Fuzzy`，文件树直接复用 `workspace.Tree`；没有移植上游整套 app 状态。Remote 作为 VFS 依赖随迁移保留，本轮没有开放 Remote SSH 产品入口。
 
