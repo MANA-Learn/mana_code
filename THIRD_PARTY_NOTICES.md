@@ -2,7 +2,7 @@
 
 MANA Code prototype uses MyGo and its terminal plugin (MIT), including the pinned sorrycc/mygo fork. The bundled Ghostty virtual terminal library is built from commit befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028 (MIT). Their license texts are included in the licenses directory of each distribution.
 
-MyGo's runtime source subset is retained in third_party/mygo at f58e5a0d8ba9 with one Windows Tab layout patch. Copyright (c) 2026 MyGo contributors. Its original MIT LICENSE remains in that directory and is copied into the distribution. See third_party/mygo/MANA_PATCHES.md in the source repository for the exact change and scope.
+MyGo's runtime source subset is retained in third_party/mygo at f58e5a0d8ba9 with Windows and Linux Tab layout patches. Copyright (c) 2026 MyGo contributors. Its original MIT LICENSE remains in that directory and is copied into the distribution. See third_party/mygo/MANA_PATCHES.md in the source repository for the exact change and scope.
 
 MyGo also includes a shader compiler derived from Ebiten: Copyright 2020 The Ebiten Authors, licensed under Apache License 2.0, modified by MyGo contributors for uint/uvecN and dynamic loops. Original file headers and internal/shader/LICENSE are retained; the Apache license is included as licenses/mygo-Ebiten-shader-Apache-2.0.txt in each distribution. MANA has not changed those shader compiler sources.
 

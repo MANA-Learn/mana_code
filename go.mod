@@ -17,5 +17,5 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 )
 
-// Pinned sorrycc/mygo f58e5a0d8ba9 with the Windows Tab layout fix; see UPSTREAM.md.
+// Pinned sorrycc/mygo f58e5a0d8ba9 with Windows/Linux Tab layout fixes; see UPSTREAM.md.
 replace github.com/egoist/mygo => ./third_party/mygo

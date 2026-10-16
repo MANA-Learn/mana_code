@@ -595,9 +595,13 @@ func (e *pangoEngine) shape(text []rune, style Style, spans []Span, width float3
 				sr.glyphs = make([]Glyph, len(infos))
 				for j, g := range infos {
 					cluster := at(item.offset + clusters[j])
+					// MANA patch (MIT): Pango represents a Tab as an empty
+					// glyph with its tab-stop advance. Keep that width and
+					// caret cluster rather than replacing it with a space glyph.
+					emptyTab := g.glyph == pangoGlyphEmpty && cluster < len(text) && text[cluster] == '\t'
 					// Pango empties the space ending a wrapped line; the
 					// other engines keep it, as editors need.
-					if g.glyph == pangoGlyphEmpty && cluster < len(text) && unicode.IsSpace(text[cluster]) {
+					if g.glyph == pangoGlyphEmpty && !emptyTab && cluster < len(text) && unicode.IsSpace(text[cluster]) {
 						g.glyph, g.width = e.space(item.font, text[cluster])
 					}
 					sr.glyphs[j] = Glyph{
@@ -605,6 +609,7 @@ func (e *pangoEngine) shape(text []rune, style Style, spans []Span, width float3
 						X: float32(x+g.xOffset) / pangoScale, Y: float32(g.yOffset) / pangoScale,
 						Advance: float32(g.width) / pangoScale,
 						Cluster: cluster, RTL: item.level&1 != 0,
+						Object: emptyTab,
 					}
 					x += g.width
 				}
