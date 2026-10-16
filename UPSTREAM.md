@@ -4,6 +4,8 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+0.7 的 `internal/mayoi/remote/transfer_test.go` 同步调整上游 `TestWriteFileIf`：保留无 stamp 创建文件测试；有 stamp 的文件被删除后必须返回 ErrChanged 且保持删除，匹配 MANA 的冲突保护。
+
 0.7 延续相同固定 commit，开放此前作为依赖保留的 SSH/VFS。`internal/mayoi/remote/{conn,fs,path}.go` 保留 MIT 头，新增 Windows 系统 OpenSSH（无 ControlMaster）、隐藏子进程、严格会话目录终端、系统分隔符虚拟路径及同目录原子写入/删除冲突校验。原始路径仍为上游 `internal/remote/`。POSIX 继续使用上游连接复用与 framed shell 协议。
 
 `editor/{api,document}.go`、`search/core.go`、`markdown/{preview,view}.go` 改为通过已有 VFS 读取远程数据；新增 `vfs/resolve.go` 是 MANA 的工作区、.git 与符号链接保护层。`cmd/mana/ssh.go` 和 `internal/workspace/ssh.go` 是 MANA 接入代码，复用上游 Conn/ConfigHosts/TerminalCommand，加入连接 UI、重连提醒、远程独立 worktree、三层 diff 和带检查点的 hunk 操作；未复制上游品牌与素材。`internal/sshtest/` 是本项目的临时 SSH 协议测试服务，仅用于测试，不打入应用。验证详见 `docs/validation-0.7.md`；早期章节的“本轮未开放 SSH”描述对应当时版本。

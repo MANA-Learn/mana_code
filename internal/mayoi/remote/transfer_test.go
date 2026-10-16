@@ -236,12 +236,19 @@ func TestWriteFileIf(t *testing.T) {
 	if b, _ := os.ReadFile(p); string(b) != "changed there\n" {
 		t.Fatalf("the file is %q", b)
 	}
-	// Without a stamp, or once gone, it writes.
+	// MANA adaptation: an explicit unguarded write remains possible, but
+	// deletion after reading must conflict rather than resurrect the file.
 	if _, err := c.WriteFileIf(p, []byte("four\n"), ""); err != nil {
 		t.Fatal(err)
 	}
 	os.Remove(p)
-	if _, err := c.WriteFileIf(p, []byte("five\n"), info.Stamp()); err != nil {
+	if _, err := c.WriteFileIf(p, []byte("five\n"), info.Stamp()); err != ErrChanged {
+		t.Fatalf("over a deletion: %v", err)
+	}
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Fatalf("deleted file recreated: %v", err)
+	}
+	if _, err := c.WriteFileIf(p, []byte("new file\n"), ""); err != nil {
 		t.Fatal(err)
 	}
 }

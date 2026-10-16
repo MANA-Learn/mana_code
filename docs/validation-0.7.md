@@ -4,6 +4,8 @@
 
 本轮新增 Remote SSH 连接入口、配置别名、远程文件/终端/独立 worktree、断线提醒与手动重连。复用已有 Mayoi SSH/VFS，Windows 使用系统 OpenSSH，不依赖 POSIX ControlMaster。会话、配置和检查点格式兼容已有版本。
 
+首次 macOS CI 的新增 SSH 工作流通过，但上游 fake SSH 保存测试仍要求删除后重新创建。现已将该断言适配为 ErrChanged 并确认文件保持删除；无 stamp 的显式创建仍受测试覆盖。
+
 验证内容：
 
 - Go 全量测试与 vet；上游路径/配置/fake SSH 测试继续保留。临时测试服务仅监听 127.0.0.1，使用一次性 Ed25519 密钥和严格 known_hosts，不修改用户 SSH 配置，不输出私钥。
