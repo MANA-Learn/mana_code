@@ -1,0 +1,588 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/ui"
+	"mana/internal/agent"
+	"mana/internal/changes"
+	"mana/internal/workspace"
+)
+
+type sessionView struct {
+	data            *workspace.Session
+	term            *terminal.Terminal
+	running         bool
+	attention       int
+	message, diff   string
+	list            ui.ListState
+	lines           []string
+	generation      int
+	agentID         string
+	monitor         *changes.Monitor
+	watchGeneration int
+	watchRevision   uint64
+	diffError       string
+	updated         time.Time
+	rowKeys         []string
+	hasBackup       bool
+}
+type application struct {
+	store                    *workspace.Store
+	win                      *mygo.Window
+	projects                 []string
+	sessions                 []*sessionView
+	project                  string
+	selected                 *sessionView
+	name, status             string
+	busy, tabTerminal        bool
+	preview                  *workspace.Preview
+	agents                   agent.Config
+	editingAgent             bool
+	editProfile, editCommand string
+	watchContext             context.Context
+	stopWatch                context.CancelFunc
+}
+
+var bg = ui.Hex("#10151d")
+var panel = ui.Hex("#171e29")
+var ink = ui.Hex("#d9e2ef")
+var muted = ui.Hex("#8795aa")
+var accent = ui.Hex("#8fdfc4")
+var amber = ui.Hex("#f2bd72")
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--demo-agent" {
+		if err := demoAgent(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	state := flag.String("state", "", "session storage directory")
+	repo := flag.String("repo", "", "open a repository")
+	smoke := flag.String("smoke-report", "", "run native terminal and rollback smoke test, then write JSON report")
+	flag.Parse()
+	if *smoke != "" {
+		f, err := os.OpenFile(*smoke+".log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+		if err == nil {
+			log.SetOutput(f)
+			defer f.Close()
+			log.Println("smoke startup")
+			defer log.Println("main returned")
+		}
+	}
+	if *state == "" {
+		base, e := os.UserConfigDir()
+		if e != nil {
+			log.Fatal(e)
+		}
+		*state = filepath.Join(base, "MANA Code", "prototype")
+	}
+	store, e := workspace.New(*state)
+	if e != nil {
+		log.Fatal(e)
+	}
+	profiles, e := agent.Load(store.Root)
+	if e != nil {
+		log.Fatal(e)
+	}
+	a := &application{store: store, agents: profiles, name: "New task", status: "Ready · changes stay isolated in session worktrees"}
+	for _, s := range store.Sessions {
+		a.addSession(s)
+	}
+	if *repo != "" {
+		root, e := workspace.Root(*repo)
+		if e != nil {
+			log.Fatal(e)
+		}
+		a.addProject(root)
+	}
+	mygo.App.WhenReady(func() {
+		log.Println("native application ready")
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.2", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
+		for _, s := range a.sessions {
+			a.startMonitor(s)
+		}
+		a.win.OnClosed(func() {
+			log.Println("native window closed")
+			if a.stopWatch != nil {
+				a.stopWatch()
+			}
+			for _, s := range a.sessions {
+				if s.term != nil {
+					s.term.Close()
+				}
+			}
+			mygo.App.Quit()
+		})
+		if a.selected != nil {
+			a.refresh()
+		}
+		if *smoke != "" {
+			a.smoke(*smoke)
+		}
+	})
+	if e = mygo.App.Run(); e != nil {
+		log.Fatal(e)
+	}
+}
+func (a *application) post(f func()) {
+	if a.win != nil {
+		a.win.Update(f)
+	} else {
+		f()
+	}
+}
+func (a *application) job(label string, work func() (func(), error)) {
+	if a.busy {
+		return
+	}
+	a.busy = true
+	a.status = label
+	go func() {
+		done, e := work()
+		a.post(func() {
+			a.busy = false
+			if e != nil {
+				a.status = "Error: " + e.Error()
+				return
+			}
+			if done != nil {
+				done()
+			}
+		})
+	}()
+}
+func (a *application) addProject(root string) {
+	for _, p := range a.projects {
+		if p == root {
+			a.project = p
+			return
+		}
+	}
+	a.projects = append(a.projects, root)
+	a.project = root
+}
+func (a *application) addSession(s *workspace.Session) *sessionView {
+	a.addProject(s.Project)
+	if len(a.agents.Profiles) == 0 {
+		a.agents = agent.Defaults()
+	}
+	v := &sessionView{data: s, hasBackup: s.Backup != "", agentID: a.agents.For(s.ID, s.Project).ID, diff: "Loading session changes…", message: "Stopped"}
+	v.list.Key = func(row int) any {
+		if row >= 0 && row < len(v.rowKeys) {
+			return v.rowKeys[row]
+		}
+		return row
+	}
+	a.sessions = append(a.sessions, v)
+	a.selected = v
+	if a.watchContext != nil {
+		a.startMonitor(v)
+	}
+	return v
+}
+func (a *application) selectSession(s *sessionView) {
+	a.selected = s
+	a.project = s.data.Project
+	a.preview = nil
+	a.refresh()
+}
+func (a *application) alert(s *sessionView, message string) { s.attention++; s.message = message }
+func (a *application) nextAttention() {
+	start := -1
+	for i, s := range a.sessions {
+		if s == a.selected {
+			start = i
+			break
+		}
+	}
+	for n := 1; n <= len(a.sessions); n++ {
+		v := a.sessions[(start+n)%len(a.sessions)]
+		if v.attention > 0 {
+			a.selectSession(v)
+			return
+		}
+	}
+	a.status = "No sessions need attention."
+}
+func (a *application) openProject() {
+	a.job("Choose a repository…", func() (func(), error) {
+		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "Open Git repository", Directory: true})
+		if e != nil || len(paths) == 0 {
+			return func() { a.status = "Ready" }, e
+		}
+		root, e := workspace.Root(paths[0])
+		return func() { a.addProject(root); a.selected = nil; a.status = "Opened " + root }, e
+	})
+}
+func (a *application) create() {
+	root, name := a.project, strings.TrimSpace(a.name)
+	if root == "" || name == "" {
+		return
+	}
+	a.job("Creating isolated worktree…", func() (func(), error) {
+		s, e := a.store.Create(root, name)
+		return func() {
+			a.addSession(s)
+			a.status = "Session created from HEAD. Source dirty files remain in the source worktree."
+			a.refresh()
+		}, e
+	})
+}
+func (a *application) launch(s *sessionView, command []string) {
+	if a.busy || s == nil || s.running {
+		return
+	}
+	s.running = true
+	s.generation++
+	gen := s.generation
+	if s.term != nil {
+		s.term.Close()
+		s.term = nil
+	}
+	s.message = "Running"
+	a.preview = nil
+	a.job("Starting Ghostty terminal…", func() (func(), error) {
+		term, e := terminal.New(terminal.Options{Dir: s.data.Dir, Command: command, Scrollback: 2 << 20,
+			OnBell: func() {
+				a.post(func() {
+					if s.generation == gen {
+						a.alert(s, "Bell · needs attention")
+					}
+				})
+			},
+			OnNotify: func(title, body string) {
+				a.post(func() {
+					if s.generation == gen {
+						a.alert(s, strings.TrimSpace(title+" "+body))
+					}
+				})
+			},
+			OnExit: func(code int) {
+				a.post(func() {
+					if s.generation != gen {
+						return
+					}
+					s.running = false
+					a.alert(s, fmt.Sprintf("Process exited (%d)", code))
+					if a.selected == s {
+						a.refresh()
+					}
+				})
+			},
+		})
+		if e != nil {
+			return func() {
+				s.running = false
+				s.message = "Start failed"
+				a.status = "Terminal error: " + e.Error()
+				a.refreshSession(s)
+			}, nil
+		}
+		return func() { s.term = term; a.status = "Terminal started · " + s.data.Name; a.refreshSession(s) }, nil
+	})
+}
+func shell(command string) []string {
+	if runtime.GOOS == "windows" {
+		if command != "" {
+			return []string{"powershell.exe", "-NoLogo", "-NoProfile", "-Command", command}
+		}
+		return []string{"powershell.exe", "-NoLogo", "-NoProfile"}
+	}
+	sh := os.Getenv("SHELL")
+	if sh == "" {
+		sh = "/bin/sh"
+	}
+	if command != "" {
+		return []string{sh, "-lc", command}
+	}
+	return []string{sh, "-l"}
+}
+func (a *application) prepare(undo bool) {
+	s := a.selected
+	if s == nil || s.running {
+		return
+	}
+	a.job("Checking rollback scope…", func() (func(), error) {
+		p, e := a.store.Preview(s.data, undo)
+		return func() {
+			if a.selected != s {
+				return
+			}
+			a.preview = &p
+			a.status = fmt.Sprintf("Preview: %d files. Session must have no external writers.", p.Files)
+		}, e
+	})
+}
+func (a *application) apply() {
+	s, p := a.selected, a.preview
+	if s == nil || p == nil || s.running {
+		return
+	}
+	a.preview = nil
+	a.job("Saving recovery checkpoint and applying…", func() (func(), error) {
+		e := a.store.Apply(s.data, *p)
+		return func() { s.hasBackup = true; a.status = "Checkpoint saved. Operation complete."; a.refreshSession(s) }, e
+	})
+}
+func (a *application) demo() {
+	a.job("Preparing two isolated demo sessions…", func() (func(), error) {
+		root := filepath.Join(a.store.Root, "demo", workspace.ID())
+		if e := os.MkdirAll(root, 0755); e != nil {
+			return nil, e
+		}
+		for _, args := range [][]string{{"init"}, {"config", "user.name", "MANA Demo"}, {"config", "user.email", "demo@mana.local"}} {
+			if _, e := workspace.Git(root, args...); e != nil {
+				return nil, e
+			}
+		}
+		if e := os.WriteFile(filepath.Join(root, "hello.go"), []byte("package demo\n\nfunc Greeting() string {\n\treturn \"Hello\"\n}\n"), 0644); e != nil {
+			return nil, e
+		}
+		if _, e := workspace.Git(root, "add", "."); e != nil {
+			return nil, e
+		}
+		if _, e := workspace.Git(root, "commit", "-m", "Demo baseline"); e != nil {
+			return nil, e
+		}
+		// A dirty source file demonstrates that session rollback never touches source edits.
+		if e := os.WriteFile(filepath.Join(root, "my-notes.txt"), []byte("Keep my original work.\n"), 0644); e != nil {
+			return nil, e
+		}
+		one, e := a.store.Create(root, "Agent A · greeting")
+		if e != nil {
+			return nil, e
+		}
+		two, e := a.store.Create(root, "Agent B · alternative")
+		if e != nil {
+			return nil, e
+		}
+		return func() {
+			x := a.addSession(one)
+			a.addSession(two)
+			a.selected = x
+			a.status = "Demo ready. Run each demo agent, then review and roll back one session."
+		}, nil
+	})
+}
+func demoAgent(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("demo agent expects worktree and variant")
+	}
+	dir, variant := args[0], args[1]
+	current, e := os.Getwd()
+	if e != nil {
+		return e
+	}
+	if filepath.Clean(current) != filepath.Clean(dir) {
+		return fmt.Errorf("demo agent started in wrong directory")
+	}
+	// Only operate on MANA's generated demo repository.
+	if !strings.Contains(filepath.ToSlash(dir), "/worktrees/") {
+		return fmt.Errorf("demo requires a managed worktree")
+	}
+	b, e := workspace.Git(dir, "log", "-1", "--format=%s")
+	if e != nil || strings.TrimSpace(string(b)) != "Demo baseline" {
+		return fmt.Errorf("not a demo repository")
+	}
+	fmt.Println("MANA demo agent", variant, "is working in", dir)
+	time.Sleep(2 * time.Second)
+	text := "package demo\n\nfunc Greeting() string {\n\treturn \"Hello from agent " + variant + "\"\n}\n"
+	if e = os.WriteFile(filepath.Join(dir, "hello.go"), []byte(text), 0644); e != nil {
+		return e
+	}
+	if e = os.WriteFile(filepath.Join(dir, "agent-"+variant+".txt"), []byte("A new file owned by this demo session.\n"), 0644); e != nil {
+		return e
+	}
+	fmt.Print("\a\x1b]9;Demo agent " + variant + " needs review\a")
+	fmt.Println("\nDone. Review this session's changes in MANA.")
+	time.Sleep(3 * time.Second)
+	return nil
+}
+func (a *application) view(c *ui.Context) {
+	ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13).Children(func() {
+		ui.Row(c).Height(66).Padding(18, 22).Gap(18).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
+			ui.Text(c, "CODE  /  SESSION WORKSPACE").FontSize(11).TextColor(muted).Grow(1)
+			ui.Button(c, "Next attention").OnClick(a.nextAttention)
+			ui.Button(c, "Open repository").Disabled(a.busy).OnClick(a.openProject)
+			ui.PrimaryButton(c, "Create demo").Disabled(a.busy).OnClick(a.demo)
+		})
+		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+			a.sidebar(c)
+			ui.Column(c).Grow(1).MinWidth(0).Padding(18).Gap(12).Children(func() {
+				s := a.selected
+				if s == nil {
+					ui.Column(c).Fill().Center().Gap(16).Children(func() {
+						ui.Text(c, "Your attention, in the right place.").FontSize(29).Bold()
+						ui.Text(c, "Open a repository or create the two-agent demo.").TextColor(muted)
+						ui.Text(c, "Isolated changes · real Ghostty terminals · reversible checkpoints").TextColor(accent)
+					})
+					return
+				}
+				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+					ui.Column(c).Grow(1).Gap(5).Children(func() { ui.Text(c, s.data.Name).FontSize(23).Bold(); ui.Text(c, s.message).TextColor(muted) })
+					if s.attention > 0 {
+						ui.Button(c, fmt.Sprintf("Mark handled (%d)", s.attention)).TextColor(amber).OnClick(func() { s.attention = 0; s.message = "Handled" })
+					}
+					ui.Button(c, "Refresh diff").Disabled(a.busy).OnClick(a.refresh)
+				})
+				ui.Text(c, s.data.Dir).FontSize(11).TextColor(muted).SingleLine()
+				if s.diffError != "" {
+					ui.Text(c, "Auto refresh: "+s.diffError).TextColor(amber).FontSize(11).SingleLine()
+				}
+				ui.Row(c).Gap(8).Children(func() {
+					ui.Button(c, "Preview group revert").Disabled(a.busy || s.running).OnClick(func() { a.prepare(false) })
+					ui.Button(c, "Undo last rollback").Disabled(a.busy || s.running || !s.hasBackup).OnClick(func() { a.prepare(true) })
+					ui.Text(c, "Exit the terminal before rollback.").TextColor(muted).FontSize(11)
+				})
+				if a.preview != nil {
+					p := a.preview
+					ui.Row(c).Background(ui.Hex("#372c21")).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, fmt.Sprintf("%d files · recovery checkpoint will be saved", p.Files)).Grow(1).TextColor(amber)
+						ui.Button(c, "Cancel").OnClick(func() { a.preview = nil })
+						ui.Button(c, "Confirm · no external writers").Disabled(a.busy || s.running).OnClick(a.apply)
+					})
+				}
+				if !a.tabTerminal {
+					a.diffView(c, s)
+				}
+				a.agentBar(c, s)
+				box := ui.Column(c.Key(s.data.ID + "-terminal")).Background(ui.Hex("#0c1017")).Radius(8).MinHeight(100)
+				if a.tabTerminal {
+					box.Grow(1)
+				} else {
+					box.Height(230)
+				}
+				box.Children(func() {
+					if s.term != nil {
+						terminal.View(c, s.term).Fill()
+					} else {
+						ui.Column(c).Fill().Center().Children(func() { ui.Text(c, "Run your agent here. Background bells light up its session.").TextColor(muted) })
+					}
+				})
+			})
+		})
+		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
+			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
+			ui.Text(c, "PROTOTYPE 0.2  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+		})
+	})
+}
+func (a *application) sidebar(c *ui.Context) {
+	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {
+		ui.Text(c, "PROJECTS").FontSize(10).Bold().TextColor(muted)
+		for _, p := range a.projects {
+			count := 0
+			for _, s := range a.sessions {
+				if s.data.Project == p {
+					count += s.attention
+				}
+			}
+			label := filepath.Base(p)
+			if count > 0 {
+				label = fmt.Sprintf("● %s  (%d)", label, count)
+			}
+			b := ui.Button(c.Key("project:"+p), label).WidthPercent(100)
+			if count > 0 {
+				b.TextColor(amber)
+			}
+			b.OnClick(func() {
+				a.project = p
+				a.selected = nil
+				a.preview = nil
+				for _, s := range a.sessions {
+					if s.data.Project == p {
+						a.selectSession(s)
+						break
+					}
+				}
+			})
+		}
+		ui.Text(c, "SESSIONS").FontSize(10).Bold().TextColor(muted)
+		ui.Scroll(c).Grow(1).MinHeight(60).Children(func() {
+			ui.Column(c).Gap(9).Children(func() {
+				for _, s := range a.sessions {
+					if s.data.Project != a.project {
+						continue
+					}
+					label := s.data.Name
+					if s.attention > 0 {
+						label = fmt.Sprintf("● %s (%d)", label, s.attention)
+					}
+					card := ui.Column(c.Key(s.data.ID)).Padding(11).Gap(6).Radius(8).Background(bg)
+					if s == a.selected {
+						card.Border(1, accent)
+					}
+					card.Children(func() {
+						b := ui.Button(c, label).WidthPercent(100)
+						if s.attention > 0 {
+							b.TextColor(amber)
+						}
+						b.OnClick(func() { a.selectSession(s) })
+						state := "Stopped"
+						if s.running {
+							state = "Running"
+						}
+						ui.Text(c, state+" · isolated worktree").FontSize(10).TextColor(muted)
+					})
+				}
+			})
+		})
+		ui.TextInput(c, &a.name).Placeholder("Task name")
+		ui.PrimaryButton(c, "New isolated session").Disabled(a.busy || a.project == "").OnClick(a.create)
+		ui.Text(c, "Each session starts from HEAD.\nSource changes stay untouched.").FontSize(11).TextColor(muted)
+	})
+}
+func (a *application) diffView(c *ui.Context, s *sessionView) {
+	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(ui.Hex("#111923")).Radius(8).Padding(8).Children(func() {
+		ui.Row(c).Padding(6).Children(func() {
+			ui.Text(c, "SESSION CHANGES").FontSize(10).Bold().TextColor(muted)
+			ui.Text(c, "  ·  compared with session start").FontSize(10).TextColor(muted)
+			label := "  ·  manual"
+			if s.monitor != nil {
+				label = "  ·  LIVE"
+			}
+			if !s.updated.IsZero() {
+				label += " · " + s.updated.Format("15:04:05")
+			}
+			ui.Text(c, label).FontSize(10).TextColor(accent)
+		})
+		if len(s.lines) == 0 {
+			s.lines = strings.Split(s.diff, "\n")
+			s.rowKeys = diffKeys(s.lines)
+		}
+		ui.List(c, &s.list, len(s.lines), func(i int) {
+			line := s.lines[i]
+			color := ink
+			background := ui.Transparent
+			if strings.HasPrefix(line, "+") {
+				color = accent
+				background = ui.Hex("#142b27")
+			} else if strings.HasPrefix(line, "-") {
+				color = ui.Hex("#f39ba7")
+				background = ui.Hex("#302027")
+			} else if strings.HasPrefix(line, "@@") {
+				color = ui.Hex("#8eb8f0")
+			}
+			ui.Row(c).MinHeight(20).Background(background).Padding(1, 8).Children(func() {
+				ui.Text(c, fmt.Sprintf("%4d", i+1)).Font("monospace").FontSize(11).TextColor(muted).Width(45)
+				ui.Text(c, line).Font("monospace").FontSize(12).TextColor(color).SingleLine()
+			})
+		}).Grow(1)
+	})
+}

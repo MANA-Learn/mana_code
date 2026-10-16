@@ -1,0 +1,106 @@
+# MANA Code
+
+**一个面向 agent 编程的轻量代码编辑器。** 把看 diff、审阅代码、运行终端和照看多个项目放在一个窗口里，目标安装体积约 **20 MB**。
+
+第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
+
+> 当前版本为 **0.2 验证原型**，已验证会话、终端、提醒和自动 diff 流程，尚未合并 Mayoi 应用源码，也尚未达到第一期完整编辑器的功能范围。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+
+![MANA Code 0.2 原型](docs/images/prototype-0.2.png)
+
+## 为什么做 MANA Code
+
+当 agent 承担大部分代码修改后，开发者仍需要快速查看文件、判断改动、反馈问题，并知道哪个后台任务需要自己处理。MANA 希望让这些高频操作轻快、直接。
+
+- 所有改动集中审阅，支持行内与左右对照，并在变更附近 stage 或 revert。
+- Ghostty 核心终端，可放在底部面板或单独的 tab。
+- 多仓库共用一个窗口，后台 agent 响铃时，对应项目和会话亮起。
+- 快速打开、全局搜索、Markdown 预览、常用 Vim 和 Remote SSH。
+- Windows、macOS 和 Linux 从项目初期进入构建与验证范围。
+
+以上是第一期目标，具体完成情况如下。
+
+## 当前已实现
+
+| 能力 | 0.2 状态 |
+| --- | --- |
+| 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
+| 会话隔离 | 每个会话使用独立 Git worktree |
+| Ghostty 终端 | 运行 CLI 或 shell，支持展开与收起 |
+| 一键启动 agent | Claude Code、Codex、自定义命令；保存配置和会话选择 |
+| 后台提醒 | bell / OSC 通知点亮项目和会话，手动标记已处理 |
+| 会话 diff | 行内只读视图，展示相对会话起点的改动 |
+| 自动刷新 | 文件事件触发，合并连续写入，后台会话也会更新 |
+| 整组回退 | 预览、检查点、版本校验和撤销回退 |
+
+文件编辑、左右对照 diff、hunk stage、文件树与快速打开、全局搜索、Markdown、Vim、Remote SSH 和完整主题尚未完成，后续优先从 Mayoi 复用与适配。
+
+## 平台与体积
+
+0.2 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
+
+| 平台 | 架构 | 分发目录体积 | 验证状态 |
+| --- | --- | --- | --- |
+| Windows | x64 | 约 15.1 MB | 原生自动验收通过 |
+| macOS | Apple Silicon | 约 13.7 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 14.8 MB | 交叉编译通过，待实机验收 |
+
+体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
+
+## 从源码运行
+
+需要 **Go 1.27.2 或更新版本**、系统 **Git**。运行 agent 需要事先安装对应 CLI；登录和模型配置仍由 CLI 自身管理。
+
+```sh
+git clone https://github.com/MANA-Learn/mana_code.git
+cd mana_code
+go run ./cmd/mana
+```
+
+首次开发运行会下载 Go 依赖和固定版本的 Ghostty 原生库，需要网络。正式打包会携带终端库，运行时无需再下载它。
+
+Windows 下可使用构建脚本；跨平台执行脚本需要 PowerShell 7：
+
+```powershell
+.\scripts\build.ps1 -Test
+.\scripts\run.ps1
+```
+
+构建结果位于 `build/0.2/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
+
+```powershell
+.\scripts\build.ps1 -TargetOS darwin -Arch arm64
+.\scripts\build.ps1 -TargetOS linux -Arch amd64
+```
+
+macOS 当前构建不是已签名、公证的 app 安装包。
+
+## 五分钟试用
+
+1. 点击 **Create demo**，生成独立演示仓库和两个 worktree。
+2. 分别在两个会话点击 **Run demo agent**，观察运行中自动更新的 diff。
+3. 切换会话，观察后台通知与 **Next attention** 跳转；**Mark handled** 清除提醒。
+4. 等终端退出后，在一个会话预览并回退整组，确认另一个会话保持不变，再执行 **Undo last rollback**。
+5. 测试真实项目时，选择 **Open repository → New isolated session**，选择或配置 agent，点击 **Launch agent**。
+
+会话从仓库 HEAD 创建，主工作区未提交的文件不会自动带入。回退仅作用于受管会话目录，要求终端已退出且没有外部写入者。原型的文件大小、符号链接、子模块等限制见[验收说明](docs/prototype-acceptance.md)。
+
+## 开发与测试
+
+```sh
+go test ./...
+go vet ./...
+```
+
+测试覆盖真实 Git 仓库中的会话隔离、回退与恢复、配置持久化、文件事件刷新、旧结果隔离和 diff 阅读位置。Windows 原生验收还覆盖 Ghostty 终端、bell / OSC 通知、运行中刷新和 CLI 启动链路；具体命令见[原型验收](docs/prototype-acceptance.md)。
+
+## 上游复用与许可
+
+MANA 原创代码采用 [MIT](LICENSE) 许可证。Mayoi 的原始版权和许可原文保留在 [licenses/Mayoi-LICENSE.txt](licenses/Mayoi-LICENSE.txt)。导入 Mayoi 代码时保留原有声明，记录准确版本、来源路径和本地修改，不将上游贡献标为 MANA 原创。
+
+- [来源与迁移记录](UPSTREAM.md)
+- [第三方声明](THIRD_PARTY_NOTICES.md)
+- [第一期产品与开发方案](docs/project-plan.md)
+- [Mayoi 实现分析](docs/mayoi-analysis.md)
+
+感谢 [Mayoi](https://github.com/sorrycc/Mayoi)、[MyGo](https://github.com/egoist/mygo) 与 [Ghostty](https://github.com/ghostty-org/ghostty) 及其贡献者。

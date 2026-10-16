@@ -1,0 +1,77 @@
+# MANA Code 0.2 原型验收
+
+此版本新增保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
+
+源码工作区中的程序位于 build/0.2/windows-amd64/MANA.exe，0.1 程序目录保留。先退出 0.1 再启动 0.2；新版本沿用原型数据目录，可以打开原有会话。
+
+## 五分钟演示
+
+1. 点击 Create demo。程序建立独立演示仓库及两个真实 worktree，不会修改你的项目。
+2. 在 Agent A 会话点击 Run demo agent，随后切换到 Agent B，再点击 Run demo agent。演示进程会修改同一个 hello.go，但位于不同工作目录。
+3. 每个进程约五秒结束。文件在进程运行期间就会自动出现在 diff 中，不用点击 Refresh diff。后台会话响铃并发送通知，对应项目和会话显示橙色圆点与计数。Next attention 跳转到需处理会话；进入会话不清除提醒，Mark handled 才清除。
+4. 切换两个会话查看不同的 diff。新增、修改、删除、重命名及原子保存都会触发更新，后台会话也会监听。标题中的 LIVE 表示已启动监听，时间表示上次内容变化被显示的时间。
+5. 选中 A，确认进程已结束，点击 Preview group revert，再点击 Confirm · no external writers。A 回到起点，B 的 diff 保留。原型按整个会话工作目录操作，确认前勿让其他程序继续修改它。
+6. 点击 Undo last rollback，再确认，A 的改动恢复。演示仓库中的 my-notes.txt 始终保留。
+
+## 使用自己的仓库
+
+Open repository 选择已有 Git 仓库，在侧栏输入任务名称，点击 New isolated session。原型从当前 HEAD 创建独立 worktree；主工作区的未提交内容不会带入。会话目录在标题下方显示。
+
+在 AGENT 下拉框选择 Claude Code、Codex 或 Custom，点击 Launch agent 一键启动。首次使用会优先选择 PATH 中能找到的默认 CLI；这只影响初始选择，不会自动运行、安装或登录 CLI。
+
+Configure 打开所选配置的命令编辑栏，Save command 保存命令及参数。命令通过系统 shell 执行，可以填写命令名、参数或带引号的完整路径。Windows 使用 PowerShell 的命令语法，例如 `& 'C:\tools with spaces\agent.cmd' --mode review`。Claude Code/Codex 配置默认命令分别为 claude/codex，Custom 初始为空；空命令会打开配置栏，不会启动空白进程。
+
+命令修改对使用同一配置的会话生效，但不会改变已经运行的进程。每个会话记住自己的 agent 选择，同一项目的新会话继承最近选择；配置保存在原型数据目录的 agents.json。启动目录始终是标题下显示的会话 worktree，不会把 agent 放到主工作区运行。CLI 的登录和模型配置仍由 CLI 自身管理。
+
+Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可以自行输入命令。会话之间切换后进程继续运行。Expand 与 Dock 切换终端大小，不重启进程。
+
+## 0.2 本轮验收
+
+1. 用已安装且已配置好的 CLI 打开真实仓库，创建会话，选择 agent 后点击 Launch agent。确认终端位于标题显示的 worktree。
+2. 给 agent 一个小任务，保持进程运行。确认修改文件后 diff 自动更新，并且无需点击 Refresh diff。
+3. 再开一个会话或项目，确认后台进程不受切换影响，回到原会话能看到最新 diff。提醒必须留在发出通知的项目与会话。
+4. 滚动到 diff 中部，让另一个文件产生新变化。仍存在的阅读行应尽量保留在原位置；正在阅读的内容本身被删除时，只能保留邻近位置。
+5. 通过 Configure 修改命令并保存，退出应用后重新打开，确认配置和会话选择保留。应用退出会结束终端，下一次点击 Launch agent 是重新启动 CLI，不是恢复之前的模型对话。
+6. 结束终端后回退整组，再撤销回退；两次操作之后 diff 均应自动更新。
+
+默认将约 180 ms 内的连续文件事件合并，持续写入时最长合并窗口约 900 ms，另加 Git 读取耗时。空闲时不轮询 Git；被 Git 忽略的依赖目录不会递归监听。Refresh diff 保留作手动重读入口。监听错误显示在会话路径下，保留上一次成功的 diff。
+
+退出 agent 后如果 shell 仍在运行，输入 exit 结束 shell，才会开放回退按钮。原型不宣称能强制终止所有后代进程。手动启动的后台程序必须自行停止。
+
+## 回退与检查点
+
+回退前保存文件内容、HEAD 和 index 状态；预览后内容有变化就拒绝操作。回退只触及对应受管 worktree。Undo last rollback 检查回退后是否又有修改，有修改则拒绝自动覆盖。
+
+会话内提交、暂存和未跟踪文件属于检查点范围；忽略文件不自动删除。原型拒绝子模块、符号链接、已切换到命名分支的会话，以及超过单文件 16 MB 或总计 64 MB 的检查点。正在 merge 的未合并 index 也会拒绝。文件目录类型互换和包含空目录的回退尚未完整支持。
+
+若写入中途失败，状态栏会显示恢复检查点路径。不要继续写入该会话；保留整个数据目录以便恢复。当前版本没有断电恢复向导，也不支持把会话接受到主分支或撤销已接受改动。
+
+默认数据目录为系统用户配置目录下的 MANA Code/prototype；可用 --state 指定独立目录。会话元数据和 worktree 会保留，终端进程、输出与待处理提醒不跨应用重启恢复。关闭应用会关闭其终端，原型没有会话关闭与检查点清理 UI，因此测试数据会累积。
+
+## 构建与自动验收
+
+要求 Go 1.27.1 或更新版本。项目内 .tools/go/bin/go.exe 存在时，脚本优先使用该工具链。构建缓存位于 .tools，不属于分发包。
+
+```powershell
+.\scripts\build.ps1 -Test
+.\scripts\run.ps1
+.\scripts\build.ps1 -TargetOS darwin -Arch arm64
+.\scripts\build.ps1 -TargetOS linux -Arch amd64
+```
+
+macOS/Linux 的交叉构建产物尚须在对应系统实机验收。macOS 当前是未签名的命令行可执行分发，不是签名公证的 app 安装包。
+
+自动原生验收会打开短暂窗口，运行两个真实终端并检查提醒、diff、回退、恢复和主工作区隔离：
+
+```powershell
+$report = Join-Path $PWD 'build\0.2\native-smoke.json'
+$state = Join-Path $PWD ('.mana\acceptance-' + [guid]::NewGuid().ToString('N'))
+$process = Start-Process -FilePath "$PWD\build\0.2\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+Get-Content $report
+```
+
+## 当前边界
+
+原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
+
+此原型提供行内只读 diff，真实 Ghostty 终端和工作目录隔离。文件编辑、左右对照 diff、hunk stage、SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.2/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。

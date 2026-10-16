@@ -1,0 +1,74 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"github.com/egoist/mygo/ui"
+	"mana/internal/changes"
+	"mana/internal/workspace"
+	"strings"
+	"testing"
+)
+
+func TestRefreshRoutesResultsAndRejectsOldWatcher(t *testing.T) {
+	a := &application{}
+	x := a.addSession(&workspace.Session{ID: "a", Name: "A", Project: "p"})
+	y := a.addSession(&workspace.Session{ID: "b", Name: "B", Project: "p"})
+	x.watchGeneration = 3
+	y.watchGeneration = 1
+	a.selected = y
+	a.preview = &workspace.Preview{SessionID: "b"}
+	a.receiveDiff(x, 3, changes.Result{Diff: "A changed", Revision: 2})
+	if x.diff != "A changed" || y.diff == "A changed" || a.preview == nil {
+		t.Fatal("background result affected selected session")
+	}
+	a.receiveDiff(x, 3, changes.Result{Diff: "older", Revision: 1})
+	a.receiveDiff(x, 2, changes.Result{Diff: "from stopped watcher", Revision: 90})
+	if x.diff != "A changed" {
+		t.Fatal("stale result overwrote latest diff")
+	}
+	a.receiveDiff(y, 1, changes.Result{Diff: "B changed", Revision: 1})
+	if a.preview != nil {
+		t.Fatal("changed content kept stale rollback preview")
+	}
+	a.receiveDiff(y, 1, changes.Result{Err: errors.New("watch error"), Revision: 2})
+	if y.diff != "B changed" || y.diffError == "" {
+		t.Fatal("error destroyed last good diff or was not exposed")
+	}
+	a.receiveDiff(y, 1, changes.Result{Diff: "B changed", Revision: 3})
+	if y.diffError != "" {
+		t.Fatal("successful retry did not clear error")
+	}
+}
+func TestRefreshPreservesReadingAnchor(t *testing.T) {
+	a := &application{status: "Ready"}
+	s := a.addSession(&workspace.Session{ID: "a", Name: "Reading", Project: "project"})
+	s.watchGeneration = 1
+	var lines []string
+	for i := 0; i < 150; i++ {
+		lines = append(lines, fmt.Sprintf(" code line %03d", i))
+	}
+	a.receiveDiff(s, 1, changes.Result{Diff: strings.Join(lines, "\n"), Revision: 1})
+	tt := ui.NewTester(a.view, 1280, 860)
+	s.list.ScrollTo(70, ui.Start)
+	tt.Frame()
+	first, _ := s.list.Visible()
+	anchor := s.lines[first]
+	prefix := []string{"+++ new lines above", "+1", "+2", "+3", "+4"}
+	updated := append(prefix, lines...)
+	a.receiveDiff(s, 1, changes.Result{Diff: strings.Join(updated, "\n"), Revision: 2})
+	tt.Frame()
+	now, _ := s.list.Visible()
+	if s.lines[now] != anchor {
+		t.Fatalf("reading anchor moved: %q -> %q", anchor, s.lines[now])
+	}
+}
+func TestBlankCustomCommandOpensConfiguration(t *testing.T) {
+	a := &application{}
+	s := a.addSession(&workspace.Session{ID: "a", Name: "Task", Project: "p"})
+	s.agentID = "custom"
+	a.launchAgent(s)
+	if s.running || !a.editingAgent || a.editProfile != "custom" {
+		t.Fatal("empty command should open configuration without starting a process")
+	}
+}

@@ -1,0 +1,38 @@
+name: Build and test
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: windows
+            arch: amd64
+          - runner: macos-latest
+            target: darwin
+            arch: arm64
+          - runner: ubuntu-latest
+            target: linux
+            arch: amd64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.2'
+          cache: false
+      - name: Test and vet on host
+        run: |
+          go test -v ./...
+          go vet ./...
+      - name: Build native distribution and check size
+        shell: pwsh
+        run: |
+          ./scripts/build.ps1 -TargetOS '${{ matrix.target }}' -Arch '${{ matrix.arch }}'
+          $size = Get-Content 'build/0.2/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
+          if ($size.bytes -gt 20000000) { throw 'Distribution exceeds 20 MB prototype budget' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mana-${{ matrix.target }}-${{ matrix.arch }}
+          path: build/0.2/${{ matrix.target }}-${{ matrix.arch }}/
