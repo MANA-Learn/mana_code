@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Derived from sorrycc/Mayoi 119343b4458453c0a52f9bce8238fc5903cd9eff:
 // cmd/mayoi/editor.go (text-area lifecycle), editing.go (key routing).
-// MANA adaptation: standalone view, no Vim/SCM/sticky-scroll integration yet.
+// MANA adaptation: standalone view with extracted Vim engine; no SCM/sticky-scroll integration.
 package editor
 
 import (
@@ -26,15 +26,19 @@ func codeFont() string {
 }
 
 func (d *Document) View(c *ui.Context) {
+	d.vimEngine.services = c.Services()
 	edited := d.buf.Version() != d.hist.snap.Version()
 	d.observe()
 	snap := d.buf.Snapshot()
 	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(ui.Hex("#111923")).Children(func() {
-		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(codeFont()).FontSize(13).FixedLineHeight(lineHeight).TextColor(ui.Hex("#d9e2ef")).FillHeight().Padding(8, 24, 8, 58).NoWrap().TrackScroll(&d.vscroll)
-		area.ReadOnly(d.locked())
+		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(codeFont()).FontSize(13).FixedLineHeight(lineHeight).TextColor(ui.Hex("#d9e2ef")).FillHeight().Padding(8, 24, 8, 58).NoWrap()
+		area.ReadOnly(d.locked() || d.vimEnabled && d.vim.mode != vimInsert)
 		area.HandleInput(func(ev ui.InputEvent) bool {
 			if d.locked() {
 				return false
+			}
+			if d.vimEnabled && d.vimEngine.vimKey(d.editor, ev) {
+				return true
 			}
 			return d.key(ev)
 		})
@@ -66,7 +70,10 @@ func (d *Document) View(c *ui.Context) {
 			d.focusNext = false
 			d.vscroll.Focus(c)
 		}
+		// Mayoi binds the scroll after queued Vim commands update its position.
+		area.TrackScroll(&d.vscroll)
 		rect := d.hscroll.Bounds(c)
+		d.vim.viewH = rect.H
 		first := max(0, int(d.vscroll.Y/lineHeight)-1)
 		last := min(snap.LineCount()-1, first+int(rect.H/lineHeight)+4)
 		for i := first; i <= last; i++ {
@@ -87,6 +94,21 @@ func (d *Document) View(c *ui.Context) {
 			area.TextRanges(ranges...)
 		}
 		area.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			if d.vimEnabled && d.vim.mode != vimInsert && d.vscroll.Focused(c) {
+				at := vimCursor(d.editor, snap)
+				line := snap.LineAt(at)
+				start, end := snap.LineRange(line)
+				if at-start < 12000 {
+					font := ui.Font{Family: codeFont(), Size: 13}
+					x, _ := ui.ShapeText(snap.Slice(start, at), font, 0).Size()
+					w := float32(8)
+					if at < end {
+						next, _ := ui.ShapeText(snap.Slice(start, at+1), font, 0).Size()
+						w = max(next-x, 2)
+					}
+					p.Stroke(ui.Rect{X: r.X + 58 + x, Y: r.Y + 8 + float32(line)*lineHeight - d.vscroll.Y, W: w, H: lineHeight}, ui.Hex("#8fdfc4"), 0, 1)
+				}
+			}
 			for i := first; i <= last; i++ {
 				y := r.Y + 8 + float32(i)*lineHeight - d.vscroll.Y
 				if y+lineHeight < r.Y || y > r.Y+r.H {

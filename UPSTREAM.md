@@ -10,7 +10,7 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 | 初始分析与迁移基线 | 119343b4458453c0a52f9bce8238fc5903cd9eff |
 | 原始版权 | Copyright (c) 2026 chencheng <sorrycc@gmail.com> |
 | 上游许可 | MIT，完整原文保留在 licenses/Mayoi-LICENSE.txt |
-| 当前状态 | 0.5 已导入文件树、索引、基础编辑、全局搜索、左右 diff 和 hunk 操作核心；没有导入品牌或美术资源 |
+| 当前状态 | 0.6 已导入文件树、索引、基础编辑、全局搜索、左右 diff、hunk、Markdown 预览和基础 Vim；没有导入品牌或美术资源 |
 
 当前 MyGo 运行时固定为 sorrycc/mygo 的 f58e5a0d8ba9 修订，源码子集保存在 `third_party/mygo`，通过 go.mod 的本地 replace 引用。保留运行时 Go/汇编源码、嵌入资源、模块元数据和 MIT LICENSE，省略 CLI、示例、文档、上游测试及测试夹具。功能补丁位于 `internal/text/dwrite_windows.go` 和 `internal/text/pango_linux.go`：分别保留 DirectWrite 和 Pango 不绘制的 Tab 字符宽度及光标几何，修复零宽缩进；不修改文件里的 Tab 字节。来源、差异和验证见 [MANA_PATCHES.md](third_party/mygo/MANA_PATCHES.md)。它是独立的第三方依赖，许可与 Mayoi 应用源码分开记录。
 
@@ -67,3 +67,21 @@ MANA Code 是独立维护的项目，不代表 Mayoi 或其作者的官方版本
 | internal/mayoi/hunks/apply.go | 对上述助手和 internal/linediff 的 MANA 组合适配 | 精确匹配已展示 hunk，拒绝已变化的重叠 hunk |
 
 `internal/workspace/hunks.go`、`layers.go` 与 `cmd/mana/hunks.go` 为 MANA 新增安全与界面接入层：区分 Session / Unstaged / Staged；校验受管 worktree、HEAD、index、全部检查点文件；Git index 排他锁与备用 index 发布；hunk revert 确认及完整检查点；脏缓冲与运行中 agent 拒绝。沿用原会话、配置与检查点格式。新建/删除文件、二进制、EOF 换行变化和混合换行不开放 hunk 操作。0.4 段落记录的是历史迁移状态，0.5 已在两种 diff 布局加入上述操作。
+
+## 0.6 Markdown 预览与基础 Vim 迁移
+
+继续固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，保留原始 MIT 版权与许可证。
+
+| MANA 路径 | Mayoi 原始路径 | 本地修改与验证 |
+| --- | --- | --- |
+| internal/mayoi/markdown/core.go | cmd/mayoi/markdown.go 的 inline/block/cache 类型、markdownPath、markdownFrontMatter、markdownParser、parseMarkdown、markdownHTMLText、markdownHasText、markdownCode | 提取本地原生解析；Windows 根相对路径适配；图片和本地链接限定当前工作区，增加图片数量/像素限额；复用解析夹具与测试 |
+| internal/mayoi/markdown/view.go | cmd/mayoi/markdown.go 的 markdownSpan / Size / Spacing / Text / Link / Image / View | 原生 RichText、List、表格、任务框与图片布局保留；改为固定 MANA 配色/字号和本地打开回调，任务图标改文本，不导入美术资源 |
+| internal/mayoi/markdown/preview.go 的 readImage/decodeImage | cmd/mayoi/viewer.go 的 readImage/decodeImage | 保留非阻塞、常规文件检查和限量读取；本地预览不开放 Remote；先校验像素再解码，超限保留替代文字，不做全尺寸解码后的缩放 |
+| internal/mayoi/markdown/upstream_test.go | cmd/mayoi/markdown_test.go 的 markdownFixture、TestMarkdownBlocks、markdownRunsText | 保留夹具/测试主体；目标路径断言按平台标准化 |
+| internal/mayoi/editor/vim.go | cmd/mayoi/vim.go，除 app 专属 vimTakesKeys / toggleVim | 保留命令解析、模式、移动、文本对象、操作符、寄存器、重复和编辑语义；独立 engine，使用窗口 Services 剪贴板及现有固定行高；Vim 模式内接管 Ctrl R/F/B |
+| internal/mayoi/editor/vim_brackets.go | cmd/mayoi/decorations.go 的 closers / openers / matchBracket、maxBracketScan | 提取供 Vim % 与文本对象使用，40,000 rune 扫描限制保留 |
+| internal/mayoi/editor/vim_upstream_test.go | cmd/mayoi/vim_test.go 全部测试与按键助手 | 接入已有独立文档 harness；去除未导入的 Open Recent 状态断言，模式开关改文档 API，其余测试语义保留 |
+
+`cmd/mana/markdown.go` 参照上游 followMarkdown 的 250 ms 去抖、generation、单 worker 和缓存生命周期接入 MANA UI：从当前缓冲读取；以工作区与文档身份隔离，关闭/过期结果不发布，预览关闭后取消任务，保留滚动位置。`vim_adapter.go`、`preferences.go` 为 MANA 接口：偏好默认关闭，独立 editor.json，不改变现有会话/agent/检查点格式。编辑器 View 使用上游在命令后绑定滚动的顺序，并以原生轮廓显示 Normal/Visual 光标。磁盘重新加载会清除未完成 Vim 操作符和旧重复状态；hunk 只读锁及脏缓冲保护保留。
+
+依赖 Goldmark 固定 v1.7.13，与基线一致，MIT 原文由构建脚本随包复制。没有采用 HTML renderer/WebView，没有移植 Markdown 远程文件、主题/字体设置或 Vim ex 命令、宏与配置系统。本轮是基础 Vim 迁移，不宣称与完整 Vim/Neovim 等价。

@@ -158,6 +158,11 @@ func (d *Document) ObserveDisk(data []byte, readErr error, force bool) error {
 	}
 	crlf := bytes.Contains(data, []byte("\r\n"))
 	text := string(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
+	// External reloads invalidate pending operators and the previous dot change.
+	if d.vimEnabled {
+		d.vim = vimState{}
+		d.hist.group = groupNone
+	}
 	d.edit(d.sel, textEdit{0, d.buf.Len(), text})
 	d.crlf, d.diskCRLF = crlf, crlf
 	d.markSaved()

@@ -11,7 +11,11 @@ import (
 	"testing"
 )
 
-type harness struct{ tt *ui.Tester }
+type harness struct {
+	tt  *ui.Tester
+	t   *testing.T
+	doc *Document
+}
 
 func editHarness(t *testing.T, name, text string) (*harness, *editor) {
 	root := t.TempDir()
@@ -24,8 +28,15 @@ func editHarness(t *testing.T, name, text string) (*harness, *editor) {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	h := &harness{}
-	h.tt = ui.NewTester(d.View, 800, 600)
+	h := &harness{t: t, doc: d}
+	h.tt = ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			d.View(c)
+			if d.vimEnabled {
+				ui.Text(c, d.VimLabel())
+			}
+		})
+	}, 800, 600)
 	h.settle()
 	return h, d.editor
 }

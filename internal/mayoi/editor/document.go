@@ -40,6 +40,9 @@ type document struct {
 }
 type editor struct {
 	*document
+	vim              vimState
+	vimEnabled       bool
+	vimEngine        vimEngine
 	sel              [2]int
 	pending          *[2]int
 	closers          []int

@@ -1,8 +1,8 @@
-# MANA Code 0.5 原型验收
+# MANA Code 0.6 原型验收
 
-此版本新增复用 Mayoi hunk 算法的 stage / unstage / revert，保留全局搜索和左右对照 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
+此版本新增复用 Mayoi 的 Markdown 原生预览和基础 Vim，保留 hunk stage / unstage / revert、全局搜索和左右 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
 
-源码工作区中的程序位于 build/0.5/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.5；新版本沿用原型数据目录，可以打开原有会话。
+源码工作区中的程序位于 build/0.6/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.6；新版本沿用原型数据目录，可以打开原有会话。
 
 ## 五分钟演示
 
@@ -25,7 +25,7 @@ Configure 打开所选配置的命令编辑栏，Save command 保存命令及参
 
 Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可以自行输入命令。会话之间切换后进程继续运行。Expand 与 Dock 切换终端大小，不重启进程。
 
-## 0.5 全局搜索与左右 diff 验收
+## 0.6 全局搜索与左右 diff 验收
 
 1. 点击 Search 或 Ctrl/⌘ Shift F。在当前仓库/会话内搜索文本；切换 Case、Word、Regex，测试 Include / Exclude（如 `*.go`、`src/**`、`*_test.go`）。非法正则应显示错误，不能卡住或沿用旧结果。
 2. 点击结果，确认打开当前 worktree 的文件并选中匹配文本。先编辑而不保存，再搜索新内容，应包含脏缓冲；切换会话后结果不得串到另一个 worktree。结果已经过期时会重搜，不按旧偏移乱跳。
@@ -46,7 +46,7 @@ Open shell 启动 PowerShell（Windows）或用户 shell（macOS/Linux），可�
 5. 未保存内容的标签关闭会出现 Save / Discard buffer / Cancel；Save 保留标签以供确认，随后可再次关闭。关闭窗口会提醒未保存文件，可取消退出并逐个保存，或显式 Discard and quit。
 6. 有未保存缓冲或保存正在进行时，整组回滚和撤销回滚会被拒绝。先保存或关闭并丢弃对应会话的缓冲，再操作；其他工作区的脏缓冲不会阻止当前会话。
 
-本轮编辑已有的本地 UTF-8 常规文件，保留 CRLF；拒绝二进制、超过 64 MiB 的文件、Git 元数据和越界路径。新增/重命名文件、Save As、搜索替换、Vim、Remote SSH 留待后续迁移。未保存缓冲不跨进程持久化；窗口关闭有保护，进程异常终止尚无自动恢复。磁盘指纹检查拒绝已检测到的外部覆盖；没有对其他进程建立跨进程写锁，持续外部写入时需先停止写入者再解决冲突。
+本轮编辑已有的本地 UTF-8 常规文件，保留 CRLF；拒绝二进制、超过 64 MiB 的文件、Git 元数据和越界路径。新增/重命名文件、Save As、搜索替换、Remote SSH 留待后续迁移。未保存缓冲不跨进程持久化；窗口关闭有保护，进程异常终止尚无自动恢复。磁盘指纹检查拒绝已检测到的外部覆盖；没有对其他进程建立跨进程写锁，持续外部写入时需先停止写入者再解决冲突。
 
 ## 保留的 agent 与自动 diff 验收
 
@@ -87,9 +87,9 @@ macOS/Linux 的交叉构建产物尚须在对应系统实机验收。macOS 当�
 自动原生验收会打开短暂窗口，运行两个真实终端并检查提醒、diff、回退、恢复和主工作区隔离：
 
 ```powershell
-$report = Join-Path $PWD 'build\0.5\native-smoke.json'
+$report = Join-Path $PWD 'build\0.6\native-smoke.json'
 $state = Join-Path $PWD ('.mana\acceptance-' + [guid]::NewGuid().ToString('N'))
-$process = Start-Process -FilePath "$PWD\build\0.5\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+$process = Start-Process -FilePath "$PWD\build\0.6\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
 Get-Content $report
 ```
 
@@ -97,10 +97,10 @@ Get-Content $report
 
 原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
 
-此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH、Markdown、Vim、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.5/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
+此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH、截图粘贴的真实 agent 兼容性与正式安装器尚未验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.6/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
 
 
-## 0.5 hunk 操作验收
+## 0.6 hunk 操作验收
 
 1. 在会话中修改一个已有文件的两处，间隔数行；停止 agent 并保存该会话全部缓冲。
 2. Changes → Unstaged changes，选一个 Stage hunk。该 hunk 应进入 Staged changes，另一个仍在 Unstaged；磁盘内容不变。Session changes 仍显示两处会话改动。
@@ -111,3 +111,19 @@ Get-Content $report
 7. agent 运行、脏缓冲或保存进行中不允许 hunk 操作；执行期间对应编辑缓冲短暂只读。外部 Git 的 index.lock 会阻止操作，MANA 不删除别人的锁。
 
 新增/删除文件、元数据、二进制、末尾换行变化、混合换行不支持部分 hunk 操作；不要把这些视为数据丢失。hunk 操作使用现有检查点的单文件 16 MB / 总计 64 MB 限额，文件预览限制仍适用。Git index 锁不能阻止外部编辑器写文件，确认前须停止所有外部写入者。每次操作保留检查点，界面仅提供最近一次安全撤销。
+
+## 0.6 Markdown 与 Vim 验收
+
+Create demo 已包含 README.md。在 Files 打开它，勾选 Markdown preview，左右同时显示源码和原生预览。
+
+1. 输入标题、粗体/斜体/删除线、行内代码、引用、任务列表、表格与围栏代码块；右侧约 250 ms 后更新，不必先保存。Save 后自动 diff 仍更新。
+2. 预览不同文件和不同会话，确认内容与滚动各自保留；关闭再打开文件不应被旧解析结果覆盖。干净 Markdown 被外部修改时预览随重新加载更新；脏缓冲冲突时仍预览自己的内容。
+3. 放入当前工作区本地 PNG/JPEG/GIF/WebP/BMP 或 SVG 并引用；相对路径与 /根相对路径都支持。本地链接在编辑器打开，HTTP(S) 链接需点击才交给系统浏览器；远程图片显示替代文字，HTML 原样显示，不执行脚本。Refresh preview 可重读已更新的图片。
+4. 勾选 Vim mode，模式提示为 NORMAL，直接敲字母不应写入。i/a/I/A/o/O 进入 INSERT，Esc 或 Ctrl [ 返回 NORMAL。Vim 开关会保存到独立 editor.json，重启保持；默认关闭。
+5. 测试 h/j/k/l、w/b/e、0/^/$、gg/G、f/t、%、数字次数；dd/dw/cw/ciw/x、yy/p、u/Ctrl R、.；v/V 选择后 d/y/c/>/<，Esc 取消。Ctrl D/U、Ctrl F/B 滚动。Vim 内的 Ctrl R/F/B 由 Vim 接管，Ctrl/⌘ S、Ctrl/⌘ P、Ctrl/⌘ Shift F 仍用于保存、快速打开、全局搜索。
+6. Vim 编辑未保存时，回滚与 hunk 操作仍被阻止。保存后在 Changes 执行 Stage/Unstage/Revert 及 Undo last operation，确认 Markdown 缓冲和预览随磁盘安全更新；源工作区和另一会话不得改变。
+7. 关闭 Vim 开关后恢复普通输入、选择和快捷键，退出应用的脏缓冲提醒不变。
+
+Markdown 预览最多 2 MiB 源文本；超过时保留源码编辑。图片单文件最多 8 MiB、单图边长最多 4096 / 400 万像素；每次解析最多 32 个本地图片资源、合计 800 万像素，超限显示替代文字。本地资源不能越出当前工作区或访问 .git。图片变化需改动文档或点击 Refresh preview；当前没有编辑与预览同步滚动、HTML 浏览器渲染或远程资源自动加载。
+
+基础 Vim 尚未提供 :w/:q 等 ex 命令、/ 搜索、宏、用户映射、寄存器选择或插件。可继续使用现有保存、全局搜索和窗口关闭操作。Windows 原生验收与三平台构建分别记录在 validation-0.6.md，不能据构建成功视为 macOS/Linux 已完成交互实机验收。

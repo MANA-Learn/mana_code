@@ -62,6 +62,7 @@ type application struct {
 	preview                  *workspace.Preview
 	hunkPreview              *workspace.HunkPreview
 	hunkBusyRoot             string
+	vimEnabled               bool
 	agents                   agent.Config
 	editingAgent             bool
 	editProfile, editCommand string
@@ -120,6 +121,12 @@ func main() {
 		log.Fatal(e)
 	}
 	a := &application{store: store, agents: profiles, name: "New task", status: "Ready · changes stay isolated in session worktrees"}
+	prefs, err := loadEditorPreferences(store.Root)
+	if err != nil {
+		a.status = "Editor settings: " + err.Error()
+	} else {
+		a.vimEnabled = prefs.Vim
+	}
 	for _, s := range store.Sessions {
 		a.addSession(s)
 	}
@@ -132,7 +139,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.5", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.6", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 		for _, s := range a.sessions {
 			a.startMonitor(s)
@@ -407,6 +414,9 @@ func (a *application) demo() {
 		if e := os.WriteFile(filepath.Join(root, "hello.go"), []byte("package demo\n\nfunc Greeting() string {\n\treturn \"Hello\"\n}\n"), 0644); e != nil {
 			return nil, e
 		}
+		if e := os.WriteFile(filepath.Join(root, "README.md"), []byte("# MANA demo\n\nOpen Markdown preview and try Vim mode.\n\n- [x] Isolated sessions\n- [ ] Review agent changes\n"), 0644); e != nil {
+			return nil, e
+		}
 		if _, e := workspace.Git(root, "add", "."); e != nil {
 			return nil, e
 		}
@@ -560,7 +570,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.5  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.6  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)

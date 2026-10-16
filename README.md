@@ -4,9 +4,9 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.5 验证原型**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff 和 hunk stage/unstage/revert，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.6 验证原型**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览和基础 Vim，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
-![MANA Code 0.5 原型](docs/images/prototype-0.5-hunks.png)
+![MANA Code 0.6 原型](docs/images/prototype-0.6-markdown-vim.png)
 
 ## 为什么做 MANA Code
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.5 状态 |
+| 能力 | 0.6 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -33,6 +33,8 @@
 | 自动刷新 | 文件事件触发，合并连续写入，后台会话也会更新 |
 | 文件树与快速打开 | Mayoi 懒加载树、Git 文件索引和 fuzzy；Ctrl/⌘ P，:行:列跳转 |
 | 基础编辑 | 多文件、行号、高亮、缩进、补括号、撤销/重做、保存；工作区独立缓冲 |
+| Markdown 预览 | 原生左右分栏，实时跟随未保存缓冲，支持 GFM 与本地图片 |
+| 基础 Vim | 默认关闭，编辑栏开关；文档独立模式、共享系统剪贴板，偏好持久化 |
 | 全局搜索 | Ctrl/⌘ Shift F；大小写、整词、正则、include/exclude；包含当前工作区脏缓冲 |
 | 左右 diff | 行对齐、词级强调、未改动区域折叠与展开、变更跳转、自动刷新 |
 | 外部修改保护 | 干净文件自动刷新；脏缓冲冲突提示与保存校验；退出和回滚保护 |
@@ -40,24 +42,25 @@
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
 | 整组回退 | 预览、检查点、版本校验和撤销回退 |
 
-搜索替换、Markdown、Vim、Remote SSH 和完整主题尚未完成，后续继续从 Mayoi 复用与适配。
+搜索替换、Remote SSH 和完整主题尚未完成，后续继续从 Mayoi 复用与适配。
 
-## 0.5 最新进展
+## 0.6 最新进展
 
-- 复用固定 Mayoi 基线的 hunk 重叠匹配、反向应用和 StageText，实现独立 hunk 暂存、取消暂存与回退。
-- 会话总览与 Git 的未暂存、已暂存比较分层；仅 index 改变也会自动刷新。
-- 回退需要界面确认；每次 hunk 操作保存完整检查点，可用 Undo last operation 恢复最近一次操作。
-- 新增/删除文件、二进制、混合换行和末尾换行变化不支持 hunk 操作；外部写入者须先停止。
+- 原生 Markdown 分栏实时预览：标题、列表/任务、引用、表格、代码高亮、行内样式和本地图片；显示当前缓冲，未保存也可预览。
+- 复用 Mayoi Vim 引擎：Normal / Insert / Visual / Visual Line、移动、操作符、文本对象、复制粘贴、撤销/重做和点重复；开关默认关闭，偏好保存在 editor.json。
+- 预览按文件与 worktree 隔离，250 ms 去抖、后台解析、丢弃旧结果；关闭文件会取消待发布结果。
+- 保留现有会话、终端、通知、自动 diff、hunk 操作与检查点；脏缓冲和外部冲突保护仍适用。
+- Markdown 预览不使用 WebView、不执行 HTML、不自动下载远程图片；详情与 Vim 快捷键见验收说明。
 
 ## 平台与体积
 
-0.5 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
+0.6 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.1 MB | 原生自动验收通过 |
-| macOS | Apple Silicon | 约 17.6 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 18.8 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 19.9 MB | 原生自动验收通过 |
+| macOS | Apple Silicon | 约 18.4 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 19.5 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
@@ -80,7 +83,7 @@ Windows 下可使用构建脚本；跨平台执行脚本需要 PowerShell 7：
 .\scripts\run.ps1
 ```
 
-构建结果位于 `build/0.5/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
+构建结果位于 `build/0.6/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
 
 ```powershell
 .\scripts\build.ps1 -TargetOS darwin -Arch arm64
@@ -100,7 +103,8 @@ macOS 当前构建不是已签名、公证的 app 安装包。
 7. 点击 **Search** 或 **Ctrl/⌘ Shift F** 搜索当前仓库/会话；选择结果跳转并选中匹配文本。
 8. 在 **Changes → Side by side** 查看左右对照；切换 **Unified diff** 回到行内，**Show all lines** 展开上下文。
 9. 等 agent 退出并保存缓冲，点击 **Unstaged changes**，对选中 hunk 执行 **Stage hunk** 或 **Revert hunk → Confirm hunk revert**；在 **Staged changes** 用 **Unstage hunk** 取消暂存。**Session changes** 始终保留相对会话起点的总览。
-10. 测试真实项目时，选择 **Open repository → New isolated session**，选择或配置 agent，点击 **Launch agent**。
+10. 打开 `.md` / `.markdown`，勾选 **Markdown preview**；在左侧修改，右侧实时渲染。勾选 **Vim mode**，按 `i` 输入，`Esc` 返回 Normal，`v` / `V` 选择，`u` 撤销。保存仍用 Ctrl/⌘ S。
+11. 测试真实项目时，选择 **Open repository → New isolated session**，选择或配置 agent，点击 **Launch agent**。
 
 会话从仓库 HEAD 创建，主工作区未提交的文件不会自动带入。回退仅作用于受管会话目录，要求终端已退出且没有外部写入者。原型的文件大小、符号链接、子模块等限制见[验收说明](docs/prototype-acceptance.md)。
 
@@ -117,7 +121,7 @@ go vet ./...
 
 MANA 原创代码采用 [MIT](LICENSE) 许可证。Mayoi 的原始版权和许可原文保留在 [licenses/Mayoi-LICENSE.txt](licenses/Mayoi-LICENSE.txt)。导入 Mayoi 代码时保留原有声明，记录准确版本、来源路径和本地修改，不将上游贡献标为 MANA 原创。
 
-- [0.5 验证记录](docs/validation-0.5.md)
+- [0.6 验证记录](docs/validation-0.6.md)
 - [来源与迁移记录](UPSTREAM.md)
 - [第三方声明](THIRD_PARTY_NOTICES.md)
 - [第一期产品与开发方案](docs/project-plan.md)

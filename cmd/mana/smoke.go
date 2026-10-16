@@ -42,7 +42,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true})
+			finish(map[string]any{"passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -312,6 +312,64 @@ func (a *application) smoke(report string) {
 				case 19:
 					if !strings.Contains(x.diff, "Hello from agent A") {
 						return
+					}
+					a.showFiles = true
+					a.showSearch = false
+					f := a.fileSpace()
+					a.openFile(f, filepath.Join(f.root, "README.md"))
+					stage = 20
+				case 20:
+					f := a.fileSpace()
+					if f.active == nil || filepath.Base(f.active.Path()) != "README.md" {
+						return
+					}
+					a.vimEnabled = true
+					f.active.SetVim(true)
+					m := a.markdownState(f, f.active)
+					m.enabled = true
+					// Hidden smoke windows may not paint. Drive the same follow
+					// hook the visible preview calls, as for review/search above.
+					a.followMarkdown(f, f.active, m)
+					stage = 21
+				case 21:
+					f := a.fileSpace()
+					m := f.previews[f.active]
+					if m.preview == nil || m.running {
+						return
+					}
+					if !strings.Contains(m.preview.Text(), "MANA demo") || !strings.Contains(f.active.VimLabel(), "NORMAL") {
+						fail(fmt.Errorf("native Markdown/Vim view missing"))
+						return
+					}
+					f.active.SetText(f.active.Text() + "\n## Native live preview\n")
+					a.followMarkdown(f, f.active, m)
+					a.saveFile(f, f.active)
+					stage = 22
+				case 22:
+					f := a.fileSpace()
+					m := f.previews[f.active]
+					if f.active.Saving || m.running || !strings.Contains(x.diff, "Native live preview") || !strings.Contains(m.preview.Text(), "Native live preview") {
+						return
+					}
+					if !f.active.Undo() {
+						fail(fmt.Errorf("native Vim document undo failed"))
+						return
+					}
+					a.followMarkdown(f, f.active, m)
+					a.saveFile(f, f.active)
+					stage = 23
+				case 23:
+					f := a.fileSpace()
+					m := f.previews[f.active]
+					if f.active.Saving || m.running || strings.Contains(x.diff, "Native live preview") || strings.Contains(m.preview.Text(), "Native live preview") {
+						return
+					}
+					for _, dir := range []string{x.data.Project, y.data.Dir} {
+						data, e := os.ReadFile(filepath.Join(dir, "README.md"))
+						if e != nil || strings.Contains(string(data), "Native live preview") {
+							fail(fmt.Errorf("Markdown source/session isolation failed"))
+							return
+						}
 					}
 					complete()
 				}

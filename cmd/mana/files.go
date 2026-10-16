@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
+	md "mana/internal/mayoi/markdown"
 	tree "mana/internal/mayoi/workspace"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,7 @@ type fileWorkspace struct {
 	search          searchState
 	afterOpen       map[string]func(*editor.Document)
 	closed          bool
+	previews        map[*editor.Document]*markdownState
 }
 
 func (a *application) fileRoot() string {
@@ -59,6 +61,9 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	for _, m := range f.previews {
+		m.cancel()
+	}
 	if f.search.cancel != nil {
 		f.search.cancel()
 	}
@@ -195,6 +200,10 @@ func (a *application) closeFile(f *fileWorkspace, d *editor.Document) {
 	a.discardFile(f, d)
 }
 func (a *application) discardFile(f *fileWorkspace, d *editor.Document) {
+	if m := f.previews[d]; m != nil {
+		m.cancel()
+		delete(f.previews, d)
+	}
 	for i, v := range f.docs {
 		if v == d {
 			f.docs = append(f.docs[:i], f.docs[i+1:]...)
@@ -290,6 +299,14 @@ func (a *application) fileView(c *ui.Context) {
 				}
 				tools.Children(func() {
 					ui.Text(c, f.tree.Rel(d.Path())).SingleLine().Grow(1).FontSize(11)
+					ui.Checkbox(c, &a.vimEnabled, "Vim mode").Disabled(a.busy).OnClick(a.saveEditorPreferences)
+					if md.IsMarkdown(d.Path()) {
+						m := a.markdownState(f, d)
+						ui.Checkbox(c, &m.enabled, "Markdown preview").OnClick(func() { m.cancel(); d.Focus() })
+						if m.enabled {
+							ui.Button(c, "Refresh preview").OnClick(func() { m.cancel() })
+						}
+					}
 					ui.Button(c, "Undo").OnClick(func() { d.Undo(); d.Focus() })
 					ui.Button(c, "Redo").OnClick(func() { d.Redo(); d.Focus() })
 					ui.Button(c, "Save").Disabled(d.Saving || d.Conflict).OnClick(func() { a.saveFile(f, d) })
@@ -301,8 +318,17 @@ func (a *application) fileView(c *ui.Context) {
 					})
 				}
 				d.SetReadOnly(a.hunkBusyRoot == f.root)
-				d.View(c)
-				ui.Text(c, d.Status()).FontSize(10).TextColor(muted)
+				d.SetVim(a.vimEnabled)
+				m := f.previews[d]
+				if m != nil && m.enabled {
+					ui.Row(c).Grow(1).MinHeight(0).Children(func() {
+						ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Children(func() { d.View(c) })
+						a.markdownView(c, f, d, m)
+					})
+				} else {
+					d.View(c)
+				}
+				ui.Text(c, d.Status()+"  "+d.VimLabel()).FontSize(10).TextColor(muted)
 			})
 		})
 	})
