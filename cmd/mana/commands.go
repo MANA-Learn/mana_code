@@ -32,6 +32,9 @@ func (a *application) activeDocument() (*fileWorkspace, *editor.Document) {
 	if f == nil {
 		return nil, nil
 	}
+	if f.activeImage != nil {
+		return f, nil
+	}
 	return f, f.active
 }
 func (a *application) changePreference(change func(*settings.Prefs)) {
@@ -53,6 +56,7 @@ func (a *application) commands() []command {
 		return d != nil && !a.scmVisible && !a.settingsOpen && (a.keys == nil || !a.keys.open) && !a.tabTerminal && (a.selected == nil || a.showFiles)
 	}
 	session := func() bool { return a.selected != nil }
+	tab := func() bool { return doc() || a.activeImage() != nil }
 	edited := func(id string) func() {
 		return func() {
 			if _, d := a.activeDocument(); d != nil && !a.busy {
@@ -95,25 +99,26 @@ func (a *application) commands() []command {
 		{"file.settings", "Open Settings", "CmdOrCtrl+,", a.openSettings, nil},
 		{"file.keybindings", "Open Keyboard Shortcuts", "", a.openKeybindings, nil},
 		{"file.close", "Close Tab", "CmdOrCtrl+W", func() {
-			if f, d := a.activeDocument(); d != nil {
+			if v := a.activeImage(); v != nil {
+				a.closeImage(a.fileSpace(), v)
+			} else if f, d := a.activeDocument(); d != nil {
 				a.closeFile(f, d)
 			}
-		}, doc},
+		}, tab},
 		{"file.copyPath", "Copy Path of Active File", "", func() {
-			if _, d := a.activeDocument(); d != nil {
-				path := d.Path()
+			if _, path := a.activeTabPath(); path != "" {
 				if _, raw, ok := remote.Split(path); ok {
 					path = raw
 				}
 				a.services.WriteClipboard(path)
 			}
-		}, doc},
+		}, tab},
 		{"file.copyRelativePath", "Copy Relative Path of Active File", "", func() {
-			if f, d := a.activeDocument(); d != nil {
-				path, _ := filepath.Rel(f.root, d.Path())
+			if f, path := a.activeTabPath(); path != "" {
+				path, _ := filepath.Rel(f.root, path)
 				a.services.WriteClipboard(filepath.ToSlash(path))
 			}
-		}, doc},
+		}, tab},
 		{"edit.find", "Find", "CmdOrCtrl+F", func() { a.openFind(false) }, doc},
 		{"edit.replace", "Replace", replaceKey, func() { a.openFind(true) }, doc},
 		{"edit.findNext", "Find Next", nextKey, func() {
@@ -131,8 +136,8 @@ func (a *application) commands() []command {
 		{"go.commands", "Command Palette…", "Shift+CmdOrCtrl+P", a.openCommands, nil},
 		{"go.line", "Go to Line…", "Ctrl+G", func() { a.openQuick(); a.quickQuery = ":" }, doc},
 		{"go.symbol", "Go to Symbol…", "Shift+CmdOrCtrl+O", func() { a.openQuick(); a.quickQuery = "@" }, doc},
-		{"go.nextTab", "Next Tab", "Ctrl+Tab", func() { a.cycleFile(1) }, doc},
-		{"go.prevTab", "Previous Tab", "Ctrl+Shift+Tab", func() { a.cycleFile(-1) }, doc},
+		{"go.nextTab", "Next Tab", "Ctrl+Tab", func() { a.cycleFile(1) }, tab},
+		{"go.prevTab", "Previous Tab", "Ctrl+Shift+Tab", func() { a.cycleFile(-1) }, tab},
 		{"go.nextProject", "Next Project", "Shift+CmdOrCtrl+]", func() { a.cycleProject(1) }, nil},
 		{"go.prevProject", "Previous Project", "Shift+CmdOrCtrl+[", func() { a.cycleProject(-1) }, nil},
 		{"view.explorer", "Explorer", "Shift+CmdOrCtrl+E", func() {
@@ -276,6 +281,10 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	}
 }
 func (a *application) zoomFont(by float32) {
+	if v := a.activeImage(); v != nil {
+		v.view.Zoom(int(by))
+		return
+	}
 	a.changePreference(func(p *settings.Prefs) {
 		if by == 0 {
 			p.FontSize = 13
@@ -286,15 +295,27 @@ func (a *application) zoomFont(by float32) {
 }
 func (a *application) cycleFile(by int) {
 	f := a.fileSpace()
-	if f == nil || len(f.docs) == 0 {
+	if f == nil || len(f.docs)+len(f.images) == 0 {
 		return
 	}
+	n, current := len(f.docs)+len(f.images), 0
 	for i, d := range f.docs {
 		if d == f.active {
-			f.active = f.docs[(i+by+len(f.docs))%len(f.docs)]
-			f.active.Focus()
-			return
+			current = i
 		}
+	}
+	for i, v := range f.images {
+		if v == f.activeImage {
+			current = len(f.docs) + i
+		}
+	}
+	next := (current + by + n) % n
+	if next < len(f.docs) {
+		f.activeImage = nil
+		f.active = f.docs[next]
+		f.active.Focus()
+	} else {
+		a.selectImage(f, f.images[next-len(f.docs)])
 	}
 }
 func (a *application) cycleProject(by int) {

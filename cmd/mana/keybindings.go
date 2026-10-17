@@ -29,6 +29,7 @@ const (
 	placeTerminal
 	placeExplorer
 	placeDiff
+	placeViewer
 )
 
 type keyboardState struct {
@@ -87,6 +88,7 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 		k.chord = nil
 		bd := *b
 		_, document := a.activeDocument()
+		viewer := a.activeImage()
 		session := a.selected
 		var target *terminal.Terminal
 		generation := 0
@@ -104,6 +106,9 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 				}
 			}
 			if where == placeTerminal && (a.selected != session || session == nil || session.generation != generation || session.term != target) {
+				return
+			}
+			if where == placeViewer && a.activeImage() != viewer {
 				return
 			}
 			a.runBinding(bd.Command, bd.Args, where)
@@ -294,7 +299,7 @@ func (a *application) whenContext(where keyPlace) func(string) bool {
 		case "editorTextFocus":
 			return where == placeEditor
 		case "editorFocus":
-			return where == placeEditor || where == placeDiff
+			return where == placeEditor || where == placeDiff || where == placeViewer
 		case "inputFocus":
 			return where == placeEditor || where == placeInput || where == placeTerminal
 		case "textInputFocus":

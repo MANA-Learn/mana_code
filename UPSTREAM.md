@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.25 原生图片查看器
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`internal/mayoi/imageview/view.go` 提取 `cmd/mayoi/viewer.go` 的 fitScale/maxScale/scaleIn/place/zoomAt/zoomBy/viewerInput/checkers/checkTileOf/intersect，保留 MIT；viewerView 绘图适配导出的 MANA palette，无上游图标/品牌。`load.go` 改编 readImage/decodeImage，先校验工作区及解码尺寸，再创建位图；与原上游对大图先解码再缩小不同，MANA 当前对超限图明确拒绝。
+
+`cmd/mana/images.go` 接入原 open/reload/zoom/tab 行为，沿用已有 VFS 与 editor.ValidatePath，后台 worker 不更改 UI 状态。每工作区最多两个解码任务、128 MiB 非活动位图缓存；保留标签/缩放状态，重新激活时加载。文件树更新、既有重命名/删除与当前文档命令接入图片，隐藏文本不能因图片快捷键而被编辑。宏等待当前图片读取，自定义键绑定原 viewer 身份。
+
+核心和应用测试改编原 `cmd/mayoi/viewer_test.go` 的打开/重复打开/缩放/滚动/拖动/磁盘跟随场景；测试保留原注释所述 Tester 滚轮不携带修饰键的约束，通过显式 InputEvent 验证修饰滚轮。MANA 新增解码前限额、范围、真实系统 SSH、脏缓冲保持、重命名/关闭旧结果、两 worker 排队和缓存淘汰。SVG、图片标签完整布局持久化和超限大图继续迁移，记录见 docs/validation-0.25.md。
+
 ## 0.24 终端面板与异步结果保护
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/terminal_panel.go` 改编 `cmd/mayoi/view.go` main/splitter 与 panel.go 的高度约束、顶部拖动、隐藏/最大化。保留 MIT，使用原有会话终端，不另造终端核心。MANA 增加分隔条焦点/键盘微调、按工作区持久化的 manaTerminalPanel 字段，释放拖动后保存，合并已有 Session/Review 状态；旧文件缺字段保持默认。坏 state.json 保留并报告失败。

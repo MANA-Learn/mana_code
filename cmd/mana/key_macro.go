@@ -114,6 +114,9 @@ func (a *application) macroIOBusy() bool {
 		return true
 	}
 	if f := a.fileSpace(); f != nil {
+		if f.activeImage != nil && (f.activeImage.loading || f.activeImage.pending) {
+			return true
+		}
 		if len(f.opening) > 0 {
 			return true
 		}

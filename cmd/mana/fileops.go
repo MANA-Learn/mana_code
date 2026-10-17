@@ -193,6 +193,11 @@ func (a *application) runFileAction(p *filePrompt) {
 				}
 			}
 			if action == "Delete" {
+				for _, v := range slices.Clone(f.images) {
+					if pathWithin(old, v.path) {
+						a.closeImage(f, v)
+					}
+				}
 				for _, d := range slices.Clone(f.docs) {
 					if pathWithin(old, d.Path()) {
 						a.discardFile(f, d)
@@ -229,6 +234,16 @@ func (a *application) runFileAction(p *filePrompt) {
 	})
 }
 func (a *application) filesRenamed(f *fileWorkspace, old, to string) {
+	for _, v := range f.images {
+		if pathWithin(old, v.path) {
+			f.tree.Unwatch(v.path)
+			v.path = to + v.path[len(old):]
+			v.generation++
+			v.loading, v.again = false, false
+			f.tree.Watch(v.path)
+			a.loadImage(f, v)
+		}
+	}
 	for _, d := range f.docs {
 		if pathWithin(old, d.Path()) {
 			from := d.Path()

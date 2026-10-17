@@ -10,7 +10,7 @@ Mayoi is the phase-one feature and implementation baseline:
 - License: MIT; complete text in `licenses/Mayoi-LICENSE.txt`.
 
 Imported components include editor/Vim/highlighting, workspace tree/index/search,
-diff alignment and hunks, Markdown, settings/themes, SSH/VFS, Git helpers,
+diff alignment and hunks, Markdown, image viewing, settings/themes, SSH/VFS, Git helpers,
 keymap parsing and review-note formatting/relocation. Application adapters preserve
 MANA's isolated agent sessions, automatic diff and guarded recovery transactions.
 Branding and artwork are not imported.

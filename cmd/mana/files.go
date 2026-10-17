@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
+	"mana/internal/mayoi/imageview"
 	md "mana/internal/mayoi/markdown"
 	"mana/internal/mayoi/settings"
 	tree "mana/internal/mayoi/workspace"
@@ -43,6 +44,10 @@ type fileWorkspace struct {
 	panel           *settings.TerminalPanel
 	panelDragging   bool
 	focusTerminal   bool
+	images          []*imageTab
+	activeImage     *imageTab
+	imageClock      uint64
+	imageLoads      int
 }
 
 func (a *application) fileRoot() string {
@@ -72,6 +77,11 @@ func (a *application) fileSpace() *fileWorkspace {
 		a.scheduleSearch(f)
 		for _, d := range f.docs {
 			a.checkDisk(f, d, false)
+		}
+		for _, v := range f.images {
+			if slices.Contains(changed, v.path) || slices.Contains(removed, v.path) {
+				a.loadImage(f, v)
+			}
 		}
 	}
 	f.tree.Load(root)
@@ -139,6 +149,11 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 		a.reportError("Wait for the SCM index operation to finish.")
 		return
 	}
+	if imageview.IsImage(path) {
+		a.openImage(f, path)
+		return
+	}
+	f.activeImage = nil
 	a.closePreferences()
 	a.scmVisible = false
 	for _, d := range f.docs {
@@ -372,12 +387,13 @@ func (a *application) fileView(c *ui.Context) {
 							if d.Dirty() {
 								label = "● " + label
 							}
-							if d == f.active {
+							if d == f.active && f.activeImage == nil {
 								label = "▸ " + label
 							}
-							ui.Button(c.Key(d.Path()), label).OnClick(func() { f.active = d; d.Focus(); a.checkDisk(f, d, false) })
+							ui.Button(c.Key(d.Path()), label).OnClick(func() { f.activeImage = nil; f.active = d; d.Focus(); a.checkDisk(f, d, false) })
 							ui.Button(c.Key(d.Path()+":close"), "×").OnClick(func() { a.closeFile(f, d) })
 						}
+						a.imageTabs(c, f)
 					})
 				})
 				if p := f.pendingClose; p != nil {
@@ -387,6 +403,10 @@ func (a *application) fileView(c *ui.Context) {
 						ui.Button(c, "Discard buffer").Disabled(p.Saving).OnClick(func() { a.discardFile(f, p) })
 						ui.Button(c, "Cancel").OnClick(func() { a.cancelCommandMacro(); f.pendingClose = nil })
 					})
+				}
+				if f.activeImage != nil {
+					a.imageView(c, f, f.activeImage)
+					return
 				}
 				d := f.active
 				if d == nil {
