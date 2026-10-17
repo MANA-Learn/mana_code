@@ -16,6 +16,15 @@ import (
 func TestPlainFoldersRecentPersistenceAndDirtyBufferIsolation(t *testing.T) {
 	first := t.TempDir()
 	second := t.TempDir()
+	// macOS's temporary folder commonly traverses /var -> /private/var.
+	// The application deliberately stores the canonical directory spelling.
+	var err error
+	if first, err = filepath.EvalSymlinks(first); err != nil {
+		t.Fatal(err)
+	}
+	if second, err = filepath.EvalSymlinks(second); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(first, "notes.txt")
 	os.WriteFile(path, []byte("saved\n"), 0600)
 	config := filepath.Join(t.TempDir(), "settings.json")
