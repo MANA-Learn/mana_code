@@ -14,6 +14,7 @@ import (
 	"mana/internal/mayoi/theme"
 	"mana/internal/mayoi/vfs"
 	"path/filepath"
+	"time"
 	"unicode/utf8"
 )
 
@@ -60,12 +61,20 @@ type editor struct {
 	vscroll, hscroll ui.ScrollState
 	focusNext        bool
 	caretSeen        bool
+	parked           int
+	frameAt          time.Time
+	frame, pinFrame  uint64
+	pinY             float32
+	areaID           uint64
+	shownFrame       uint64
 }
 
 func newEditor(doc *document) *editor {
-	d := &editor{document: doc, pending: &[2]int{0, 0}, focusNext: true}
+	d := &editor{document: doc, pending: &[2]int{0, 0}, focusNext: true, parked: -1}
 	doc.views = append(doc.views, d)
-	doc.typist = d
+	if doc.typist == nil {
+		doc.typist = d
+	}
 	return d
 }
 func (d *document) main() *editor                    { return d.typist }

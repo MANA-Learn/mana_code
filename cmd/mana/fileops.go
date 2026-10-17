@@ -92,7 +92,7 @@ func (a *application) runFileAction(p *filePrompt) {
 	}
 	var save editor.SaveRequest
 	if action == "Save as" {
-		if p.doc == nil || !slices.Contains(f.docs, p.doc) {
+		if p.doc == nil || !f.containsDocument(p.doc) {
 			p.err = "No document to save"
 			return
 		}
@@ -182,18 +182,13 @@ func (a *application) runFileAction(p *filePrompt) {
 			if action == "Rename" {
 				a.filesRenamed(f, old, target)
 			}
-			if action == "Save as" && slices.Contains(f.docs, p.doc) {
+			if action == "Save as" && f.containsDocument(p.doc) {
 				f.tree.Unwatch(old)
 				p.doc.Relocate(f.root, target)
 				save.Path, save.Root = target, f.root
 				p.doc.Saved(save)
 				f.tree.Watch(target)
-				if m := f.previews[p.doc]; m != nil {
-					m.cancel()
-				}
-				if s := f.svg[p.doc]; s != nil {
-					s.cancel()
-				}
+				cancelBufferPreviews(f, p.doc)
 			}
 			if action == "Delete" {
 				for _, v := range slices.Clone(f.images) {
@@ -253,12 +248,7 @@ func (a *application) filesRenamed(f *fileWorkspace, old, to string) {
 			f.tree.Unwatch(from)
 			d.Relocate(f.root, to+from[len(old):])
 			f.tree.Watch(d.Path())
-			if m := f.previews[d]; m != nil {
-				m.cancel()
-			}
-			if s := f.svg[d]; s != nil {
-				s.cancel()
-			}
+			cancelBufferPreviews(f, d)
 		}
 	}
 	f.tree.Refresh()

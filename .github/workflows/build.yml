@@ -26,14 +26,14 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/build.ps1 -TargetOS '${{ matrix.target }}' -Arch '${{ matrix.arch }}'
-          $size = Get-Content 'build/0.26/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
+          $size = Get-Content 'build/0.27/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
           if ($size.bytes -gt 21000000) { throw 'Distribution exceeds 21 MB migration ceiling (target approximately 20 MB)' }
       - name: Test and vet on host with bundled Ghostty
         shell: pwsh
         run: |
           $manifest = Get-Content 'third_party/mygo/plugins/terminal/mygo-plugin.json' -Raw | ConvertFrom-Json
           $native = $manifest.libraries[0].files.'${{ matrix.target }}-${{ matrix.arch }}'
-          $env:MANA_TEST_GHOSTTY = (Resolve-Path ('build/0.26/${{ matrix.target }}-${{ matrix.arch }}/' + $native.name)).Path
+          $env:MANA_TEST_GHOSTTY = (Resolve-Path ('build/0.27/${{ matrix.target }}-${{ matrix.arch }}/' + $native.name)).Path
           go test -tags mana_bundled -v ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go vet -tags mana_bundled ./...
@@ -45,4 +45,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mana-${{ matrix.target }}-${{ matrix.arch }}
-          path: build/0.26/${{ matrix.target }}-${{ matrix.arch }}/
+          path: build/0.27/${{ matrix.target }}-${{ matrix.arch }}/

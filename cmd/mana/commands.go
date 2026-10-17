@@ -14,6 +14,7 @@ import (
 	"mana/internal/mayoi/settings"
 	"path/filepath"
 	"runtime"
+	"slices"
 )
 
 type command struct {
@@ -197,6 +198,11 @@ func (a *application) commands() []command {
 		{"git.unstageAll", "Unstage All Changes", "", func() { a.indexAllCommand(true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalPanel, session},
 		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, session},
+		{"view.splitRight", "Split Right", "CmdOrCtrl+\\", a.splitFileRight, doc},
+		{"view.nextColumn", "Focus Next Column", "Alt+CmdOrCtrl+Right", func() { a.focusFileColumn(1) }, doc},
+		{"view.prevColumn", "Focus Previous Column", "Alt+CmdOrCtrl+Left", func() { a.focusFileColumn(-1) }, doc},
+		{"view.moveTabNext", "Move Editor to Next Column", "", func() { a.moveFileTab(1) }, func() bool { f := a.fileSpace(); return doc() && f != nil && f.column+1 < len(f.columns) }},
+		{"view.moveTabPrev", "Move Editor to Previous Column", "", func() { a.moveFileTab(-1) }, func() bool { f := a.fileSpace(); return doc() && f != nil && f.column > 0 }},
 		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
 		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
@@ -267,7 +273,7 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "git.nextChange", "git.prevChange", "view.terminal":
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
 			default:
 				continue
 			}
@@ -309,6 +315,12 @@ func (a *application) zoomFont(by float32) {
 func (a *application) cycleFile(by int) {
 	f := a.fileSpace()
 	if f == nil || len(f.docs)+len(f.images) == 0 {
+		return
+	}
+	if col := f.currentColumn(); col != nil && f.activeImage == nil && len(col.tabs) > 0 {
+		i := slices.Index(col.tabs, col.active)
+		col.active = col.tabs[(max(i, 0)+by+len(col.tabs))%len(col.tabs)]
+		a.activateColumn(f, col, true)
 		return
 	}
 	n, current := len(f.docs)+len(f.images), 0

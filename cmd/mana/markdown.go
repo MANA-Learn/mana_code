@@ -4,7 +4,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
 	md "mana/internal/mayoi/markdown"
-	"slices"
 	"sync/atomic"
 	"time"
 )
@@ -62,7 +61,7 @@ func (a *application) followMarkdown(f *fileWorkspace, d *editor.Document, m *ma
 	}
 	m.err = ""
 	start := func() {
-		if m.generation.Load() != gen || f.closed || !m.enabled || !slices.Contains(f.docs, d) {
+		if m.generation.Load() != gen || f.closed || !m.enabled || !f.containsDocument(d) {
 			return
 		}
 		m.timer = nil
@@ -75,7 +74,7 @@ func (a *application) followMarkdown(f *fileWorkspace, d *editor.Document, m *ma
 			p := md.Parse(source, path, f.root, previous, func() bool { return m.generation.Load() == gen })
 			a.post(func() {
 				m.running = false
-				if f.closed || !m.enabled || f.previews[d] != m || !slices.Contains(f.docs, d) {
+				if f.closed || !m.enabled || f.previews[d] != m || !f.containsDocument(d) {
 					return
 				}
 				if m.generation.Load() != gen || d.Version() != version {

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -100,7 +99,7 @@ func (a *application) followSVG(f *fileWorkspace, d *editor.Document, s *svgStat
 	}
 	source := d.Text()
 	start := func() {
-		if f.closed || !s.enabled || s.generation.Load() != gen || !slices.Contains(f.docs, d) {
+		if f.closed || !s.enabled || s.generation.Load() != gen || !f.containsDocument(d) {
 			return
 		}
 		s.timer = nil
@@ -112,7 +111,7 @@ func (a *application) followSVG(f *fileWorkspace, d *editor.Document, s *svgStat
 			img, w, h, e := parseSVG(source)
 			a.post(func() {
 				s.running = false
-				if f.closed || !s.enabled || f.svg[d] != s || !slices.Contains(f.docs, d) {
+				if f.closed || !s.enabled || f.svg[d] != s || !f.containsDocument(d) {
 					return
 				}
 				if s.generation.Load() != gen || d.Version() != version {

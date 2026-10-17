@@ -45,7 +45,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			finish(map[string]any{"theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
+			finish(map[string]any{"theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -447,6 +447,42 @@ func (a *application) smoke(report string) {
 							fail(fmt.Errorf("SVG source/session isolation failed"))
 							return
 						}
+					}
+					a.splitFileRight()
+					stage = 28
+				case 28:
+					f := a.fileSpace()
+					if len(f.columns) != 2 || !f.columns[0].active.SameBuffer(f.active) || f.columns[0].active == f.active {
+						fail(fmt.Errorf("native split did not share the file buffer"))
+						return
+					}
+					f.active.SetText(strings.Replace(smokeSVG, `width="64"`, `width="112"`, 1))
+					first := f.columns[0].active
+					a.followSVG(f, first, a.svgState(f, first))
+					stage = 29
+				case 29:
+					f := a.fileSpace()
+					first := f.columns[0].active
+					s := a.svgState(f, first)
+					if s.running || s.w != 112 {
+						return
+					}
+					if first.Text() != f.active.Text() || !a.dirtyRoot(f.root) || !f.active.Undo() {
+						fail(fmt.Errorf("split edit/undo lost shared state"))
+						return
+					}
+					a.followSVG(f, first, s)
+					stage = 30
+				case 30:
+					f := a.fileSpace()
+					first := f.columns[0].active
+					s := a.svgState(f, first)
+					if s.running || s.w != 64 {
+						return
+					}
+					if first.Dirty() || f.active.Dirty() || first.Text() != smokeSVG {
+						fail(fmt.Errorf("split undo failed to restore saved contents"))
+						return
 					}
 					complete()
 				}

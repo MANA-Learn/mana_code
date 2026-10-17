@@ -104,7 +104,7 @@ func (a *application) followFind(f *fileWorkspace, d *editor.Document, s *findSt
 		matches := match.ScanMatches(re, snap)
 		a.post(func() {
 			s.running = false
-			if f.closed || !slices.Contains(f.docs, d) || !s.open {
+			if f.closed || !f.containsDocument(d) || !s.open {
 				return
 			}
 			if gen != s.generation || d.Version() != version {
@@ -152,7 +152,7 @@ func (a *application) replaceFind(f *fileWorkspace, d *editor.Document, s *findS
 	a.job("Preparing replacements…", func() (func(), error) {
 		edits, e := match.Replacements(snap, re, ranges, template)
 		return func() {
-			if f.closed || !slices.Contains(f.docs, d) {
+			if f.closed || !f.containsDocument(d) {
 				return
 			}
 			if e == nil {

@@ -30,6 +30,7 @@ type commandMacro struct {
 	session                   *sessionView
 	terminal                  *terminal.Terminal
 	generation                int
+	column                    *fileColumn
 }
 
 func (a *application) reportError(message string) {
@@ -78,6 +79,9 @@ func (a *application) startCommandMacro(args json.RawMessage, where keyPlace) bo
 		chain.steps = append(steps, chain.steps...)
 	} else {
 		chain := &commandMacro{steps: steps, root: a.fileRoot(), failures: a.failures, budget: 1024, where: where, session: a.selected, ready: true}
+		if f := a.fileSpace(); f != nil {
+			chain.column = f.currentColumn()
+		}
 		if chain.session != nil {
 			chain.terminal, chain.generation = chain.session.term, chain.session.generation
 		}
@@ -153,6 +157,17 @@ func (a *application) pumpCommandMacro(c *ui.Context) {
 		a.keys.chain = nil
 		return
 	}
+	if chain.where != placeTerminal {
+		var column *fileColumn
+		if f := a.fileSpace(); f != nil {
+			column = f.currentColumn()
+		}
+		if column != chain.column {
+			a.keys.chain = nil
+			a.status = "Command macro stopped: editor column changed"
+			return
+		}
+	}
 	if !chain.ready {
 		return
 	}
@@ -208,6 +223,9 @@ func (a *application) pumpCommandMacro(c *ui.Context) {
 	chain.ready = false
 	ok := a.runBinding(step.name, step.args, step.where)
 	chain.executing = false
+	if f := a.fileSpace(); f != nil {
+		chain.column = f.currentColumn()
+	}
 	if !ok || chain.failures != a.failures {
 		a.keys.chain = nil
 		return

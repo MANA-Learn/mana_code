@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.27 共享文档与文本分栏
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`internal/mayoi/editor/views.go` 与 api/document/view 的改动复用原 `cmd/mayoi/document.go` newEditor/release/main 及 `columns.go` splitRight 的共享 document / 独立 editor 结构；Root、Saving、Conflict/Missing 提升为共享 API 状态，primary 只做工作区缓冲登记，不因一个视图关闭而关闭 highlighter。复用原 editor.go 的 resync/parked/setSelection/inView/offsetInView 思路，保留非活动栏的逻辑光标和视口，以及重新挂载后的选区。帧检查沿 view.go 的 c.Now/shownFrame；共享状态全部在 UI 线程变更。
+
+`cmd/mana/columns.go` 改编原 columns.go 的文本分栏、激活、循环焦点、标签移动/目标去重和空栏移除；分隔条沿原 view.go splitter/列权重。`column_view.go` 从已有 MANA 单编辑区提取，不复制另一套编辑器；文件/Git 锁、快捷键、Vim、查找、评论、两类预览继续调用原接入。共享缓冲归属检查和 canonical disk/autosave 调度保持一个文件的一份 IO/冲突状态，异步打开绑定原栏，关闭后不重建旧栏。
+
+此批首先接入最多八个文本栏，图片仍使用现有完整查看区；不宣称原 Mayoi 全部跨类型拖放/锁栏/终端分栏和布局恢复已完成。核心/UI 测试覆盖共享编辑/撤销/保存期间继续编辑、独立光标/滚动、背景视口停放/恢复、只读锁/冲突、primary 视图关闭后脏缓冲仍阻止 Git、当前栏保存、异步打开、拖动调整和移动目标去重；记录见 docs/validation-0.27.md。
+
 ## 0.26 SVG 预览
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/svg.go` 改编 `cmd/mayoi/viewer.go` followSVG 与 `viewer_test.go` TestSVGPreview，保留 MIT。使用同一 MyGo ui.ParseSVG 和已迁移 imageview 的几何/绘制；MANA 以源代码/预览分栏接入现有文件缓冲，将解析移到 worker，250 ms 去抖、单 worker、不可变文本快照、generation/版本与关闭状态检查，坏输入保留上一张有效 SVG。

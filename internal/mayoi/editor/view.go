@@ -27,6 +27,17 @@ func codeFont() string {
 }
 
 func (d *Document) View(c *ui.Context) {
+	if d.ViewClosed() {
+		return
+	}
+	if now := c.Now(); now != d.frameAt {
+		d.frameAt = now
+		d.frame++
+	}
+	if d.pinFrame != 0 && d.frame > d.pinFrame {
+		d.pinFrame = 0
+		d.vscroll.Y = d.pinY
+	}
 	if d.font.charW == 0 {
 		d.Configure(d.style, nil)
 	}
@@ -47,6 +58,10 @@ func (d *Document) View(c *ui.Context) {
 	}
 	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(p.Editor).Children(func() {
 		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(f.family).FontSize(f.size).FontWeight(f.weight).FontFeatures(f.featureList()...).FixedLineHeight(lineHeight).TextColor(p.Text).FillHeight().Padding(8, 24, 8, gutterW)
+		if id := area.ID(); d.areaID != id {
+			d.areaID = id
+			d.resync = true
+		}
 		if d.onAddReview != nil {
 			area.ContextMenu(func(m *ui.Menu) {
 				if m.Item("Add Review Comment").Chosen() {
@@ -63,9 +78,19 @@ func (d *Document) View(c *ui.Context) {
 		}
 		area.ReadOnly(d.locked() || d.vimEnabled && d.vim.mode != vimInsert || d.keysBlocked != nil && d.keysBlocked())
 		if d.keyRoute != nil {
-			area.HandleKeyFirst(func(ev ui.InputEvent) bool { return !d.locked() && d.keyRoute(d, ev) })
+			area.HandleKeyFirst(func(ev ui.InputEvent) bool {
+				if d.locked() {
+					return false
+				}
+				d.takeTypingView()
+				return d.keyRoute(d, ev)
+			})
 		}
 		area.HandleInput(func(ev ui.InputEvent) bool {
+			switch ev.Kind {
+			case ui.InputText, ui.InputCompose, ui.InputKeyDown, ui.InputCommand, ui.InputPointerDown:
+				d.takeTypingView()
+			}
 			if d.locked() {
 				// The lock can change between frames. Consume editing events before
 				// the TextArea's previous-frame ReadOnly state sees them.
@@ -89,12 +114,41 @@ func (d *Document) View(c *ui.Context) {
 			area.SetTextSelection(d.pending[0], d.pending[1])
 			d.sel = *d.pending
 			d.pending = nil
+			d.resync = false
+			d.parked = -1
 		}
 		if !d.caretSeen {
 			area.SetTextSelection(d.sel[0], d.sel[1])
 			d.caretSeen = true
+			d.resync = false
+		}
+		if d.resync {
+			d.resync = false
+			d.parked = -1
+			view := d.hscroll.Bounds(c)
+			top := 8 + g.top(snap.LineAt(min(d.sel[1], snap.Len())))
+			if !d.vscroll.Focused(c) && view.H > 0 && (top < d.vscroll.Y || top+lineHeight > d.vscroll.Y+view.H) {
+				d.parked, _ = snap.LineRange(g.at(d.vscroll.Y + view.H/2 - 8))
+				area.SetTextSelection(d.parked, d.parked)
+			} else {
+				area.SetTextSelection(d.sel[0], d.sel[1])
+				d.pinFrame, d.pinY = d.frame, d.vscroll.Y
+			}
 		}
 		anchor, caret := area.TextAnchorCaret()
+		if d.parked >= 0 {
+			switch {
+			case anchor != d.parked || caret != d.parked:
+				d.parked = -1
+			case d.vscroll.Focused(c):
+				d.parked = -1
+				area.SetTextSelection(d.sel[0], d.sel[1])
+				d.pinFrame, d.pinY = d.frame, d.vscroll.Y
+				anchor, caret = d.sel[0], d.sel[1]
+			default:
+				anchor, caret = d.sel[0], d.sel[1]
+			}
+		}
 		if sel := [2]int{anchor, caret}; sel != d.sel {
 			if !edited {
 				d.hist.typing = false

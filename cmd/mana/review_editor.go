@@ -9,7 +9,6 @@ import (
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/reviewnote"
 	"path/filepath"
-	"slices"
 	"strings"
 	"weak"
 )
@@ -70,7 +69,7 @@ func (a *application) editorReviewHints(f *fileWorkspace, d *editor.Document) {
 				}
 				a.post(func() {
 					state.running = false
-					if f.closed || !slices.Contains(f.docs, d) || d.Version() != version || r.gen != gen {
+					if f.closed || !f.containsDocument(d) || d.Version() != version || r.gen != gen {
 						return
 					}
 					changed := false

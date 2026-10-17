@@ -6,7 +6,6 @@ package main
 
 import (
 	"mana/internal/mayoi/editor"
-	"slices"
 	"time"
 )
 
@@ -18,7 +17,8 @@ type autoSave struct {
 }
 
 func (a *application) autoSaveDoc(f *fileWorkspace, d *editor.Document) {
-	if a.settings == nil || !a.settings.AutoSave || f.closed || !slices.Contains(f.docs, d) || a.hunkBusyRoot == f.root || d.Saving || d.Conflict || d.Missing || !d.Dirty() {
+	d = d.Primary()
+	if a.settings == nil || !a.settings.AutoSave || f.closed || !f.containsDocument(d) || a.hunkBusyRoot == f.root || d.Saving || d.Conflict || d.Missing || !d.Dirty() {
 		return
 	}
 	if !sshOnline(f.root) {
@@ -36,7 +36,7 @@ func (a *application) autoSaveTick() {
 			f.autoSave = map[*editor.Document]*autoSave{}
 		}
 		for d, s := range f.autoSave {
-			if !slices.Contains(f.docs, d) {
+			if !f.containsDocument(d) {
 				if s.timer != nil {
 					s.timer.Stop()
 				}

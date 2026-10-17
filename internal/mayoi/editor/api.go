@@ -22,13 +22,22 @@ import (
 // All methods except ReadDisk and WriteSave are called on the UI thread.
 type Document struct {
 	*editor
+	*documentState
+	viewClosed   bool
+	reviewHints  []ReviewHint
+	onReviewHint func(string)
+	onAddReview  func()
+	keyRoute     func(*Document, ui.InputEvent) bool
+	keysBlocked  func() bool
+}
+
+// File identity and IO state belong to the buffer, while cursor/scroll,
+// decorations and key routing belong to each Mayoi editor view.
+type documentState struct {
 	Root                      string
 	Conflict, Missing, Saving bool
-	reviewHints               []ReviewHint
-	onReviewHint              func(string)
-	onAddReview               func()
-	keyRoute                  func(*Document, ui.InputEvent) bool
-	keysBlocked               func() bool
+	primary                   *Document
+	closed                    bool
 }
 
 // ReviewHint is supplied by the application; rendering never scans files.
@@ -87,7 +96,9 @@ func Open(root, path string, notify func()) (*Document, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &Document{editor: newEditor(d), Root: root}, nil
+	view := &Document{editor: newEditor(d), documentState: &documentState{Root: root}}
+	view.primary = view
+	return view, nil
 }
 func ValidatePath(root, path string) (string, error) {
 	if remote.Is(root) {
@@ -138,12 +149,29 @@ func (d *Document) Version() uint64           { return d.buf.Version() }
 func (d *Document) DiskFingerprint() [32]byte { return d.diskHash }
 func (d *Document) Dirty() bool               { return d.dirty() }
 func (d *Document) Close() {
+	if d.closed {
+		return
+	}
+	d.closed = true
+	d.views = nil
+	d.typist = nil
 	if d.hl != nil {
 		d.hl.Close()
 	}
 }
-func (d *Document) Focus()                { d.focusNext = true }
-func (d *Document) Select(start, end int) { d.selectRange(start, end, true); d.focusNext = true }
+func (d *Document) Focus() {
+	if d.ViewClosed() {
+		return
+	}
+	d.takeTypingView()
+	for _, v := range d.views {
+		v.focusNext = false
+		v.vscroll.CancelFocus()
+	}
+	d.focusNext = true
+	d.resync = true
+}
+func (d *Document) Select(start, end int) { d.selectRange(start, end, true); d.Focus() }
 func (d *Document) SetText(text string)   { d.edit(d.sel, textEdit{0, d.buf.Len(), text}) }
 func (d *Document) Undo() bool            { return d.undo() }
 func (d *Document) Redo() bool            { return d.redo() }
@@ -153,7 +181,7 @@ func (d *Document) GoTo(line, col int) {
 	s, e := snap.LineRange(line)
 	at := min(s+max(col-1, 0), e)
 	d.selectRange(at, at, true)
-	d.focusNext = true
+	d.Focus()
 }
 func (d *Document) PrepareSave() (SaveRequest, error) {
 	if d.Conflict || d.Missing {
@@ -246,10 +274,12 @@ func (d *Document) ObserveDisk(data []byte, readErr error, force bool) error {
 	crlf := bytes.Contains(data, []byte("\r\n"))
 	text := string(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
 	// External reloads invalidate pending operators and the previous dot change.
-	if d.vimEnabled {
-		d.vim = vimState{}
-		d.hist.group = groupNone
+	for _, v := range d.views {
+		if v.vimEnabled {
+			v.vim = vimState{}
+		}
 	}
+	d.hist.group = groupNone
 	d.edit(d.sel, textEdit{0, d.buf.Len(), text})
 	d.crlf, d.diskCRLF = crlf, crlf
 	d.markSaved()

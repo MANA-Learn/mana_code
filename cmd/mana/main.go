@@ -104,6 +104,8 @@ type application struct {
 	name, status             string
 	busy, tabTerminal        bool
 	failures                 uint64
+	frame                    uint64
+	frameAt                  time.Time
 	preview                  *workspace.Preview
 	hunkPreview              *workspace.HunkPreview
 	hunkBusyRoot             string
@@ -194,7 +196,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.26", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.27", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.startKeybindingsWatch()
 		a.applyPreferences()
@@ -581,6 +583,10 @@ func demoAgent(args []string) error {
 	return nil
 }
 func (a *application) view(c *ui.Context) {
+	if now := c.Now(); a.frameAt != now {
+		a.frameAt = now
+		a.frame++
+	}
 	a.services = c.Services()
 	a.applyPalette(c)
 	a.ensureKeys().focus = placeNone
@@ -700,7 +706,7 @@ func (a *application) view(c *ui.Context) {
 			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.26  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.27  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
