@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.17 源文件撤销与 Git 操作状态保护
+
+固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/scm_discard.go` 的文件 discard/确认交互来自 `cmd/mayoi/scm.go`，保留 MIT 声明；接入 MANA 原有文档 IO 锁、目录范围与独立文件恢复。`internal/mayoi/git/git.go` 原 Discard 增加 literal pathspec；新 index_file.go 的普通 Git mode/大小/checkout filters 沿用 MANA 已有 `workspace/file_actions.go` wholeFileTarget 的做法，先准备内容再写工作文件，保留原始字节和暂存边界。
+
+`internal/sourcecontrol/discard.go` 为 MANA 新增的源目录事务适配：真实 index 锁、替代 index、文件原始/目标准备、发布前记录、校验和与严格 Undo。16 MiB/文件，先支持 index 中的普通文件；未跟踪删除、批量 discard 和 symlink/submodule 仍保留缺口。不会将源目录伪装成 Store 受管会话。
+
+`internal/mayoi/git/operation_idle.go` 状态名沿原 git.go InProgress，保留 MIT；MANA 改为读取 Git 目录并传播失败，再补 sequencer/bisect，用于不保存 Git 操作元数据的写路径。旧会话/SSH 的预览、hunk、组回退/恢复及 source index/commit undo、分支/Pull 加入检查，读取 diff 不受此限制。测试先复现 resolved merge 与预览后新增标记仍会改文件的问题，修复后拒绝；新增文件恢复、UI、实际系统 SSH 与损坏记录回归。
+
 ## 0.16 自动审阅布局与读路径优化
 
 继续固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/review.go` 的自动布局判定复用原 `cmd/mayoi/diffview.go` splits 的每侧至少 80 代码列规则，保留 MIT 声明；适配为 MANA 实际可用区域与字体字号。原生 RichText、词级缓存与 MANA 审阅模型继续沿用，增加行内/左右分别稳定的行 key，字体/字重/OpenType/行高偏好以及自动、行内、左右三种选择。设置变化不抹掉手动选择，除非修改默认布局。

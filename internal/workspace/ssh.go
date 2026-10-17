@@ -81,6 +81,9 @@ func (s *Store) applySSHHunk(v *Session, p HunkPreview) (result error) {
 	if e := s.ownedSSH(v); e != nil {
 		return e
 	}
+	if e := sessionOperationIdle(v); e != nil {
+		return e
+	}
 	c, _, _ := remote.Lookup(v.Dir)
 	dir, e := Git(v.Dir, "rev-parse", "--absolute-git-dir")
 	if e != nil {
@@ -154,6 +157,9 @@ cp "$1" "$2" || { rm -f "$1.lock"; exit 1; }`, index, temp, token)
 		return errors.New("remote working files changed during preparation")
 	}
 	if e = s.ownedSSH(v); e != nil {
+		return e
+	}
+	if e = sessionOperationIdle(v); e != nil {
 		return e
 	}
 	backup, e := s.saveHunkCheckpoint(v, cur, after)

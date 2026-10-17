@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.16 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、分支与网络同步、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.17 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.16 状态 |
+| 能力 | 0.17 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -41,6 +41,7 @@
 | Hunk 操作 | 未暂存 hunk 可 Stage / Revert；已暂存 hunk 可 Unstage；行内与左右视图共用 |
 | 会话整文件操作 | Stage / Unstage / Revert file，Stage / Unstage all；新增、删除、二进制、EOF 换行与恢复点 |
 | 源目录 SCM 暂存 | 单文件/当前目录批量 Stage / Unstage；独立 Undo SCM index，保留后续工作文件修改 |
+| 源文件撤销 | 已在 index 的普通文件可预览、确认恢复 index 版本；独立恢复记录与 Undo，保留暂存内容 |
 | Git 提交 | 多行草稿、Commit / Amend / Undo last commit，Ctrl/⌘ Enter；范围提示、索引锁与恢复记录 |
 | 分支与同步 | 模糊选择/创建分支、Fetch、仅快进 Pull、当前分支 Push；受管会话保持 detached |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
@@ -53,6 +54,14 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.17 源文件撤销与 Git 操作状态保护
+
+- SCM 未暂存文件可 Revert SCM file，确认后恢复 index 版本，已暂存内容保留；Undo SCM file revert 恢复之前的字节/文件缺失状态。二进制、CRLF、删除和字面路径沿用 Git checkout filters，16 MiB/文件恢复上限，尚不包含未跟踪文件删除与批量 discard。
+- 文件、HEAD、分支、index 改变、外部锁、检查点失败或损坏恢复记录都会拒绝相应写入；后续编辑不被 Undo 覆盖。SSH 使用同一保护与 token 所有权清理。
+- 修复已复现的操作元数据缺口：冲突解决并暂存但 merge 尚未完成时，整组回退/hunk 不再忽略 MERGE_HEAD；预览后才开始操作也会拒绝。rebase、cherry-pick、revert、sequencer、bisect 等状态同样保护，读取失败不当成空闲，保留只读审阅。完整冲突流程继续迁移。见 [0.17 验证记录](docs/validation-0.17.md)。
+
+![源文件撤销的明确确认与恢复提示](docs/images/prototype-0.17-discard.png)
 
 ## 0.16 审阅布局与并行刷新
 

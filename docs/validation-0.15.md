@@ -13,3 +13,5 @@
 Windows 原生 smoke 第一次与完整回归并行时失败于 stage 2：未能在 agent B 退出前观察到其 diff（build/0.15/native-smoke.json）。回归与构建结束后单独复测全项通过（native-smoke-idle.json），包括双 Ghostty PTY、bell/OSC、运行中前后台 diff、保存/撤销、hunk/组回退恢复、Markdown/Vim 和实时主题偏好；CLI 仅 `codex --version`。这说明仍有负载敏感性需要后续性能优化，不能据单次通过宣称完整性能对齐。
 
 纳入最终 Pull 竞态与界面间距修复后的构建，原生 smoke 再次全项通过（native-smoke-final.json）。最终完整分发：Windows x64 20,799,817 字节（20.800 MB）、macOS arm64 19,203,723 字节（19.204 MB）、Linux x64 20,437,240 字节（20.437 MB），均含原生库和许可证且低于 21 MB；后两项为交叉构建。
+
+提交 c40bca88868188e4af515776b9606629c5c9034b 的 GitHub Actions run 39019255061 三平台 job 已全部成功：macOS 117357584024、Linux 117357584107、Windows 117357584371。Windows job 于 2026-10-17 09:12:44 UTC 完成；CI 验证测试、vet、构建与体积，不替代 GUI/IME 实机。

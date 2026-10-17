@@ -341,6 +341,9 @@ func (m *Manager) Undo(r *git.Repo) (checkpoint string, result error) {
 	if r == nil {
 		return "", errors.New("no Git repository")
 	}
+	if e := r.EnsureIdle(); e != nil {
+		return "", e
+	}
 	data, e := vfs.ReadFileLimit(m.journalPath(r), maxIndex*2+(1<<20))
 	if e != nil {
 		return "", e
@@ -402,6 +405,9 @@ func (m *Manager) Undo(r *git.Repo) (checkpoint string, result error) {
 	}
 	if head != j.Head || branch != j.Branch || imageHash(latest) != j.After {
 		return "", errors.New("HEAD, branch or index changed during restore preparation")
+	}
+	if e = r.EnsureIdle(); e != nil {
+		return "", e
 	}
 	checkpoint, e = m.save(indexJournal{Root: r.Root, Dir: r.Dir, Head: j.Head, Branch: j.Branch, After: imageHash(j.Before), Before: current})
 	if e != nil {

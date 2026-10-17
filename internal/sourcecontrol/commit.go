@@ -171,8 +171,8 @@ func (m *Manager) PreviewUndoCommit(r *git.Repo) (UndoCommitPlan, error) {
 	if r == nil {
 		return p, errors.New("no Git repository")
 	}
-	if r.InProgress() != "" {
-		return p, errors.New("finish or abort the current Git operation before undoing a commit")
+	if e := r.EnsureIdle(); e != nil {
+		return p, e
 	}
 	head, branch, e := r.HeadAndBranch()
 	if e != nil {

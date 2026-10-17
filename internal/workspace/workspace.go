@@ -346,6 +346,9 @@ func (s *Store) preview(v *Session, restore bool) (Preview, error) {
 	if e := s.owned(v); e != nil {
 		return p, e
 	}
+	if e := sessionOperationIdle(v); e != nil {
+		return p, e
+	}
 	cur, e := Capture(v.Dir)
 	if e != nil {
 		return p, e
@@ -400,6 +403,9 @@ func (s *Store) Apply(v *Session, p Preview) error {
 	v.Backup = backup
 	if e = s.save(); e != nil {
 		v.Backup = old
+		return e
+	}
+	if e = sessionOperationIdle(v); e != nil {
 		return e
 	}
 	if e = applyFiles(v.Dir, fresh.Current, fresh.Target); e != nil {

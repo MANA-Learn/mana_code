@@ -438,7 +438,7 @@ func (r *Repo) Unstage(paths ...string) error {
 
 // Discard makes the tracked files in the work tree as the index has them.
 func (r *Repo) Discard(paths ...string) error {
-	_, err := r.run(nil, append([]string{"restore", "--worktree", "--"}, r.rels(paths)...)...)
+	_, err := r.run(nil, append([]string{"--literal-pathspecs", "restore", "--worktree", "--"}, r.rels(paths)...)...)
 	return err
 }
 

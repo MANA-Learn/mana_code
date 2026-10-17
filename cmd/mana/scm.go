@@ -56,6 +56,8 @@ type scmState struct {
 	reviewGeneration  int
 	reviewRunning     bool
 	hasIndexUndo      bool
+	hasDiscardUndo    bool
+	discardPreview    *sourcecontrol.DiscardPlan
 	message           string
 	amend, needsStage bool
 	commitPreview     *sourcecontrol.CommitPlan
@@ -156,6 +158,7 @@ func (a *application) followSCM(f *fileWorkspace) {
 			rows = buildSCMRows(f.root, status, history, limit)
 		}
 		hasIndexUndo := indexManager != nil && indexManager.HasUndo(repo)
+		hasDiscardUndo := indexManager != nil && indexManager.HasDiscardUndo(repo)
 		a.post(func() {
 			g.running = false
 			if f.closed {
@@ -173,6 +176,7 @@ func (a *application) followSCM(f *fileWorkspace) {
 				}
 				g.rows = rows
 				g.hasIndexUndo = hasIndexUndo
+				g.hasDiscardUndo = hasDiscardUndo
 				if g.all != all || g.limit != limit {
 					g.stale = true
 				}
@@ -267,6 +271,7 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 		ui.Button(c, "Stage all SCM").Disabled(!a.sourceIndexAllowed(f) || !scmBatchAvailable(g.status, false)).OnClick(func() { a.runSourceIndex(f, false, true, false) })
 		ui.Button(c, "Unstage all SCM").Disabled(!a.sourceIndexAllowed(f) || !scmBatchAvailable(g.status, true)).OnClick(func() { a.runSourceIndex(f, true, true, false) })
 		ui.Button(c, "Undo SCM index").Disabled(!a.sourceIndexAllowed(f) || !g.hasIndexUndo).OnClick(func() { a.runSourceIndex(f, false, false, true) })
+		ui.Button(c, "Undo SCM file revert").Disabled(!a.sourceIndexAllowed(f) || !g.hasDiscardUndo).OnClick(func() { a.applySourceDiscard(f, nil, true) })
 		ui.Checkbox(c, &g.all, "All branches").OnClick(func() { g.stale = true })
 	})
 	location := "Folder · " + remote.Display(f.root)
@@ -345,6 +350,7 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 			}).Grow(1).MinHeight(0)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			a.scmDiscardPreviewView(c, f)
 			if g.review == nil {
 				ui.Text(c, "Choose a file or commit to review saved changes.").TextColor(muted)
 				return
@@ -361,6 +367,9 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 						label = "Unstage SCM file"
 					}
 					ui.Button(c, label).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.runSourceIndex(f, unstage, false, false) })
+					if !unstage && !g.choice.entry.Untracked() {
+						ui.Button(c, "Revert SCM file").Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.prepareSourceDiscard(f) })
+					}
 				}
 				ui.Button(c, "SCM inline diff").OnClick(func() { setReviewLayout(g.review, "inline") })
 				ui.Button(c, "SCM side by side").OnClick(func() { setReviewLayout(g.review, "split") })
@@ -383,6 +392,9 @@ func newSCMReview(root string) *sessionView {
 func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 	g := f.sourceControl()
 	changed := g.choice.key != choice.key
+	if changed {
+		g.discardPreview = nil
+	}
 	g.choice = choice
 	g.reviewGeneration++
 	if choice.key == "" {

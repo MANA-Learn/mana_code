@@ -24,8 +24,8 @@ func (m *Manager) PreviewBranch(r *git.Repo, name string, create bool) (BranchPl
 	if e := r.CheckBranchName(name); e != nil {
 		return p, e
 	}
-	if r.InProgress() != "" {
-		return p, errors.New("finish or abort the current Git operation before switching branches")
+	if e := r.EnsureIdle(); e != nil {
+		return p, e
 	}
 	fresh, e := git.OpenContext(r.Context(), r.Root)
 	if e != nil {

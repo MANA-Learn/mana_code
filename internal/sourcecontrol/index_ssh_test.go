@@ -136,6 +136,35 @@ func TestSourceIndexSSHTransactionsRecoveryAndWorktreeIsolation(t *testing.T) {
 	if got, e := workspace.Capture(other.Dir); e != nil || !reflect.DeepEqual(otherBefore, got) {
 		t.Fatal("remote commit changed another session", e)
 	}
+	discard, e := m.PreviewDiscard(r, root, file)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = m.Discard(r, discard); e != nil {
+		t.Fatal(e)
+	}
+	if b, e := vfs.ReadFile(file); e != nil || string(b) != "later saved work" {
+		t.Fatal("remote revert did not use index", e)
+	}
+	if _, e = m.UndoDiscard(r, root); e != nil {
+		t.Fatal(e)
+	}
+	if b, e := vfs.ReadFile(file); e != nil || string(b) != "work after remote commit" {
+		t.Fatal("remote file undo lost bytes", e)
+	}
+	if got, e := workspace.Capture(other.Dir); e != nil || !reflect.DeepEqual(otherBefore, got) {
+		t.Fatal("remote revert changed another session", e)
+	}
+	_, rawDir, _ := remote.Split(r.Dir)
+	if _, e = h.Conn.WriteFile(rawDir+"/MERGE_HEAD", []byte(head)); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = m.PreviewDiscard(r, root, file); e == nil {
+		t.Fatal("remote active merge ignored")
+	}
+	if _, e = h.Conn.Run(nil, `rm -- "$1"`, rawDir+"/MERGE_HEAD"); e != nil {
+		t.Fatal(e)
+	}
 	h.Conn.Disconnect()
 	if _, e = m.Undo(r); e == nil {
 		t.Fatal("offline undo accepted")

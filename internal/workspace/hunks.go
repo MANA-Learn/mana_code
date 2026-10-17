@@ -32,6 +32,9 @@ func (s *Store) PreviewHunk(v *Session, r HunkRequest) (HunkPreview, error) {
 	if e := s.owned(v); e != nil {
 		return HunkPreview{}, e
 	}
+	if e := sessionOperationIdle(v); e != nil {
+		return HunkPreview{}, e
+	}
 	cur, e := Capture(v.Dir)
 	if e != nil {
 		return HunkPreview{}, e
@@ -53,8 +56,10 @@ func (s *Store) hunkText(v *Session, cur Snapshot, r HunkRequest) ([]byte, error
 		return nil, errors.New("invalid hunk action for this Git layer")
 	}
 	if r.Whole && r.Path == "" {
-		if r.Action == "Revert" { return nil, errors.New("whole-worktree revert requires the group preview") }
-		return nil,nil
+		if r.Action == "Revert" {
+			return nil, errors.New("whole-worktree revert requires the group preview")
+		}
+		return nil, nil
 	}
 	if _, e := safePath(v.Dir, r.Path); e != nil {
 		return nil, e
@@ -139,6 +144,9 @@ func (s *Store) ApplyHunk(v *Session, p HunkPreview) error {
 		return s.applySSHHunk(v, p)
 	}
 	if e := s.owned(v); e != nil {
+		return e
+	}
+	if e := sessionOperationIdle(v); e != nil {
 		return e
 	}
 	dir, e := Git(v.Dir, "rev-parse", "--absolute-git-dir")
@@ -235,6 +243,9 @@ func (s *Store) ApplyHunk(v *Session, p HunkPreview) error {
 		return errors.New("working files changed during hunk preparation")
 	}
 	if e = s.owned(v); e != nil {
+		return e
+	}
+	if e = sessionOperationIdle(v); e != nil {
 		return e
 	}
 	backup, e := s.saveHunkCheckpoint(v, cur, after)

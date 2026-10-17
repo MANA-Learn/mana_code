@@ -15,3 +15,5 @@ ReadLayers/ReadReview/ReadDiff 共享读锁，两个会话不再因读取彼此�
 三平台分发构建通过：Windows x64 20,805,739 字节（20.806 MB）、macOS arm64 19,205,101 字节（19.205 MB）、Linux x64 20,442,650 字节（20.443 MB），包含原生库、说明和许可证，仍低于 21 MB。后两项为交叉构建。macOS/Linux GUI/IME 和外部 SSH 实机边界仍保留，不以交叉构建替代。
 
 最终完整 `go test ./... -count=1 -timeout=10m` 和 `go vet ./...` 通过，cmd/mana 约 180 秒、sourcecontrol 约 167 秒、旧 workspace 回归约 346 秒；日志在 build/0.16/full-tests.log。包含现有系统 OpenSSH、hunk 与组回退，以及新增的并发读/回退隔离和布局回归。
+
+提交 6d41ee5111d33b3e50b53d91e787b93ad8945bb4 的 GitHub Actions run 39020029525 已全部成功，覆盖 Windows、macOS、Linux 测试、vet、构建及体积门槛；仍不替代 GUI/IME 实机。

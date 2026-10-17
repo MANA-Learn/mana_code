@@ -43,6 +43,25 @@ func TestSSHIsolatedHunksRollbackAndOffline(t *testing.T) {
 		t.Fatal(e)
 	}
 	gitdir := strings.TrimSpace(string(gitOK(t, a.Dir, "rev-parse", "--absolute-git-dir")))
+	group, e := store.Preview(a, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = h.Conn.WriteFile(gitdir+"/MERGE_HEAD", []byte(a.Base.Head+"\n")); e != nil {
+		t.Fatal(e)
+	}
+	if e = store.Apply(a, group); e == nil || !strings.Contains(e.Error(), "merge") {
+		t.Fatal("remote group ignored new operation metadata", e)
+	}
+	if e = store.ApplyHunk(a, hp); e == nil || !strings.Contains(e.Error(), "merge") {
+		t.Fatal("remote hunk ignored new operation metadata", e)
+	}
+	if _, _, _, e = store.ReadLayers(a); e != nil {
+		t.Fatal("remote active operation review failed", e)
+	}
+	if _, e = h.Conn.Run(nil, `rm -- "$1"`, gitdir+"/MERGE_HEAD"); e != nil {
+		t.Fatal(e)
+	}
 	if _, e = h.Conn.WriteFile(gitdir+"/index.lock", []byte("external writer")); e != nil {
 		t.Fatal(e)
 	}
