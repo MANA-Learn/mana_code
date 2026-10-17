@@ -4,6 +4,10 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.12 会话整文件与批量暂存
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，MIT 声明保留。`internal/workspace/file_actions.go` 的 Git 操作沿用 `internal/git/git.go` Stage/Unstage/Discard，接入本项目既有 hunk 替代 index、锁与 journal 事务；整文件回退通过固定 tree 对象及 checkout filters 准备内容，适配新增、删除、二进制、CRLF 和缺失父目录。使用字面路径参数，批量操作仅覆盖受管会话根目录。`cmd/mana/hunks.go`、review.go、main.go 和 commands.go 为 MANA 控件与命令接线；新增测试及原 hunk/SSH 流程扩展验证数据保护。源目录写入、提交/分支及大仓库检查点限制尚待继续迁移，未标为完整实现。
+
 ## 0.11 SCM 浏览、分区 diff 与词级缓存
 
 来源固定为 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，原始 MIT 声明保留。

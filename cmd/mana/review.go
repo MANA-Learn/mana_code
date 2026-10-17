@@ -118,6 +118,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 							name = file.Layer + " · " + name
 						}
 						ui.Text(c, name).Bold().Grow(1).MinWidth(0).SingleLine()
+						a.fileActions(c, s, file)
 						if file.NewExists && file.Note == "" {
 							ui.Button(c, "Open file").OnClick(func() {
 								if a.fileRoot() != s.data.Dir {

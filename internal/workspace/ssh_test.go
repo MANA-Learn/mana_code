@@ -105,6 +105,33 @@ func TestSSHIsolatedHunksRollbackAndOffline(t *testing.T) {
 	if e != nil || string(data) != changed {
 		t.Fatal("remote rollback undo failed", e)
 	}
+	// Whole-file actions share the same remote token-owned index lock and
+	// locally persisted recovery journal, including untracked binary files.
+	binaryPath := a.Dir + "/literal[1].bin"
+	binary := []byte("remote\x00binary without newline")
+	if e = fileWrite(binaryPath, binary, 0644); e != nil {
+		t.Fatal(e)
+	}
+	for _, act := range []string{"Stage", "Unstage", "Revert"} {
+		view := UnstagedView
+		if act == "Unstage" {
+			view = StagedView
+		}
+		operate(t, store, a, HunkRequest{SessionID: a.ID, View: view, Path: "literal[1].bin", Action: act, Whole: true})
+	}
+	if _, e = vfs.ReadFile(binaryPath); e == nil {
+		t.Fatal("remote untracked revert kept file")
+	}
+	undo, e = store.Preview(a, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = store.Apply(a, undo); e != nil {
+		t.Fatal(e)
+	}
+	if data, e = vfs.ReadFile(binaryPath); e != nil || string(data) != string(binary) {
+		t.Fatal("remote binary recovery failed", e)
+	}
 	p, e = store.Preview(a, false)
 	if e != nil {
 		t.Fatal(e)

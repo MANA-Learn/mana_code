@@ -4,9 +4,9 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.11 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.12 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk 与会话整文件操作、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
-![MANA Code 0.6 原型](docs/images/prototype-0.6-markdown-vim.png)
+![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
 ## 为什么做 MANA Code
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.11 状态 |
+| 能力 | 0.12 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -39,6 +39,7 @@
 | 左右 diff | 行对齐、词级强调、未改动区域折叠与展开、变更跳转、自动刷新 |
 | 外部修改保护 | 干净文件自动刷新；脏缓冲冲突提示与保存校验；退出和回滚保护 |
 | Hunk 操作 | 未暂存 hunk 可 Stage / Revert；已暂存 hunk 可 Unstage；行内与左右视图共用 |
+| 会话整文件操作 | Stage / Unstage / Revert file，Stage / Unstage all；新增、删除、二进制、EOF 换行与恢复点 |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
 | Remote SSH | 系统 OpenSSH、配置别名、远程文件/终端/隔离会话、自动 diff、断线提醒与重连 |
 | 主题与设置 | Mayoi/Claude/Qoder 明暗与 Matrix，实时应用并持久化，JSON 热加载 |
@@ -49,6 +50,12 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.12 整文件与批量暂存
+
+- 隔离会话的文件标题提供 Stage file / Unstage file / Revert file，暂存/未暂存工具栏提供批量操作；命令面板可暂存当前文件或整个会话。
+- 新增、删除、二进制内容与 EOF 换行变化沿用同一个索引锁、过期校验和恢复点；Revert file 须确认，恢复 index 的版本与 checkout 属性，保留已暂存改动。
+- 批量暂存使用一个替代 index 准备并一次发布，Undo 可恢复整批；保持忽略文件、源仓库和其他会话。源目录 SCM 写入、提交、分支与冲突继续迁移，快照大小限制仍保留。见 [0.12 验证记录](docs/validation-0.12.md)。
 
 ## 0.11 SCM 浏览与 diff 性能
 

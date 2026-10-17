@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/review"
 	"mana/internal/workspace"
+	"path/filepath"
 )
 
 func (a *application) setReviewMode(s *sessionView, mode string) {
@@ -23,6 +24,37 @@ func (a *application) setReviewMode(s *sessionView, mode string) {
 }
 func (a *application) hunkAllowed(s *sessionView) bool {
 	return !s.reviewOnly && a.selected == s && !a.busy && !s.running && !a.dirtyRoot(s.data.Dir) && sshOnline(s.data.Dir)
+}
+func (a *application) fileActions(c *ui.Context, s *sessionView, f review.File) {
+	if s.reviewOnly || s.reviewMode == "" {
+		return
+	}
+	actions := []string{"Stage", "Revert"}
+	if s.reviewMode == workspace.StagedView {
+		actions = []string{"Unstage"}
+	}
+	for _, action := range actions {
+		ui.Button(c, action+" file").Disabled(!a.hunkAllowed(s)).OnClick(func() {
+			a.startHunk(s, workspace.HunkRequest{SessionID: s.data.ID, View: s.reviewMode, Path: f.Path, Action: action, Whole: true})
+		})
+	}
+}
+func (a *application) stageSessionFile(unstage bool) {
+	s := a.selected
+	f, d := a.activeDocument()
+	if s == nil || f == nil || d == nil || f.root != s.data.Dir || !a.hunkAllowed(s) {
+		return
+	}
+	rel, e := filepath.Rel(f.root, d.Path())
+	if e != nil {
+		a.status = e.Error()
+		return
+	}
+	action, view := "Stage", workspace.UnstagedView
+	if unstage {
+		action, view = "Unstage", workspace.StagedView
+	}
+	a.startHunk(s, workspace.HunkRequest{SessionID: s.data.ID, View: view, Path: filepath.ToSlash(rel), Action: action, Whole: true})
 }
 func (a *application) hunkActions(c *ui.Context, s *sessionView, f review.File, h int) {
 	if s.reviewOnly || s.reviewMode == "" || h < 0 || h >= len(f.Hunks) {
@@ -60,12 +92,19 @@ func (a *application) lockHunk(s *sessionView, lock bool) {
 	}
 }
 func (a *application) startHunk(s *sessionView, r workspace.HunkRequest) {
+	unit := "hunk"
+	if r.Whole {
+		unit = "file"
+		if r.Path == "" {
+			unit = "all files"
+		}
+	}
 	if !a.hunkAllowed(s) {
 		a.status = "Stop the agent and save all session buffers before a hunk operation."
 		return
 	}
 	a.lockHunk(s, true)
-	a.job("Checking selected hunk…", func() (func(), error) {
+	a.job("Checking selected "+unit+"…", func() (func(), error) {
 		p, e := a.store.PreviewHunk(s.data, r)
 		if e == nil && r.Action != "Revert" {
 			e = a.store.ApplyHunk(s.data, p)
@@ -73,28 +112,32 @@ func (a *application) startHunk(s *sessionView, r workspace.HunkRequest) {
 		return func() {
 			a.lockHunk(s, false)
 			if e != nil {
-				a.status = "Hunk: " + e.Error()
+				a.status = unit + ": " + e.Error()
 				return
 			}
 			if r.Action == "Revert" {
 				if a.selected == s && s.reviewMode == r.View {
 					a.hunkPreview = &p
-					a.status = "Confirm the selected hunk revert. Keep external writers stopped."
+					a.status = "Confirm the selected " + unit + " revert. Keep external writers stopped."
 				}
 				return
 			}
-			a.finishHunk(s, r.Action)
+			a.finishHunk(s, r.Action+" "+unit)
 		}, nil
 	})
 }
 func (a *application) applyHunk(s *sessionView, p workspace.HunkPreview) {
+	unit := "hunk"
+	if p.Request.Whole {
+		unit = "file"
+	}
 	if !a.hunkAllowed(s) {
 		a.status = "Stop the agent and save all session buffers before a hunk operation."
 		return
 	}
 	a.hunkPreview = nil
 	a.lockHunk(s, true)
-	a.job("Saving checkpoint and reverting hunk…", func() (func(), error) {
+	a.job("Saving checkpoint and reverting "+unit+"…", func() (func(), error) {
 		e := a.store.ApplyHunk(s.data, p)
 		return func() {
 			a.lockHunk(s, false)
@@ -102,7 +145,7 @@ func (a *application) applyHunk(s *sessionView, p workspace.HunkPreview) {
 				a.status = "Hunk: " + e.Error()
 				return
 			}
-			a.finishHunk(s, p.Request.Action)
+			a.finishHunk(s, p.Request.Action+" "+unit)
 		}, nil
 	})
 }
@@ -110,6 +153,6 @@ func (a *application) finishHunk(s *sessionView, action string) {
 	s.hasBackup = true
 	a.preview = nil
 	a.hunkPreview = nil
-	a.status = action + " hunk complete. Recovery checkpoint saved."
+	a.status = action + " complete. Recovery checkpoint saved."
 	a.refreshSession(s)
 }

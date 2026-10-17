@@ -20,7 +20,7 @@ func request(t *testing.T, s *Store, v *Session, view, action string, h int) Hun
 			if h >= len(f.Hunks) {
 				t.Fatalf("missing hunk %d: %+v", h, f)
 			}
-			return HunkRequest{v.ID, view, f.Path, action, f.Old, f.New, f.Hunks[h]}
+			return HunkRequest{SessionID: v.ID, View: view, Path: f.Path, Action: action, Old: f.Old, New: f.New, Hunk: f.Hunks[h]}
 		}
 	}
 	t.Fatalf("missing hello.txt in %s", view)

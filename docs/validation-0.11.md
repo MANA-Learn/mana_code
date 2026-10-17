@@ -17,4 +17,4 @@
 
 完整分发测量约 Windows 20.57 MB、macOS 19.01 MB、Linux 20.20 MB，含原生库、说明与许可，仍在 21 MB 迁移硬上限内。BenchmarkCachedDiffWords 在 Ryzen 7 5800H / Windows 上顺序 1s × 3 次为约 29.7–30.7 ns/op，0 B/op、0 allocs/op；这只测已缓存行对查找，不等同于完整 diff 绘制或跨平台 GUI 性能。原始输出位于忽略的 build/0.11/。
 
-三平台 CI 以关联提交运行结果为准。Windows 原生运行与其他平台 headless/交叉构建分开记录；尚无 macOS/Linux GUI 或外部 SSH 主机实机验证，不据此声称跨平台原生性能已全部对齐。没有发起模型请求。
+提交 `93ad15658e1cc023f3b704595f22db8fa734346c` 的 [三平台 CI](https://github.com/MANA-Learn/mana_code/actions/runs/38994492683) 已全部通过（测试、vet、构建和体积检查）。Windows 原生运行与其他平台 headless/交叉构建分开记录；尚无 macOS/Linux GUI 或外部 SSH 主机实机验证，不据此声称跨平台原生性能已全部对齐。没有发起模型请求。

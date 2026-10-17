@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"mana/internal/mayoi/hunks"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
 	"os"
@@ -124,9 +123,20 @@ cp "$1" "$2" || { rm -f "$1.lock"; exit 1; }`, index, temp, token)
 		f := after.Files[p.Request.Path]
 		f.Data = text
 		after.Files[p.Request.Path] = f
+		if p.Request.Whole {
+			f, exists, err := wholeFileTarget(v, cur, p.Request)
+			if err != nil {
+				return err
+			}
+			if exists {
+				after.Files[p.Request.Path] = f
+			} else {
+				delete(after.Files, p.Request.Path)
+			}
+		}
 	} else {
 		run := func(b []byte, args ...string) ([]byte, error) { return gitInput(v.Dir, b, temp, args...) }
-		if e = hunks.StageText(run, p.Request.Path, string(text)); e != nil {
+		if e = prepareFileIndex(run, p.Request, text); e != nil {
 			return e
 		}
 		tree, e := run(nil, "write-tree")
@@ -154,6 +164,9 @@ cp "$1" "$2" || { rm -f "$1.lock"; exit 1; }`, index, temp, token)
 		target, e := safePath(v.Dir, p.Request.Path)
 		if e != nil {
 			return e
+		}
+		if p.Request.Whole {
+			return writeWholeTarget(target, after.Files, p.Request.Path)
 		}
 		return fileWrite(target, text, os.FileMode(cur.Files[p.Request.Path].Mode))
 	}

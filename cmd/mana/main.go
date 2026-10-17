@@ -172,7 +172,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.11", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.12", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -679,7 +679,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.11  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.12  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -758,11 +758,20 @@ func (a *application) sidebar(c *ui.Context) {
 }
 func (a *application) diffView(c *ui.Context, s *sessionView) {
 	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(a.pal.Editor).Radius(8).Padding(8).Children(func() {
-		ui.Row(c).Gap(8).Children(func() {
+		ui.Row(c).Wrap().Gap(8).Children(func() {
 			ui.Button(c, "Unified diff").OnClick(func() { s.reviewSplit = false })
 			ui.Button(c, "Side by side").OnClick(func() { s.reviewSplit = true })
 			for _, mode := range []string{workspace.SessionView, workspace.UnstagedView, workspace.StagedView} {
 				ui.Button(c, mode+" changes").Disabled(a.busy).OnClick(func() { a.setReviewMode(s, mode) })
+			}
+			if s.reviewMode == workspace.UnstagedView || s.reviewMode == workspace.StagedView {
+				action := "Stage"
+				if s.reviewMode == workspace.StagedView {
+					action = "Unstage"
+				}
+				ui.Button(c, action+" all").Disabled(!a.hunkAllowed(s) || len(s.reviewInputs) == 0).OnClick(func() {
+					a.startHunk(s, workspace.HunkRequest{SessionID: s.data.ID, View: s.reviewMode, Action: action, Whole: true})
+				})
 			}
 			if s.reviewSplit || s.reviewMode != "" {
 				ui.Checkbox(c, &s.reviewFull, "Show all lines").OnClick(func() { a.buildReview(s) })
@@ -790,10 +799,14 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			ui.Text(c, label).FontSize(10).TextColor(accent)
 		})
 		if a.hunkPreview != nil && a.hunkPreview.Request.SessionID == s.data.ID {
+			unit := "hunk"
+			if a.hunkPreview.Request.Whole {
+				unit = "file"
+			}
 			ui.Row(c).Gap(8).Children(func() {
-				ui.Text(c, "Revert selected hunk: "+a.hunkPreview.Request.Path).Grow(1)
-				ui.Button(c, "Confirm hunk revert").Disabled(a.busy || s.running).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
-				ui.Button(c, "Cancel hunk revert").OnClick(func() { a.hunkPreview = nil })
+				ui.Text(c, "Revert selected "+unit+": "+a.hunkPreview.Request.Path).Grow(1)
+				ui.Button(c, "Confirm "+unit+" revert").Disabled(a.busy || s.running).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
+				ui.Button(c, "Cancel "+unit+" revert").OnClick(func() { a.hunkPreview = nil })
 			})
 		}
 		if s.reviewSplit || s.reviewMode != "" {

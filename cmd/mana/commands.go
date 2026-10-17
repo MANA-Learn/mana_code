@@ -12,6 +12,7 @@ import (
 	"mana/internal/mayoi/markdown"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/settings"
+	"mana/internal/workspace"
 	"path/filepath"
 	"runtime"
 )
@@ -53,6 +54,8 @@ func (a *application) commands() []command {
 		return d != nil && !a.scmVisible && !a.settingsOpen && !a.tabTerminal && (a.selected == nil || a.showFiles)
 	}
 	session := func() bool { return a.selected != nil }
+	sessionGit := func() bool { return a.selected != nil && !a.scmVisible && a.hunkAllowed(a.selected) }
+	sessionFile := func() bool { return sessionGit() && doc() }
 	edited := func(id string) func() {
 		return func() {
 			if _, d := a.activeDocument(); d != nil && !a.busy {
@@ -156,6 +159,12 @@ func (a *application) commands() []command {
 			}
 		}, func() bool { return a.activeReview() != nil }},
 		{"git.refresh", "Refresh Source Control", "", a.refreshSCM, func() bool { return a.project != "" }},
+		{"git.stageFile", "Stage File", "", func() { a.stageSessionFile(false) }, sessionFile},
+		{"git.unstageFile", "Unstage File", "", func() { a.stageSessionFile(true) }, sessionFile},
+		{"git.stageAll", "Stage All Changes", "", func() {
+			s := a.selected
+			a.startHunk(s, workspace.HunkRequest{SessionID: s.data.ID, View: workspace.UnstagedView, Action: "Stage", Whole: true})
+		}, sessionGit},
 		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", func() { a.scmVisible = false; a.tabTerminal = !a.tabTerminal }, session},
 		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},

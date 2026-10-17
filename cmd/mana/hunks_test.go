@@ -14,6 +14,19 @@ import (
 )
 
 func TestHunkUIStageUnstageConfirmationAndGuards(t *testing.T) {
+	testReviewOperations(t, "hunk")
+}
+func TestWholeFileUIStageUnstageConfirmationAndGuards(t *testing.T) {
+	testReviewOperations(t, "file")
+}
+func TestWholeFileUIStageAllUnstageAllAndRevert(t *testing.T) {
+	testReviewOperations(t, "all")
+}
+func testReviewOperations(t *testing.T, stageUnit string) {
+	unit := stageUnit
+	if unit == "all" {
+		unit = "file"
+	}
 	root := t.TempDir()
 	git := func(dir string, args ...string) string {
 		t.Helper()
@@ -81,7 +94,7 @@ func TestHunkUIStageUnstageConfirmationAndGuards(t *testing.T) {
 	pump(func() bool { return s.reviewLayers != nil && strings.Contains(s.diff, "agent output") })
 	click("Unstaged changes")
 	pump(func() bool { return s.reviewModel != nil && !s.reviewLoading })
-	if !tt.HasText("Stage hunk") || !tt.HasText("Revert hunk") {
+	if !tt.HasText("Stage "+stageUnit) || !tt.HasText("Revert "+unit) {
 		t.Fatal("missing hunk controls")
 	}
 	if out := os.Getenv("MANA_HUNK_SCREENSHOT"); out != "" {
@@ -114,7 +127,7 @@ func TestHunkUIStageUnstageConfirmationAndGuards(t *testing.T) {
 		t.Fatal("clean document blocked")
 	}
 	tt.Frame()
-	click("Stage hunk")
+	click("Stage " + stageUnit)
 	if a.hunkBusyRoot != v.Dir {
 		t.Fatal("buffers not locked during mutation")
 	}
@@ -128,7 +141,7 @@ func TestHunkUIStageUnstageConfirmationAndGuards(t *testing.T) {
 	pump(func() bool { return s.reviewModel != nil && !s.reviewLoading })
 	click("Unified diff")
 	tt.Frame()
-	click("Unstage hunk")
+	click("Unstage " + stageUnit)
 	pump(func() bool {
 		return !a.busy && len(s.reviewLayers[workspace.StagedView]) == 0 && len(s.reviewLayers[workspace.UnstagedView]) == 1
 	})
@@ -137,15 +150,15 @@ func TestHunkUIStageUnstageConfirmationAndGuards(t *testing.T) {
 	}
 	click("Unstaged changes")
 	pump(func() bool { return s.reviewModel != nil && !s.reviewLoading })
-	click("Revert hunk")
+	click("Revert " + unit)
 	pump(func() bool { return !a.busy && a.hunkPreview != nil })
-	click("Cancel hunk revert")
+	click("Cancel " + unit + " revert")
 	if b, _ := os.ReadFile(filepath.Join(v.Dir, "hello.go")); string(b) != changed {
 		t.Fatal("cancel wrote disk")
 	}
-	click("Revert hunk")
+	click("Revert " + unit)
 	pump(func() bool { return !a.busy && a.hunkPreview != nil })
-	click("Confirm hunk revert")
+	click("Confirm " + unit + " revert")
 	pump(func() bool {
 		return !a.busy && len(s.reviewLayers[workspace.UnstagedView]) == 0 && d.Text() == old && !d.Conflict
 	})

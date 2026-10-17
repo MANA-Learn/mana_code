@@ -19,6 +19,7 @@ import (
 type HunkRequest struct {
 	SessionID, View, Path, Action, Old, New string
 	Hunk                                    linediff.Hunk
+	Whole                                   bool
 }
 type HunkPreview struct {
 	Request HunkRequest
@@ -48,11 +49,19 @@ func (s *Store) hunkText(v *Session, cur Snapshot, r HunkRequest) ([]byte, error
 	if r.SessionID != v.ID {
 		return nil, errors.New("hunk belongs to another session")
 	}
+	if !((r.View == UnstagedView && (r.Action == "Stage" || r.Action == "Revert")) || (r.View == StagedView && r.Action == "Unstage")) {
+		return nil, errors.New("invalid hunk action for this Git layer")
+	}
+	if r.Whole && r.Path == "" {
+		if r.Action == "Revert" { return nil, errors.New("whole-worktree revert requires the group preview") }
+		return nil,nil
+	}
 	if _, e := safePath(v.Dir, r.Path); e != nil {
 		return nil, e
 	}
-	if !((r.View == UnstagedView && (r.Action == "Stage" || r.Action == "Revert")) || (r.View == StagedView && r.Action == "Unstage")) {
-		return nil, errors.New("invalid hunk action for this Git layer")
+	if r.Whole {
+		f, _, e := wholeFileTarget(v, cur, r)
+		return f.Data, e
 	}
 	aSpec, bSpec := cur.Index+":"+r.Path, ""
 	if r.View == StagedView {
@@ -148,10 +157,19 @@ func (s *Store) ApplyHunk(v *Session, p HunkPreview) error {
 	if e != nil {
 		return fmt.Errorf("Git index is busy: %w", e)
 	}
+	lockInfo, e := lock.Stat()
+	if e != nil {
+		lock.Close()
+		return e
+	}
+	ours := func() bool {
+		now, err := os.Lstat(index + ".lock")
+		return err == nil && now.Mode().IsRegular() && os.SameFile(lockInfo, now)
+	}
 	ownedLock := true
 	defer func() {
 		lock.Close()
-		if ownedLock {
+		if ownedLock && ours() {
 			os.Remove(index + ".lock")
 		}
 	}()
@@ -185,9 +203,20 @@ func (s *Store) ApplyHunk(v *Session, p HunkPreview) error {
 		f := after.Files[p.Request.Path]
 		f.Data = text
 		after.Files[p.Request.Path] = f
+		if p.Request.Whole {
+			f, exists, err := wholeFileTarget(v, cur, p.Request)
+			if err != nil {
+				return err
+			}
+			if exists {
+				after.Files[p.Request.Path] = f
+			} else {
+				delete(after.Files, p.Request.Path)
+			}
+		}
 	} else {
 		run := func(b []byte, args ...string) ([]byte, error) { return gitInput(v.Dir, b, temp, args...) }
-		if e = hunks.StageText(run, p.Request.Path, string(text)); e != nil {
+		if e = prepareFileIndex(run, p.Request, text); e != nil {
 			return e
 		}
 		tree, e := run(nil, "write-tree")
@@ -217,7 +246,12 @@ func (s *Store) ApplyHunk(v *Session, p HunkPreview) error {
 		if e != nil {
 			return e
 		}
-		if _, e = vfs.WriteFile(path, text, os.FileMode(cur.Files[p.Request.Path].Mode)); e != nil {
+		if p.Request.Whole {
+			e = writeWholeTarget(path, after.Files, p.Request.Path)
+		} else {
+			_, e = vfs.WriteFile(path, text, os.FileMode(cur.Files[p.Request.Path].Mode))
+		}
+		if e != nil {
 			return fmt.Errorf("recovery checkpoint %s: %w", backup, e)
 		}
 		return nil
@@ -234,6 +268,9 @@ func (s *Store) ApplyHunk(v *Session, p HunkPreview) error {
 	}
 	if e = lock.Close(); e != nil {
 		return e
+	}
+	if !ours() {
+		return fmt.Errorf("Git index lock ownership changed; recovery checkpoint %s", backup)
 	}
 	if e = os.Rename(index+".lock", index); e != nil {
 		return fmt.Errorf("recovery checkpoint %s: %w", backup, e)
