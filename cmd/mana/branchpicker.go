@@ -126,7 +126,7 @@ func (a *application) chooseBranch(b *branchPicker, name string, create bool) {
 			a.lockSourceIndex(scope, false)
 			a.refreshRepositoryViews(b.repo.Root)
 			if e != nil {
-				a.status = "Switch branch: " + e.Error()
+				a.reportError("Switch branch: " + e.Error())
 			} else {
 				a.status = "Switched to " + name
 			}
@@ -180,6 +180,7 @@ func (a *application) branchPickerView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
 		if a.escapeOverlay(back) {
+			a.cancelCommandMacro()
 			b.open = false
 		}
 		back.Children(func() {
@@ -238,7 +239,7 @@ func (a *application) branchPickerView(c *ui.Context) {
 						}
 					})
 				})
-				ui.Button(c, "Close branches").OnClick(func() { b.open = false })
+				ui.Button(c, "Close branches").OnClick(func() { a.cancelCommandMacro(); b.open = false })
 			})
 		})
 	})

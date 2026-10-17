@@ -132,7 +132,7 @@ func (a *application) anySaving() bool {
 }
 func (a *application) openFile(f *fileWorkspace, path string) {
 	if a.sourcePathLocked(path) {
-		a.status = "Wait for the SCM index operation to finish."
+		a.reportError("Wait for the SCM index operation to finish.")
 		return
 	}
 	a.closePreferences()
@@ -162,7 +162,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 				return
 			}
 			if err != nil {
-				a.status = "Open: " + err.Error()
+				a.reportError("Open: " + err.Error())
 				return
 			}
 			f.docs = append(f.docs, d)
@@ -181,7 +181,7 @@ func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
 	}
 	r, err := d.PrepareSave()
 	if err != nil {
-		a.status = err.Error()
+		a.reportError(err.Error())
 		return
 	}
 	d.Saving = true
@@ -190,7 +190,7 @@ func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
 		a.post(func() {
 			d.Saving = false
 			if err != nil {
-				a.status = "Save: " + err.Error()
+				a.reportError("Save: " + err.Error())
 				a.checkDisk(f, d, false)
 				return
 			}
@@ -233,7 +233,7 @@ func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool
 				}
 				f.checkAgain[d] = true
 			} else if e := d.ObserveDisk(data, err, force); e != nil {
-				a.status = "Disk: " + e.Error()
+				a.reportError("Disk: " + e.Error())
 			}
 			if f.checkAgain[d] {
 				delete(f.checkAgain, d)
@@ -374,7 +374,7 @@ func (a *application) fileView(c *ui.Context) {
 						ui.Text(c, "Unsaved: "+filepath.Base(p.Path())).Grow(1).TextColor(amber)
 						ui.Button(c, "Save").Disabled(p.Saving).OnClick(func() { a.saveFile(f, p) })
 						ui.Button(c, "Discard buffer").Disabled(p.Saving).OnClick(func() { a.discardFile(f, p) })
-						ui.Button(c, "Cancel").OnClick(func() { f.pendingClose = nil })
+						ui.Button(c, "Cancel").OnClick(func() { a.cancelCommandMacro(); f.pendingClose = nil })
 					})
 				}
 				d := f.active

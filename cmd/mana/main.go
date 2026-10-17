@@ -103,6 +103,7 @@ type application struct {
 	selected                 *sessionView
 	name, status             string
 	busy, tabTerminal        bool
+	failures                 uint64
 	preview                  *workspace.Preview
 	hunkPreview              *workspace.HunkPreview
 	hunkBusyRoot             string
@@ -177,7 +178,7 @@ func main() {
 	a := &application{store: store, agents: profiles, name: "New task", status: "Ready · changes stay isolated in session worktrees"}
 	prefs, err := loadEditorPreferences(store.Root)
 	if err != nil {
-		a.status = "Editor settings: " + err.Error()
+		a.reportError("Editor settings: " + err.Error())
 	} else {
 		a.vimEnabled = prefs.Vim
 	}
@@ -193,7 +194,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.22", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.23", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.startKeybindingsWatch()
 		a.applyPreferences()
@@ -275,7 +276,7 @@ func (a *application) job(label string, work func() (func(), error)) {
 		a.post(func() {
 			a.busy = false
 			if e != nil {
-				a.status = "Error: " + e.Error()
+				a.reportError("Error: " + e.Error())
 				return
 			}
 			if done != nil {
@@ -438,7 +439,7 @@ func (a *application) launch(s *sessionView, command []string) {
 			return func() {
 				s.running = false
 				s.message = "Start failed"
-				a.status = "Terminal error: " + e.Error()
+				a.reportError("Terminal error: " + e.Error())
 				a.refreshSession(s)
 			}, nil
 		}
@@ -584,6 +585,7 @@ func (a *application) view(c *ui.Context) {
 	a.applyPalette(c)
 	a.ensureKeys().focus = placeNone
 	a.autoSaveTick()
+	a.pumpCommandMacro(c)
 	frame := ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13)
 	a.commandShortcuts(frame)
 	if a.defaultOverlay(frame, "go.quickOpen", ui.Cmd, ui.KeyP) || a.defaultOverlay(frame, "go.quickOpen", ui.Ctrl, ui.KeyP) {
@@ -613,7 +615,7 @@ func (a *application) view(c *ui.Context) {
 		if a.quitPrompt {
 			ui.Row(c).Padding(12).Gap(12).Background(panel).Children(func() {
 				ui.Text(c, "Unsaved files: save them before quitting, or explicitly discard.").Grow(1).TextColor(amber)
-				ui.Button(c, "Cancel close").OnClick(func() { a.quitPrompt = false })
+				ui.Button(c, "Cancel close").OnClick(func() { a.cancelCommandMacro(); a.quitPrompt = false })
 				ui.Button(c, "Discard and quit").Disabled(a.anySaving()).OnClick(func() { a.allowQuit = true; a.win.Close() })
 			})
 		}
@@ -677,7 +679,7 @@ func (a *application) view(c *ui.Context) {
 					p := a.preview
 					ui.Row(c).Background(a.pal.Modified.Alpha(0.14)).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, fmt.Sprintf("%d files · recovery checkpoint will be saved", p.Files)).Grow(1).TextColor(amber)
-						ui.Button(c, "Cancel").OnClick(func() { a.preview = nil })
+						ui.Button(c, "Cancel").OnClick(func() { a.cancelCommandMacro(); a.preview = nil })
 						ui.Button(c, "Confirm · no external writers").Disabled(a.busy || s.running).OnClick(a.apply)
 					})
 				}
@@ -708,12 +710,13 @@ func (a *application) view(c *ui.Context) {
 			})
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
+			a.commandMacroView(c)
 			if len(a.keys.chord) > 0 {
 				ui.Text(c, "Waiting for next shortcut key…").FontSize(11).TextColor(accent)
 			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.22  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.23  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -845,7 +848,7 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			ui.Row(c).Gap(8).Children(func() {
 				ui.Text(c, "Revert selected "+unit+": "+a.hunkPreview.Request.Path).Grow(1)
 				ui.Button(c, "Confirm "+unit+" revert").Disabled(a.busy || s.running).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
-				ui.Button(c, "Cancel "+unit+" revert").OnClick(func() { a.hunkPreview = nil })
+				ui.Button(c, "Cancel "+unit+" revert").OnClick(func() { a.cancelCommandMacro(); a.hunkPreview = nil })
 			})
 		}
 		if s.usesReviewModel() {

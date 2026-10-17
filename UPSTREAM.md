@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.23 命令宏与参数动作
+
+固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/key_macro.go` 改编原 `cmd/mayoi/keymap.go` 的 runCommands/chainStep/pumpChain；`key_arguments.go` 改编 vscode.open、Explorer 文件命令参数处理，保留 MIT 头。`key_macro_test.go` 参考原 keymap_test.go 的 runCommands/open 场景，接入现有原生 UI 和真实临时 Git 仓库。
+
+MANA 的宏等待现有异步打开/保存、任务与 SCM 刷新，确认框暂停后续步骤；失败/取消停止，已完成步骤保留。与上游跳过未知命令的行为不同，此处遇到未知命令即停止，以避免继续写入。限制每层 256、总计 1,024 步，防止嵌套无限扩展。每步通过 UI 队列推进，避免同帧重建重复推进；原工作区和终端 generation 约束仍保留。应用错误状态统一经 reportError 计数，使异步失败能终止等待中的宏。
+
+文件参数调用现有 editor.Open/VFS 及确认流程，保留工作区范围、Git 元数据、symlink、脏缓冲和运行中 agent 保护。当前只开放工作区内路径，不宣称任意外部文件已支持。验证覆盖嵌套 open/type/save、保存后 stage、保存冲突不暂存、未知/缺失/元数据文件停止、取消创建、作用域/预算、真实 VT 进程替换，以及中文/空格 file URI 与 Explorer 目标。详见 docs/validation-0.23.md。
+
 ## 0.22 快捷键配置与焦点路由
 
 固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。继续复用已导入 `internal/keymap` 的 JSONC、按键/组合键、when、Lookup/Removal/Last/Watch。新 `cmd/mana/keybindings.go` / `keybindings_settings.go` 改编原 `cmd/mayoi/keymap.go` keyPlace、takeKeys/keyInput/keyStroke/windowKeys、whenContext、commandNames 与 load/open 流程；`key_aliases.go` 原样提取 vscodeCommands 映射，保留 MIT。只有已接入的 guarded registry 命令实际运行，未实现的参数动作不会伪装为成功。

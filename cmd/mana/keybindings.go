@@ -46,6 +46,7 @@ type keyboardState struct {
 	documentInput func(*editor.Document, ui.InputEvent) bool
 	blocked       func() bool
 	defaults      []commandShortcut
+	chain         *commandMacro
 }
 
 func (a *application) ensureKeys() *keyboardState {
@@ -331,26 +332,45 @@ func (a *application) whenContext(where keyPlace) func(string) bool {
 	}
 }
 
-func (a *application) runBinding(name string, args json.RawMessage, where keyPlace) {
-	if name == "type" {
+func (a *application) runBinding(name string, args json.RawMessage, where keyPlace) bool {
+	if name == "runCommands" {
+		return a.startCommandMacro(args, where)
+	}
+	if name == "vscode.open" {
+		return a.openBindingFile(args)
+	}
+	if name == "editor.action.indentUsingSpaces" {
+		a.openCommands()
+		a.quickQuery = ">Indent Using "
+		return true
+	}
+	if name == "deleteFile" || name == "moveFileToTrash" || name == "renameFile" || name == "explorer.newFile" || name == "explorer.newFolder" {
+		return a.bindingExplorerAction(name)
+	}
+	if name == "type" || name == "workbench.action.terminal.sendSequence" {
 		var p struct{ Text string }
 		if e := json.Unmarshal(args, &p); e != nil {
-			a.status = "Keybinding: " + e.Error()
-			return
+			a.reportError("Keybinding: " + e.Error())
+			return false
 		}
-		if where == placeEditor && !a.busy {
-			if _, d := a.activeDocument(); d != nil {
-				d.InsertText(p.Text)
+		if p.Text == "" {
+			return true
+		}
+		if name == "type" && where == placeEditor && !a.busy && !a.scmVisible && !a.settingsOpen && !a.keys.open && !a.tabTerminal && (a.selected == nil || a.showFiles) {
+			if _, d := a.activeDocument(); d != nil && d.InsertText(p.Text) {
+				return true
 			}
-		} else if where == placeTerminal && a.selected != nil && a.selected.term != nil && a.selected.running {
+		} else if (where == placeTerminal || name != "type") && a.selected != nil && a.selected.term != nil && a.selected.running {
 			a.selected.term.Send([]byte(p.Text))
+			return true
 		}
-		return
+		a.reportError("Keybinding text target is unavailable or read-only")
+		return false
 	}
-	if id, ok := vscodeCommands[name]; ok {
-		name = id
+	before := a.failures
+	if !a.runCommand(bindingCommandID(name)) {
+		a.reportError(fmt.Sprintf("Keybinding command unavailable: %s", name))
+		return false
 	}
-	if !a.runCommand(name) {
-		a.status = fmt.Sprintf("Keybinding command unavailable: %s", name)
-	}
+	return a.failures == before
 }

@@ -159,7 +159,7 @@ func (a *application) replaceFind(f *fileWorkspace, d *editor.Document, s *findS
 				e = d.ApplyEdits(edits, version)
 			}
 			if e != nil {
-				a.status = "Replace refused: " + e.Error()
+				a.reportError("Replace refused: " + e.Error())
 			} else {
 				a.status = fmt.Sprintf("Replaced %d occurrences · undo restores this edit", len(edits))
 			}

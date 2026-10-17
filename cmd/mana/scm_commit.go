@@ -46,7 +46,7 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 			ui.Text(c, "Nothing staged. Stage changes in this opened folder and commit?").FontSize(11).TextColor(amber)
 			ui.Row(c).Wrap().Gap(6).Children(func() {
 				ui.Button(c, "Stage all & commit").Disabled(!allowed).OnClick(func() { a.prepareSourceCommit(f, true) })
-				ui.Button(c, "Cancel commit").OnClick(func() { g.needsStage = false })
+				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.needsStage = false })
 			})
 		}
 		if p := g.commitPreview; p != nil {
@@ -65,7 +65,7 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 			ui.Row(c).Wrap().Gap(6).Children(func() {
 				ui.Button(c, "Review repository").Disabled(!allowed).OnClick(func() { a.activateFolder(p.Repository(), true); a.openSCM() })
 				ui.Button(c, "Confirm repository commit").Disabled(!allowed).OnClick(func() { a.applySourceCommit(f, *p) })
-				ui.Button(c, "Cancel commit").OnClick(func() { g.commitPreview = nil })
+				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.commitPreview = nil })
 			})
 		}
 		if p := g.undoCommitPreview; p != nil {
@@ -74,7 +74,7 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 			ui.Text(c, "Keep the index and working files.").FontSize(10).TextColor(muted)
 			ui.Row(c).Wrap().Gap(6).Children(func() {
 				ui.Button(c, "Confirm undo commit").Disabled(!allowed).OnClick(func() { a.applySourceUndoCommit(f, *p) })
-				ui.Button(c, "Cancel undo commit").OnClick(func() { g.undoCommitPreview = nil })
+				ui.Button(c, "Cancel undo commit").OnClick(func() { a.cancelCommandMacro(); g.undoCommitPreview = nil })
 			})
 		}
 	})
@@ -126,7 +126,7 @@ func (a *application) prepareSourceCommit(f *fileWorkspace, stage bool) {
 				return
 			}
 			if err != nil {
-				a.status = "Commit: " + err.Error()
+				a.reportError("Commit: " + err.Error())
 				return
 			}
 			if preview {
@@ -161,7 +161,7 @@ func (a *application) applySourceCommit(f *fileWorkspace, p sourcecontrol.Commit
 			g.stale = true
 			g.forceHistory = true
 			if err != nil {
-				a.status = "Commit: " + err.Error()
+				a.reportError("Commit: " + err.Error())
 				return
 			}
 			a.sourceCommitFinished(f, p.Message(), p.Amend())
@@ -205,7 +205,7 @@ func (a *application) prepareSourceUndoCommit(f *fileWorkspace) {
 				return
 			}
 			if err != nil {
-				a.status = "Undo commit: " + err.Error()
+				a.reportError("Undo commit: " + err.Error())
 				return
 			}
 			if g.message == draft {
@@ -236,7 +236,7 @@ func (a *application) applySourceUndoCommit(f *fileWorkspace, p sourcecontrol.Un
 			g.stale = true
 			g.forceHistory = true
 			if err != nil {
-				a.status = "Undo commit: " + err.Error()
+				a.reportError("Undo commit: " + err.Error())
 				return
 			}
 			if strings.TrimSpace(g.message) == "" {
@@ -268,7 +268,7 @@ func (a *application) loadAmendMessage(f *fileWorkspace) {
 				return
 			}
 			if err != nil {
-				a.status = "Amend: " + err.Error()
+				a.reportError("Amend: " + err.Error())
 				return
 			}
 			if g.amend && g.message == "" {
@@ -285,7 +285,7 @@ func (a *application) sourceCommitCommand(amend, undo bool) {
 	a.openSCM()
 	g := f.sourceControl()
 	if g.repo == nil {
-		a.status = "Wait for source control to load, then prepare the commit."
+		a.reportError("Wait for source control to load, then prepare the commit.")
 		return
 	}
 	if undo {
@@ -298,7 +298,7 @@ func (a *application) sourceCommitCommand(amend, undo bool) {
 		return
 	}
 	if strings.TrimSpace(g.message) == "" {
-		a.status = "Write a commit message in Source Control."
+		a.reportError("Write a commit message in Source Control.")
 		return
 	}
 	a.prepareSourceCommit(f, false)

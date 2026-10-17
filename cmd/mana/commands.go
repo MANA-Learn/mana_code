@@ -39,7 +39,7 @@ func (a *application) changePreference(change func(*settings.Prefs)) {
 	p := a.settings.Prefs
 	change(&p)
 	if e := a.settings.PersistPrefs(p); e != nil {
-		a.status = "Settings: " + e.Error()
+		a.reportError("Settings: " + e.Error())
 		return
 	}
 	a.applyPreferences()

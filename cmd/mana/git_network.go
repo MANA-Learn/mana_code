@@ -66,7 +66,7 @@ func (a *application) gitNetwork(action string) {
 				a.refreshRepositoryViews(r.Root)
 			}
 			if e != nil {
-				a.status = action + ": " + e.Error()
+				a.reportError(action + ": " + e.Error())
 			} else {
 				a.status = action + " complete"
 			}

@@ -31,7 +31,7 @@ func (a *application) prepareSourceDiscard(f *fileWorkspace) {
 				return
 			}
 			if e != nil {
-				a.status = "Revert SCM file: " + e.Error()
+				a.reportError("Revert SCM file: " + e.Error())
 				return
 			}
 			if g.choice.entry != nil && g.choice.entry.Path == path {
@@ -53,7 +53,7 @@ func (a *application) scmDiscardPreviewView(c *ui.Context, f *fileWorkspace) {
 		ui.Text(c, "Staged changes stay staged. Original file bytes get a recovery record.").FontSize(11).TextColor(muted)
 		ui.Row(c).Wrap().Gap(8).Children(func() {
 			ui.Button(c, "Confirm SCM file revert").Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.applySourceDiscard(f, p, false) })
-			ui.Button(c, "Cancel SCM file revert").OnClick(func() { g.discardPreview = nil })
+			ui.Button(c, "Cancel SCM file revert").OnClick(func() { a.cancelCommandMacro(); g.discardPreview = nil })
 		})
 	})
 }
@@ -86,7 +86,7 @@ func (a *application) applySourceDiscard(f *fileWorkspace, p *sourcecontrol.Disc
 				return
 			}
 			if e != nil {
-				a.status = "SCM file revert: " + e.Error()
+				a.reportError("SCM file revert: " + e.Error())
 				return
 			}
 			a.status = "SCM file operation complete. Recovery: " + filepath.Base(record)

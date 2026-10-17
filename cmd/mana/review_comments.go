@@ -129,6 +129,7 @@ func (a *application) openReviewComments() {
 }
 
 func (a *application) closeReviewComments() {
+	a.cancelCommandMacro()
 	root := a.reviewRoot
 	a.reviewRoot = ""
 	if f, d := a.activeDocument(); d != nil && f != nil && f.root == root && a.commentReviewView() == nil && !a.tabTerminal {
@@ -143,7 +144,7 @@ func (a *application) clearReviewComments(root string) {
 	r := a.reviewSpace(root)
 	gone := slices.Clone(r.notes)
 	if e := a.keepReview(root, nil); e != nil {
-		a.status = "Clear review: " + e.Error()
+		a.reportError("Clear review: " + e.Error())
 		return
 	}
 	r.cleared = gone
@@ -186,7 +187,7 @@ func (a *application) saveReviewDraft(root string) {
 		next = append(next, n)
 	}
 	if e := a.keepReview(root, next); e != nil {
-		a.status = "Save review: " + e.Error()
+		a.reportError("Save review: " + e.Error())
 		return
 	}
 	r.draft, r.text = nil, ""
@@ -374,7 +375,7 @@ func (a *application) reviewMessage(root string, send bool) {
 				return
 			}
 			if e := a.keepReview(root, nil); e != nil {
-				a.status = "Pasted review; comments kept because saving failed: " + e.Error()
+				a.reportError("Pasted review; comments kept because saving failed: " + e.Error())
 				return
 			}
 			a.selected = target

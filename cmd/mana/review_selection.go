@@ -88,7 +88,7 @@ func (a *application) selectedReviewNote(s *sessionView) (*reviewnote.Note, erro
 func (a *application) commentSelectedReview(s *sessionView) bool {
 	n, e := a.selectedReviewNote(s)
 	if e != nil {
-		a.status = e.Error()
+		a.reportError(e.Error())
 		return true
 	}
 	if n == nil {
@@ -104,7 +104,7 @@ func (a *application) copyReviewExcerpt() {
 	}
 	n, e := a.selectedReviewNote(s)
 	if e != nil {
-		a.status = e.Error()
+		a.reportError(e.Error())
 		return
 	}
 	if n == nil {

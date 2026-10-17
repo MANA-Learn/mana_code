@@ -21,6 +21,7 @@ func (a *application) openCommands() {
 	a.quickSelection = 0
 }
 func (a *application) closeQuick() {
+	a.cancelCommandMacro()
 	a.quickOpen = false
 	if _, d := a.activeDocument(); d != nil {
 		d.Focus()

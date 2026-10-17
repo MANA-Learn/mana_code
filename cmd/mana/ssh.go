@@ -113,7 +113,7 @@ func (a *application) openSSH() {
 func (a *application) connectProject() {
 	target, e := remote.ParseURL(strings.TrimSpace(a.sshURL))
 	if e != nil {
-		a.status = e.Error()
+		a.reportError(e.Error())
 		return
 	}
 	host, rp, _ := remote.Split(target)
@@ -146,7 +146,7 @@ func (a *application) connectProject() {
 				return
 			}
 			if e != nil {
-				a.status = "SSH: " + e.Error()
+				a.reportError("SSH: " + e.Error())
 				return
 			}
 			a.activateFolder(root, sessions)
@@ -168,7 +168,7 @@ func (a *application) reconnectSSH(host string) {
 		return func() {
 			a.sshChanged(host)
 			if e != nil {
-				a.status = "SSH: " + e.Error()
+				a.reportError("SSH: " + e.Error())
 			} else {
 				a.status = "SSH connected. Review file conflicts before saving."
 			}

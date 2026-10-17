@@ -39,11 +39,11 @@ func (a *application) ensureSettings() {
 			loaded.SetPrefs(s.Prefs)
 			s = loaded
 		} else {
-			a.status = "Settings: " + e.Error()
+			a.reportError("Settings: " + e.Error())
 		}
 	}
 	if e := s.ReadState(); e != nil {
-		a.status = "Project state: " + e.Error()
+		a.reportError("Project state: " + e.Error())
 	}
 	a.settings = s
 	a.vimEnabled = s.Vim
@@ -53,7 +53,7 @@ func (a *application) startSettingsWatch() {
 	a.ensureSettings()
 	stop, e := a.settings.Watch(func(p settings.Prefs) { a.post(func() { a.settings.SetPrefs(p); a.applyPreferences() }) })
 	if e != nil {
-		a.status = "Settings watch: " + e.Error()
+		a.reportError("Settings watch: " + e.Error())
 	} else {
 		a.stopSettings = stop
 	}
@@ -121,7 +121,7 @@ func (a *application) openSettings() {
 }
 func (a *application) saveSettings() {
 	if e := a.settings.PersistPrefs(a.settingsDraft); e != nil {
-		a.status = "Settings not saved: " + e.Error()
+		a.reportError("Settings not saved: " + e.Error())
 		return
 	}
 	a.applyPreferences()
@@ -142,7 +142,7 @@ func (a *application) settingsView(c *ui.Context) {
 			ui.Text(c, "Settings").FontSize(23).Bold().Grow(1)
 			ui.Button(c, "Keyboard shortcuts").OnClick(a.openKeybindings)
 			ui.Button(c, "Apply settings").OnClick(a.saveSettings)
-			ui.Button(c, "Close settings").OnClick(func() { a.settingsOpen = false })
+			ui.Button(c, "Close settings").OnClick(func() { a.cancelCommandMacro(); a.settingsOpen = false })
 		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(12).Padding(8).Children(func() {

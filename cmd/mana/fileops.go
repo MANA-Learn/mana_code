@@ -173,7 +173,7 @@ func (a *application) runFileAction(p *filePrompt) {
 			}
 			if e != nil {
 				p.err = e.Error()
-				a.status = action + ": " + e.Error()
+				a.reportError(action + ": " + e.Error())
 				for _, d := range f.docs {
 					a.checkDisk(f, d, false)
 				}
@@ -293,6 +293,7 @@ func (a *application) filePromptView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(0.9))
 		if !a.busy && a.escapeOverlay(back) {
+			a.cancelCommandMacro()
 			a.filePrompt = nil
 		}
 		back.Children(func() {
@@ -320,7 +321,7 @@ func (a *application) filePromptView(c *ui.Context) {
 				}
 				ui.Row(c).Gap(8).Children(func() {
 					ui.Button(c, fmt.Sprintf("Confirm %s", p.action)).Disabled(a.busy).OnClick(func() { a.runFileAction(p) })
-					ui.Button(c, "Cancel file operation").Disabled(a.busy).OnClick(func() { a.filePrompt = nil })
+					ui.Button(c, "Cancel file operation").Disabled(a.busy).OnClick(func() { a.cancelCommandMacro(); a.filePrompt = nil })
 				})
 			})
 		})

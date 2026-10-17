@@ -116,7 +116,7 @@ func (a *application) applySourceIndex(f *fileWorkspace, r *git.Repo, req source
 			g.stale = true
 			g.hasIndexUndo = hasUndo
 			if err != nil {
-				a.status = "SCM index: " + err.Error()
+				a.reportError("SCM index: " + err.Error())
 				return
 			}
 			action := "Stage"

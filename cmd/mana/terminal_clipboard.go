@@ -65,7 +65,7 @@ func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bo
 	}
 	paths, e := d.Files()
 	if e != nil && !errors.Is(e, transfer.ErrFormat) {
-		a.status = "Clipboard files: " + e.Error()
+		a.reportError("Clipboard files: " + e.Error())
 		return true
 	}
 	var image []byte
@@ -79,7 +79,7 @@ func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bo
 			return false
 		}
 		if e != nil {
-			a.status = "Clipboard image: " + e.Error()
+			a.reportError("Clipboard image: " + e.Error())
 			return true
 		}
 		if len(image) == 0 {
@@ -120,7 +120,7 @@ func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bo
 				return
 			}
 			if err != nil {
-				a.status = "Clipboard upload: " + err.Error()
+				a.reportError("Clipboard upload: " + err.Error())
 				return
 			}
 			if s.generation != gen || s.term != target || !s.running || !slices.Contains(a.sessions, s) {

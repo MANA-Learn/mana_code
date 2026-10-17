@@ -48,7 +48,7 @@ func (a *application) reviewCommentsView(c *ui.Context) {
 								}
 							}
 							if e := a.keepReview(root, next); e != nil {
-								a.status = "Restore review: " + e.Error()
+								a.reportError("Restore review: " + e.Error())
 								return
 							}
 							r.cleared = nil
@@ -77,7 +77,7 @@ func (a *application) reviewCommentsView(c *ui.Context) {
 									ui.Button(c, "Delete comment").Disabled(a.busy).OnClick(func() {
 										next := slices.DeleteFunc(slices.Clone(r.notes), func(old *reviewnote.Note) bool { return old.ID == n.ID })
 										if e := a.keepReview(root, next); e != nil {
-											a.status = "Delete review: " + e.Error()
+											a.reportError("Delete review: " + e.Error())
 											return
 										}
 										r.cleared = []*reviewnote.Note{n}

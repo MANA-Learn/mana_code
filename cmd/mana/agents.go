@@ -13,7 +13,7 @@ func (a *application) bindAgent(s *sessionView, id string) {
 	}
 	next := a.agents.Clone()
 	if e := next.Bind(s.data.ID, s.data.Project, id); e != nil {
-		a.status = e.Error()
+		a.reportError(e.Error())
 		return
 	}
 	a.job("Saving agent selection…", func() (func(), error) {
@@ -61,7 +61,7 @@ func (a *application) launchAgent(s *sessionView) {
 	}
 	next := a.agents.Clone()
 	if e := next.Bind(s.data.ID, s.data.Project, p.ID); e != nil {
-		a.status = e.Error()
+		a.reportError(e.Error())
 		return
 	}
 	a.job("Saving agent launch…", func() (func(), error) {
@@ -97,7 +97,7 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 				ui.Button(c, "Run demo agent").Disabled(a.busy || s.running).OnClick(func() {
 					cmd, e := a.demoCommand(s)
 					if e != nil {
-						a.status = e.Error()
+						a.reportError(e.Error())
 						return
 					}
 					a.launch(s, cmd)

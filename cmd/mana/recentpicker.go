@@ -44,7 +44,7 @@ func (a *application) clearRecent() {
 	a.settings.Recent, a.settings.Sessions = nil, kept
 	if e := a.settings.PersistState(); e != nil {
 		a.settings.State = old
-		a.status = "Recent folders: " + e.Error()
+		a.reportError("Recent folders: " + e.Error())
 		return
 	}
 	if a.recents.open {
@@ -76,6 +76,7 @@ func (a *application) recentPickerView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
 		if a.escapeOverlay(back) {
+			a.cancelCommandMacro()
 			r.open = false
 		}
 		back.Children(func() {
@@ -113,7 +114,7 @@ func (a *application) recentPickerView(c *ui.Context) {
 				})
 				ui.Row(c).Gap(8).Children(func() {
 					ui.Button(c, "Clear recent folder history").OnClick(a.clearRecent)
-					ui.Button(c, "Close recent folders").OnClick(func() { r.open = false })
+					ui.Button(c, "Close recent folders").OnClick(func() { a.cancelCommandMacro(); r.open = false })
 				})
 			})
 		})

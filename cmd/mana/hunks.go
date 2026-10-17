@@ -47,7 +47,7 @@ func (a *application) stageSessionFile(unstage bool) {
 	}
 	rel, e := filepath.Rel(f.root, d.Path())
 	if e != nil {
-		a.status = e.Error()
+		a.reportError(e.Error())
 		return
 	}
 	action, view := "Stage", workspace.UnstagedView
@@ -112,7 +112,7 @@ func (a *application) startHunk(s *sessionView, r workspace.HunkRequest) {
 		return func() {
 			a.lockHunk(s, false)
 			if e != nil {
-				a.status = unit + ": " + e.Error()
+				a.reportError(unit + ": " + e.Error())
 				return
 			}
 			if r.Action == "Revert" {
@@ -142,7 +142,7 @@ func (a *application) applyHunk(s *sessionView, p workspace.HunkPreview) {
 		return func() {
 			a.lockHunk(s, false)
 			if e != nil {
-				a.status = "Hunk: " + e.Error()
+				a.reportError("Hunk: " + e.Error())
 				return
 			}
 			a.finishHunk(s, p.Request.Action+" "+unit)

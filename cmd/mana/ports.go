@@ -43,7 +43,7 @@ func (a *application) localLink(host, link string) (string, bool) {
 	}
 	f, e := a.forwardPort(host, port)
 	if e != nil {
-		a.status = "Could not forward port: " + e.Error()
+		a.reportError("Could not forward port: " + e.Error())
 		return "", false
 	}
 	u.Host = net.JoinHostPort("localhost", strconv.Itoa(f.Local))
@@ -123,6 +123,7 @@ func (a *application) portPromptView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
 		if a.escapeOverlay(back) {
+			a.cancelCommandMacro()
 			a.portPrompt = nil
 		}
 		back.Children(func() {
@@ -139,7 +140,7 @@ func (a *application) portPromptView(c *ui.Context) {
 				}
 				ui.Row(c).Gap(8).Children(func() {
 					ui.Button(c, "Forward port").OnClick(confirm)
-					ui.Button(c, "Cancel port forwarding").OnClick(func() { a.portPrompt = nil })
+					ui.Button(c, "Cancel port forwarding").OnClick(func() { a.cancelCommandMacro(); a.portPrompt = nil })
 				})
 			})
 		})

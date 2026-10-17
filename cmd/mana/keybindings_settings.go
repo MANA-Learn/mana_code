@@ -21,7 +21,7 @@ func (a *application) acceptKeybindings(km *keymap.Map, err error) bool {
 	}
 	if err != nil {
 		a.keys.error = err.Error()
-		a.status = "Keybindings: " + err.Error()
+		a.reportError("Keybindings: " + err.Error())
 		return false
 	}
 	if km == nil {
@@ -50,7 +50,7 @@ func (a *application) startKeybindingsWatch() {
 		a.post(func() { a.acceptKeybindings(km, err) })
 	})
 	if e != nil {
-		a.status = "Keybindings watch: " + e.Error()
+		a.reportError("Keybindings watch: " + e.Error())
 		return
 	}
 	k.stop = stop
@@ -140,6 +140,7 @@ func (a *application) keybindingsView(c *ui.Context) {
 			ui.Button(c, "Apply keybindings").Disabled(a.busy).OnClick(a.saveKeybindings)
 			ui.Button(c, "Reload keybindings").Disabled(a.busy).OnClick(a.reloadKeybindingsDraft)
 			ui.Button(c, "Close keybindings").Disabled(a.busy).OnClick(func() {
+				a.cancelCommandMacro()
 				k.open = false
 				if _, d := a.activeDocument(); d != nil {
 					d.Focus()

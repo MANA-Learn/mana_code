@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.22 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.23 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.22 状态 |
+| 能力 | 0.23 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -57,6 +57,19 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.23 串行命令宏与参数动作
+
+`runCommands` 支持字符串命令、带 args 的命令和嵌套步骤。打开、保存及 Git 刷新完成后才执行下一步；错误、取消确认、工作区切换或终端进程变化会停止后续操作。状态栏可 Cancel；已经完成的步骤保留，宏本身不是回滚事务。
+
+`vscode.open` 支持当前工作区内的路径和本地 file URI；`explorer.newFile/newFolder` 使用所选目录，rename/delete 沿用原有确认和脏缓冲保护。任意工作区外文件仍待开放。每层最多 256 步，总预算 1,024 步。示例：
+
+```jsonc
+{ "key": "ctrl+. g s", "command": "runCommands", "when": "editorTextFocus",
+  "args": { "commands": ["sel.sortAsc", "file.save", "git.stageAll"] } }
+```
+
+该示例会暂存当前工作区的全部改动。测试与边界见 [0.23 验证记录](docs/validation-0.23.md)。
 
 ## 0.22 快捷键配置与焦点路由
 
@@ -205,13 +218,13 @@
 
 ## 平台与体积
 
-0.22 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.23 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.262 MB | 原生 smoke、完整应用回归与 VT/SSH 测试通过 |
-| macOS | Apple Silicon | 约 17.781 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 18.946 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 19.288 MB | 原生 smoke 与 VT/SSH 针对性回归通过 |
+| macOS | Apple Silicon | 约 17.798 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 18.971 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 

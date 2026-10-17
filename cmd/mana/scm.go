@@ -434,7 +434,7 @@ func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 				return
 			}
 			if err != nil {
-				a.status = "Source control preview: " + err.Error()
+				a.reportError("Source control preview: " + err.Error())
 				return
 			}
 			g.review.reviewInputs, g.review.reviewLabel = inputs, label

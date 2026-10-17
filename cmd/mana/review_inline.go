@@ -174,7 +174,7 @@ func (a *application) goToReviewNote(root string, n *reviewnote.Note) {
 	if n.Commit == "" && !n.Staged && !n.OldSide {
 		path, e := reviewNotePath(root, n)
 		if e != nil {
-			a.status = "Review location: " + e.Error()
+			a.reportError("Review location: " + e.Error())
 			return
 		}
 		a.reviewRoot = ""
@@ -268,7 +268,7 @@ func (a *application) goToReviewNote(root string, n *reviewnote.Note) {
 			}
 			if e != nil {
 				a.reviewRoot = root
-				a.status = "Review reference: " + e.Error()
+				a.reportError("Review reference: " + e.Error())
 				return
 			}
 			if a.fileRoot() != root {
