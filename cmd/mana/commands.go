@@ -105,11 +105,15 @@ func (a *application) commands() []command {
 		{"file.keybindings", "Open Keyboard Shortcuts", "", a.openKeybindings, nil},
 		{"file.close", "Close Tab", "CmdOrCtrl+W", func() {
 			if v := a.activeImage(); v != nil {
-				a.closeImage(a.fileSpace(), v)
+				a.closeImageTab(a.fileSpace(), v)
 			} else if f, d := a.activeDocument(); d != nil {
 				a.closeFile(f, d)
 			}
 		}, tab},
+		{"file.reopenClosed", "Reopen Closed Tab", "Shift+CmdOrCtrl+T", a.reopenClosed, func() bool {
+			f := a.fileSpace()
+			return f != nil && len(f.closedTabs) > 0 && f.reopening == nil && !a.busy && !a.settingsOpen && (a.keys == nil || !a.keys.open)
+		}},
 		{"file.copyPath", "Copy Path of Active File", "", func() {
 			if _, path := a.activeTabPath(); path != "" {
 				if _, raw, ok := remote.Split(path); ok {
@@ -290,7 +294,7 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
 			default:
 				continue
 			}
@@ -308,7 +312,7 @@ func (a *application) commandShortcuts(frame ui.Element) {
 			continue
 		}
 		hit := false
-		if cmd.id == "view.nextColumn" || cmd.id == "view.prevColumn" {
+		if cmd.id == "view.nextColumn" || cmd.id == "view.prevColumn" || cmd.id == "file.reopenClosed" {
 			hit = frame.OverlayShortcut(stroke.Mods, stroke.Key)
 		} else {
 			hit = frame.Shortcut(stroke.Mods, stroke.Key)

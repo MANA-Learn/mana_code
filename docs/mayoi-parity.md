@@ -27,7 +27,7 @@
 | `file.copyPath` | Copy Path of Active File | 已接入，继续验证 |
 | `file.copyRelativePath` | Copy Relative Path of Active File | 已接入，继续验证 |
 | `file.close` | Close Tab | 已接入，继续验证 |
-| `file.reopenClosed` | Reopen Closed Tab | 待迁移 |
+| `file.reopenClosed` | Reopen Closed Tab | 已接入文本/图片、原栏/顺序/预览、工作区历史及异步保护；终端/diff 继续迁移 |
 | `file.closeFolder` | Close Folder | 待迁移 |
 | `file.closeProject` | Close Project | 待迁移 |
 | `file.installCLI` | Install 'mayoi' Command | 待迁移 |

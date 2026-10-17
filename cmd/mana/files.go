@@ -52,6 +52,9 @@ type fileWorkspace struct {
 	columnFocus        bool
 	layout             *fileLayout
 	fileColumn         *fileColumn
+	closedTabs         []closedFile
+	reopening          *closedFile
+	reopenGeneration   uint64
 }
 
 func (a *application) fileRoot() string {
@@ -94,6 +97,8 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	f.reopenGeneration++
+	f.reopening = nil
 	if s := f.layout; s != nil {
 		s.generation++
 		s.saveVersion++
@@ -171,6 +176,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 		return
 	}
 	a.cancelLayoutRestore(f)
+	a.cancelReopen(f)
 	if imageview.IsImage(path) {
 		a.openImage(f, path)
 		return
@@ -314,6 +320,7 @@ func (a *application) closeFile(f *fileWorkspace, d *editor.Document) {
 	if f.viewCount(d) > 1 {
 		for _, col := range f.columns {
 			if slices.Contains(col.tabs, d) {
+				a.rememberClosedFile(f, d)
 				a.releaseColumnView(f, col, d)
 				return
 			}
@@ -323,6 +330,7 @@ func (a *application) closeFile(f *fileWorkspace, d *editor.Document) {
 		f.pendingClose = d
 		return
 	}
+	a.rememberClosedFile(f, d)
 	a.discardFile(f, d)
 }
 func (a *application) discardFile(f *fileWorkspace, d *editor.Document) {

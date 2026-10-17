@@ -144,6 +144,16 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if len(f.columns) != 2 || len(f.docs) != 1 || !f.columns[0].active.SameBuffer(f.columns[1].active) {
 		t.Fatal("SSH shared layout did not restore", len(f.docs), len(f.columns))
 	}
+	for len(f.columns) > 0 {
+		a.closeFile(f, f.columns[0].active)
+	}
+	for range 2 {
+		a.reopenClosed()
+		pump(func() bool { return f.reopening == nil && f.active != nil })
+	}
+	if len(f.columns) != 2 || len(f.docs) != 1 || !f.columns[0].active.SameBuffer(f.columns[1].active) {
+		t.Fatal("SSH closed file did not reopen in shared columns")
+	}
 	d = f.active
 	d.SetText("# Unsaved buffer\n")
 	if _, e = vfs.WriteFile(file, []byte("# Agent wrote this\n"), 0644); e != nil {

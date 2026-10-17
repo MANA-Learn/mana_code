@@ -174,7 +174,7 @@ func (a *application) imageTabs(c *ui.Context, f *fileWorkspace) {
 			label = "▸ " + label
 		}
 		ui.Button(c.Key(v.path+":image"), label).OnClick(func() { a.selectImage(f, v) })
-		ui.Button(c.Key(v.path+":image-close"), "×").Label("Close image " + filepath.Base(v.path)).OnClick(func() { a.closeImage(f, v) })
+		ui.Button(c.Key(v.path+":image-close"), "×").Label("Close image " + filepath.Base(v.path)).OnClick(func() { a.closeImageTab(f, v) })
 	}
 }
 

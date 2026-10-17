@@ -63,11 +63,7 @@ func fileWrite(p string, b []byte, mode os.FileMode) error {
 	return e
 }
 func fileRemove(p string) error {
-	if c, rp, ok := remote.Lookup(p); ok {
-		_, e := c.Run(nil, `test ! -d "$1" && rm -f -- "$1"`, rp)
-		return e
-	}
-	return os.Remove(p)
+	return vfs.RemoveFile(p)
 }
 func fileChmod(p string, mode os.FileMode) error {
 	if c, rp, ok := remote.Lookup(p); ok {

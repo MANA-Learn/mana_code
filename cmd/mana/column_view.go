@@ -54,7 +54,7 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 			ui.Row(c).Gap(8).Background(panel).Padding(8).Children(func() {
 				ui.Text(c, "Unsaved: "+filepath.Base(p.Path())).Grow(1).TextColor(amber)
 				ui.Button(c, "Save").Disabled(p.Saving).OnClick(func() { a.saveFile(f, p) })
-				ui.Button(c, "Discard buffer").Disabled(p.Saving).OnClick(func() { a.discardFile(f, p) })
+				ui.Button(c, "Discard buffer").Disabled(p.Saving).OnClick(func() { a.rememberClosedFile(f, p); a.discardFile(f, p) })
 				ui.Button(c, "Cancel").OnClick(func() { a.cancelCommandMacro(); f.pendingClose = nil })
 			})
 		}
@@ -103,11 +103,7 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 		d.SetWrapGeneration(a.settings.WrapGen)
 		d.Configure(a.settings.Prefs, a.pal)
 		a.editorReviewHints(f, d)
-		if len(a.keys.mapping.Bindings) > 0 || len(f.columns) > 1 {
-			d.SetKeyRouting(a.keys.documentInput, a.keys.blocked)
-		} else {
-			d.SetKeyRouting(nil, nil)
-		}
+		d.SetKeyRouting(a.keys.documentInput, a.keys.blocked)
 		if !a.defaultKeyDisabled("edit.find", ui.Cmd, ui.KeyF) && (runtime.GOOS == "darwin" || !d.VimOwnsControlKeys()) && editorPane.Shortcut(ui.Cmd, ui.KeyF) {
 			a.openFind(false)
 		}

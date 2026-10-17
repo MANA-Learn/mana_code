@@ -4,6 +4,16 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.30 重开关闭标签
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/reopen.go` 改编原 reopen.go 的 closedTab/rememberClosed/reopenClosed/closedColumn，保留 MIT。文本/图片关闭历史上限 30 条，按工作区隔离，仅记路径、原栏/顺序、权重、选区/滚动、预览及当前代换行选择。未确认的脏关闭/取消不进入历史；确认丢弃后重开磁盘正文，不复活丢弃文本。文件删除操作不记为用户关标签。
+
+保留 MANA 异步 IO 和路径验证。后台打开完成后复核源操作锁、工作区/栏/当前标签和 generation；取消/导航使旧结果失效，关闭未发布文档并保留描述。仍打开的文件复用共享缓冲/撤销，不重读覆盖脏正文；原栏已移除时在原位置重建，历史中同栏的其他条目跟随新栏。不可用文件跳过，所有失败报告错误。快捷键 Ctrl/⌘ Shift T 在空编辑区仍可用，命令宏等待读取并跟随自己恢复的栏。当前不包括终端/diff 关闭历史，也不持久化关闭历史。
+
+验证场景从 Mayoi app_test.go 重开文件/图片/预览及分栏改编，并补 MANA 脏缓冲/取消/范围保护、宏与系统 SSH，见 docs/validation-0.30.md。
+
+另外直接编译固定 Mayoi 未修改的应用/原 editor_bench_test.go，用临时 modfile 指向同一 MyGo fork，和冻结 MANA 0.29 顺序测量 headless 单文件空闲/滚动帧。此为有限场景比较，布局与功能接入程度不同；没有将基线源码/测试二进制作为产品代码导入，也不宣称完整性能对齐。条件与全部样本见 docs/performance-frames-2026-10-18.md。
+
 ## 0.29 锁栏与标签换行
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/columnlock.go` 改编原 columnlock.go 的 fileColumn/toggleColumnLock，保留 MIT：隐式文件打开绕开锁栏，显式选择/移动仍可进入；锁栏清空后保留，无工作栏时在左侧创建。使用既有共享文档和异步 open，不把锁栏当作只读文件。MANA 的八栏上限要求保留一个工作栏；全锁的旧布局在上限内恢复一个工作栏。布局继续复用 Column.Locked/FileColumn。
@@ -291,3 +301,7 @@ MANA Code 是独立维护的项目，不代表 Mayoi 或其作者的官方版本
 `cmd/mana/markdown.go` 参照上游 followMarkdown 的 250 ms 去抖、generation、单 worker 和缓存生命周期接入 MANA UI：从当前缓冲读取；以工作区与文档身份隔离，关闭/过期结果不发布，预览关闭后取消任务，保留滚动位置。`vim_adapter.go`、`preferences.go` 为 MANA 接口：偏好默认关闭，独立 editor.json，不改变现有会话/agent/检查点格式。编辑器 View 使用上游在命令后绑定滚动的顺序，并以原生轮廓显示 Normal/Visual 光标。磁盘重新加载会清除未完成 Vim 操作符和旧重复状态；hunk 只读锁及脏缓冲保护保留。
 
 依赖 Goldmark 固定 v1.7.13，与基线一致，MIT 原文由构建脚本随包复制。没有采用 HTML renderer/WebView，没有移植 Markdown 远程文件、主题/字体设置或 Vim ex 命令、宏与配置系统。本轮是基础 Vim 迁移，不宣称与完整 Vim/Neovim 等价。
+
+0.30 Windows 修复：MANA 新增 internal/mayoi/vfs/read.go、localio_windows.go/localio_other.go 与测试。固定 64 个路径分片锁协调自有读取、原子写入、重命名与文件删除；保持标准 os.Rename/os.Remove 和外部锁语义，无按文件增长的锁表。workspace 的单文件删除经过同一 VFS 协调，读操作按实际字节数再限额。测试保留真实读取句柄，验证写入等待读完后继续、删除/恢复、外部锁和长 Unicode 路径。
+
+初次尝试 delete sharing/POSIX 原生替换在集成 smoke 中出现回滚恢复路径失败，已撤回，不进入最终产品。Windows 共享语义参考 Microsoft CreateFile 文档：https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew 。

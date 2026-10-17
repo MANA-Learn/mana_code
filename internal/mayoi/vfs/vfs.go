@@ -99,7 +99,20 @@ func ReadFileLimit(p string, limit int64) ([]byte, error) {
 			return nil, remote.ErrTooLarge
 		}
 	}
-	return os.ReadFile(p)
+	f, err := openLocalRead(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var reader io.Reader = f
+	if limit > 0 {
+		reader = io.LimitReader(f, limit+1)
+	}
+	data, err := io.ReadAll(reader)
+	if err == nil && limit > 0 && int64(len(data)) > limit {
+		return nil, remote.ErrTooLarge
+	}
+	return data, err
 }
 
 // ReadFileInfo stats a file and reads it, as Stat and ReadFileLimit do,
@@ -134,6 +147,8 @@ func WriteFile(p string, data []byte, perm fs.FileMode) (fs.FileInfo, error) {
 	if c, rp, ok := remote.Lookup(p); ok {
 		return wrap(c.WriteFile(rp, data))
 	}
+	unlock := lockLocalPaths(p)
+	defer unlock()
 	mode := perm
 	if info, err := os.Stat(p); err == nil {
 		mode = info.Mode().Perm()
@@ -198,12 +213,25 @@ func Rename(from, to string) error {
 		}
 		return c.Rename(rp, rto)
 	}
+	unlock := lockLocalPaths(from, to)
+	defer unlock()
 	if from != to {
 		if _, err := os.Lstat(to); err == nil {
 			return &fs.PathError{Op: "rename", Path: to, Err: fs.ErrExist}
 		}
 	}
 	return os.Rename(from, to)
+}
+
+// RemoveFile removes a file, never a remote directory.
+func RemoveFile(p string) error {
+	if c, rp, ok := remote.Lookup(p); ok {
+		_, e := c.Run(nil, `test ! -d "$1" && rm -f -- "$1"`, rp)
+		return e
+	}
+	unlock := lockLocalPaths(p)
+	defer unlock()
+	return os.Remove(p)
 }
 
 // RemoveAll deletes a file, or a folder and everything in it.

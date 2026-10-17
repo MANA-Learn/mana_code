@@ -121,6 +121,9 @@ func (a *application) macroIOBusy() bool {
 		if f.layout != nil && f.layout.restoring {
 			return true
 		}
+		if f.reopening != nil {
+			return true
+		}
 		if f.activeImage != nil && (f.activeImage.loading || f.activeImage.pending) {
 			return true
 		}
