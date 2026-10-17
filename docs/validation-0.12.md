@@ -16,4 +16,6 @@ Windows 原生联合 smoke 全项通过，覆盖双 Ghostty 终端、bell/OSC、
 
 Windows x64 构建与原生运行通过，macOS arm64、Linux x64 交叉构建通过。分发大小分别为 20,586,806 / 19,028,648 / 20,226,277 字节（20.587 / 19.029 / 20.226 MB），包括原生库、文档和许可，均低于 21 MB 迁移上限。三平台 CI 在推送后另记；交叉编译与 headless 测试不替代 macOS/Linux GUI 或外部 SSH 实机验证。
 
+提交 `de7b24da0fe2870f0df59f4fcdac7508e785ae39` 的 [三平台 CI](https://github.com/MANA-Learn/mana_code/actions/runs/38995790623) 已全部通过测试、vet、构建与体积检查。
+
 Ryzen 7 5800H / Windows 上，全部构建与回归结束后顺序复测相同基线文档（editor.go × 60）、1200×760 窗口、1s × 3：MANA IdleFrame 0.559–0.608 ms、ScrollFrame 2.408–2.486 ms；固定 Mayoi 分别为 0.751–1.185 ms、4.630–5.214 ms。原始输出在 build/0.12/mana-frames.log 与 mayoi-frames.log。Mayoi 本次空闲帧波动较大，且两者布局、可见行数和功能覆盖不同；这些数据仅作大文件帧构建诊断，不能证明全部功能、启动、CPU/内存、终端或 SSH 性能对齐。

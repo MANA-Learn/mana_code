@@ -21,6 +21,7 @@ import (
 	"mana/internal/mayoi/review"
 	"mana/internal/mayoi/settings"
 	"mana/internal/mayoi/theme"
+	"mana/internal/sourcecontrol"
 	"mana/internal/workspace"
 )
 
@@ -74,6 +75,8 @@ type application struct {
 	quickSymbols             symbolState
 	recents                  recentPicker
 	store                    *workspace.Store
+	sourceIndex              *sourcecontrol.Manager
+	sourceBusyScope          string
 	win                      *mygo.Window
 	projects                 []string
 	folderSessions           map[string]bool
@@ -172,7 +175,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.12", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.13", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -679,7 +682,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.12  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.13  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)

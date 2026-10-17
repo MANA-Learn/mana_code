@@ -124,6 +124,10 @@ func (a *application) anySaving() bool {
 	return false
 }
 func (a *application) openFile(f *fileWorkspace, path string) {
+	if a.sourcePathLocked(path) {
+		a.status = "Wait for the SCM index operation to finish."
+		return
+	}
 	a.scmVisible = false
 	for _, d := range f.docs {
 		if d.Path() == path {
@@ -164,7 +168,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 	a.tabTerminal = false
 }
 func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
-	if d == nil || d.Saving || a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root {
+	if d == nil || d.Saving || a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()) {
 		return
 	}
 	r, err := d.PrepareSave()
@@ -192,7 +196,7 @@ func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool
 	if f.closed || !slices.Contains(f.docs, d) {
 		return
 	}
-	if a.fileBusyRoot == f.root {
+	if a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()) {
 		f.checkAgain[d] = true
 		return
 	}
@@ -211,6 +215,10 @@ func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool
 			if f.closed || !slices.Contains(f.docs, d) {
 				return
 			}
+			if a.sourcePathLocked(path) {
+				f.checkAgain[d] = true
+				return
+			}
 			if path != d.Path() || version != d.Version() || fingerprint != d.DiskFingerprint() {
 				if force {
 					a.status = "Reload cancelled: buffer changed while reading."
@@ -227,7 +235,7 @@ func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool
 	}()
 }
 func (a *application) closeFile(f *fileWorkspace, d *editor.Document) {
-	if d.Saving || a.fileBusyRoot == f.root {
+	if d.Saving || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()) {
 		return
 	}
 	if d.Dirty() {
@@ -366,7 +374,7 @@ func (a *application) fileView(c *ui.Context) {
 						ui.Button(c, "Reload disk (discard edits)").Disabled(d.Saving || f.checking[d]).OnClick(func() { a.checkDisk(f, d, true) })
 					})
 				}
-				d.SetReadOnly(a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root)
+				d.SetReadOnly(a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()))
 				d.SetVim(a.vimEnabled)
 				d.Configure(a.settings.Prefs, a.pal)
 				if (runtime.GOOS == "darwin" || !d.VimOwnsControlKeys()) && editorPane.Shortcut(ui.Cmd, ui.KeyF) {

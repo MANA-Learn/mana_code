@@ -82,9 +82,9 @@
 | `git.showChange` | Show Change | 待迁移 |
 | `git.revertChange` | Revert Change | 已接入，继续验证 |
 | `git.stageChange` | Stage Change | 已接入，继续验证 |
-| `git.stageFile` | Stage File | 部分接入：受管会话；源目录写入继续迁移 |
-| `git.unstageFile` | Unstage File | 部分接入：受管会话；源目录写入继续迁移 |
-| `git.stageAll` | Stage All Changes | 部分接入：受管会话、单次 index 发布与恢复；源目录写入继续迁移 |
+| `git.stageFile` | Stage File | 部分接入：会话/源目录文件与原始 index 恢复；symlink/submodule、完整冲突与更多 index 形态继续迁移 |
+| `git.unstageFile` | Unstage File | 部分接入：会话/源目录文件、首次提交前取消暂存；更多 index 形态继续迁移 |
+| `git.stageAll` | Stage All Changes | 部分接入：会话与源目录范围批量操作、单次 index 发布与恢复；symlink/submodule 和完整冲突继续迁移 |
 | `git.undoCommit` | Undo Last Commit | 待迁移 |
 | `git.continue` | Continue Merge, Rebase or Cherry-Pick | 待迁移 |
 | `git.abort` | Abort Merge, Rebase or Cherry-Pick… | 待迁移 |

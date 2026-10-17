@@ -35,6 +35,7 @@ type Repo struct {
 	// HEAD; Common the folder its worktrees share, which has the refs.
 	Dir, Common string
 	ctx         context.Context
+	index       string // explicit alternate index; its caller owns publication
 }
 
 func (r *Repo) Context() context.Context {
@@ -93,7 +94,12 @@ func run(dir string, stdin []byte, args ...string) ([]byte, error) {
 }
 
 func runContext(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
+	return runEnvContext(ctx, dir, nil, stdin, args...)
+}
+
+func runEnvContext(ctx context.Context, dir string, extra []string, stdin []byte, args ...string) ([]byte, error) {
 	env := []string{"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C", "GIT_EDITOR=true"}
+	env = append(env, extra...)
 	if vfs.IsRemote(dir) || os.Getenv("GIT_SSH_COMMAND") == "" {
 		env = append(env, "GIT_SSH_COMMAND=ssh -oBatchMode=yes")
 	}
@@ -121,7 +127,27 @@ func runContext(ctx context.Context, dir string, stdin []byte, args ...string) (
 }
 
 func (r *Repo) run(stdin []byte, args ...string) ([]byte, error) {
-	return runContext(r.ctx, r.Root, stdin, args...)
+	var env []string
+	if r.index != "" {
+		index := r.index
+		if _, raw, ok := remote.Split(index); ok {
+			index = raw
+		}
+		env = []string{"GIT_INDEX_FILE=" + index}
+	}
+	return runEnvContext(r.ctx, r.Root, env, stdin, args...)
+}
+
+// InIndex prepares Git operations in a caller-owned alternate index beside the
+// real one. It does not lock or publish the real index. The source-control
+// transaction owns those steps and persists recovery before publication.
+func (r *Repo) InIndex(file string) (*Repo, error) {
+	if filepath.Dir(file) != filepath.Clean(r.Dir) || filepath.Base(file) == "index" || !strings.HasPrefix(filepath.Base(file), "index.mana-") {
+		return nil, errors.New("alternate index must be a MANA temporary file in this worktree's Git directory")
+	}
+	copy := *r
+	copy.index = file
+	return &copy, nil
 }
 
 // Rel returns path relative to the root, with slashes, as Git names it.
@@ -384,7 +410,7 @@ func (r *Repo) rels(paths []string) []string {
 
 // Stage puts the files as they are in the index, removed ones too.
 func (r *Repo) Stage(paths ...string) error {
-	_, err := r.run(nil, append([]string{"add", "-A", "--"}, r.rels(paths)...)...)
+	_, err := r.run(nil, append([]string{"--literal-pathspecs", "add", "-A", "--"}, r.rels(paths)...)...)
 	return err
 }
 
@@ -392,11 +418,15 @@ func (r *Repo) Stage(paths ...string) error {
 // HEAD does again.
 func (r *Repo) Unstage(paths ...string) error {
 	if _, err := r.run(nil, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			return err
+		}
 		// Before the first commit there is no HEAD to restore from.
-		_, err := r.run(nil, append([]string{"rm", "--cached", "-r", "-q", "--"}, r.rels(paths)...)...)
+		_, err := r.run(nil, append([]string{"--literal-pathspecs", "rm", "--cached", "-f", "-r", "-q", "--"}, r.rels(paths)...)...)
 		return err
 	}
-	_, err := r.run(nil, append([]string{"restore", "--staged", "--"}, r.rels(paths)...)...)
+	_, err := r.run(nil, append([]string{"--literal-pathspecs", "restore", "--staged", "--"}, r.rels(paths)...)...)
 	return err
 }
 

@@ -54,6 +54,7 @@ type scmState struct {
 	review           *sessionView
 	reviewGeneration int
 	reviewRunning    bool
+	hasIndexUndo     bool
 }
 
 func (f *fileWorkspace) sourceControl() *scmState {
@@ -124,6 +125,7 @@ func (a *application) followSCM(f *fileWorkspace) {
 	all, oldAll, force := g.all, g.historyAll, g.forceHistory
 	g.forceHistory = false
 	oldHistory, oldGraph := g.history, g.graph
+	indexManager := a.sourceIndexManager()
 	go func() {
 		var err error
 		if repo == nil {
@@ -147,6 +149,7 @@ func (a *application) followSCM(f *fileWorkspace) {
 		if err == nil {
 			rows = buildSCMRows(f.root, status, history, limit)
 		}
+		hasIndexUndo := indexManager != nil && indexManager.HasUndo(repo)
 		a.post(func() {
 			g.running = false
 			if f.closed {
@@ -163,11 +166,12 @@ func (a *application) followSCM(f *fileWorkspace) {
 					g.graphWidth = graphWidth
 				}
 				g.rows = rows
+				g.hasIndexUndo = hasIndexUndo
 				if g.all != all || g.limit != limit {
 					g.stale = true
 				}
 				if g.choice.key != "" {
-					a.requestSCMReview(f, g.choice)
+					a.requestSCMReview(f, refreshedSCMChoice(g.choice, rows))
 				}
 			}
 			// One wake-up after each completed read. Hidden workspaces do no polling IO.
@@ -238,14 +242,19 @@ func (a *application) scmView(c *ui.Context) {
 			}
 			title += " · " + branch
 		}
-		ui.Text(c, title).Bold().Grow(1).MinWidth(0).SingleLine()
+		ui.Text(c, title).Bold().Grow(1).MinWidth(180).SingleLine().Tooltip(title)
 		ui.Button(c, "Refresh source control").OnClick(func() { g.forceHistory = true; g.stale = true })
-		ui.Button(c, "Review all changes").Disabled(g.repo == nil).OnClick(func() { a.requestSCMReview(f, scmChoice{all: true, key: "all"}) })
-		ui.Checkbox(c, &g.all, "All branches").OnClick(func() { g.stale = true })
 		ui.Button(c, "Back to files").OnClick(func() { a.scmVisible = false; a.showFiles = true })
 		if a.selected != nil {
 			ui.Button(c, "Back to session").OnClick(func() { a.scmVisible = false })
 		}
+	})
+	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Button(c, "Review all changes").Disabled(g.repo == nil).OnClick(func() { a.requestSCMReview(f, scmChoice{all: true, key: "all"}) })
+		ui.Button(c, "Stage all SCM").Disabled(!a.sourceIndexAllowed(f) || !scmBatchAvailable(g.status, false)).OnClick(func() { a.runSourceIndex(f, false, true, false) })
+		ui.Button(c, "Unstage all SCM").Disabled(!a.sourceIndexAllowed(f) || !scmBatchAvailable(g.status, true)).OnClick(func() { a.runSourceIndex(f, true, true, false) })
+		ui.Button(c, "Undo SCM index").Disabled(!a.sourceIndexAllowed(f) || !g.hasIndexUndo).OnClick(func() { a.runSourceIndex(f, false, false, true) })
+		ui.Checkbox(c, &g.all, "All branches").OnClick(func() { g.stale = true })
 	})
 	location := "Folder · " + remote.Display(f.root)
 	if g.repo != nil && g.repo.Root != f.root {
@@ -331,6 +340,14 @@ func (a *application) scmView(c *ui.Context) {
 				return
 			}
 			ui.Row(c).Wrap().Gap(8).Children(func() {
+				if g.choice.entry != nil && g.choice.commit == nil {
+					label := "Stage SCM file"
+					unstage := g.choice.group == groupStaged
+					if unstage {
+						label = "Unstage SCM file"
+					}
+					ui.Button(c, label).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.runSourceIndex(f, unstage, false, false) })
+				}
 				ui.Button(c, "SCM inline diff").OnClick(func() { g.review.reviewSplit = false })
 				ui.Button(c, "SCM side by side").OnClick(func() { g.review.reviewSplit = true })
 				if g.reviewRunning {
@@ -353,17 +370,24 @@ func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 	changed := g.choice.key != choice.key
 	g.choice = choice
 	g.reviewGeneration++
+	if choice.key == "" {
+		if g.review != nil {
+			g.review.reviewBuild++
+		}
+		g.review = nil
+		return
+	}
+	if changed && g.review != nil {
+		g.review.reviewList.ScrollTo(0, ui.Start)
+		g.review.reviewBuild++
+		g.review.reviewModel = nil
+		g.review.reviewLoading = false
+	}
 	if g.repo == nil || g.status == nil || g.reviewRunning {
 		return
 	}
 	if g.review == nil {
 		g.review = newSCMReview(f.root)
-	}
-	if changed {
-		g.review.reviewList.ScrollTo(0, ui.Start)
-		g.review.reviewBuild++
-		g.review.reviewModel = nil
-		g.review.reviewLoading = false
 	}
 	gen, repo, head := g.reviewGeneration, g.repo, g.status.Head
 	g.reviewRunning = true

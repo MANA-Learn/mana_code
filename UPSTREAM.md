@@ -4,6 +4,12 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.13 源仓库 SCM 索引事务
+
+继续固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`（MIT）。既有 `internal/mayoi/git/git.go` 的 Stage/Unstage 是原 `internal/git/git.go` 实现，本批增加字面路径、明确替代 index 与 context 环境；首次提交前的 Unstage 仅 index 强制取消，保留磁盘内容，并仅将 Git 的缺失 HEAD 状态视为空。`internal/mayoi/git/index.go` 是 MANA 新增的流式文件 hash、元数据读取与 index 解析接口。
+
+`internal/sourcecontrol/` 为 MANA 新写的源目录索引事务和恢复适配层，围绕复用的 Stage/Unstage 操作增加锁、过期校验、范围约束、原始 index 恢复记录、损坏恢复拒绝和 SSH token 清理。`cmd/mana/scm_index.go` 为产品接线，控件位置和单文件/批量动作沿用原 `cmd/mayoi/scm.go` stage、unstage、stageAll / entryPaths 思路，保留改动前已导入源码的 MIT 声明。未将 source worktree 伪装为受管 agent 会话；源码目录与旧会话回退各用明确的权限与恢复入口。新增本地、实际 OpenSSH、真实控件和重叠缓冲保护测试；提交/分支、源目录 discard、完整冲突/更多 index 形态继续迁移。
+
 ## 0.12 会话整文件与批量暂存
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，MIT 声明保留。`internal/workspace/file_actions.go` 的 Git 操作沿用 `internal/git/git.go` Stage/Unstage/Discard，接入本项目既有 hunk 替代 index、锁与 journal 事务；整文件回退通过固定 tree 对象及 checkout filters 准备内容，适配新增、删除、二进制、CRLF 和缺失父目录。使用字面路径参数，批量操作仅覆盖受管会话根目录。`cmd/mana/hunks.go`、review.go、main.go 和 commands.go 为 MANA 控件与命令接线；新增测试及原 hunk/SSH 流程扩展验证数据保护。源目录写入、提交/分支及大仓库检查点限制尚待继续迁移，未标为完整实现。
