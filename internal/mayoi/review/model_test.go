@@ -6,6 +6,49 @@ import (
 	"testing"
 )
 
+func TestUnifiedRowsKeepWordComparisonPeers(t *testing.T) {
+	m := Build([]Input{{Path: "code.txt", Old: "old value\n", New: "new value\n", OldExists: true, NewExists: true}}, false, nil)
+	changed := 0
+	for _, row := range m.Unified {
+		if row.Kind == "line" && row.Changed {
+			changed++
+			if row.Peer != 0 {
+				t.Fatal("unified word comparison peer lost", row)
+			}
+		}
+	}
+	if changed != 2 {
+		t.Fatal("expected removed and added row", changed)
+	}
+}
+
+func TestLayeredSameFileKeepsIndependentFoldState(t *testing.T) {
+	old := strings.Repeat("context\n", 100)
+	lines := strings.Split(old, "\n")
+	lines[50] = "changed"
+	newer := strings.Join(lines, "\n")
+	staged := Input{Path: "same.txt", Layer: "Staged", Old: old, New: newer, OldExists: true, NewExists: true}
+	unstaged := staged
+	unstaged.Layer = "Unstaged"
+	m := Build([]Input{staged, unstaged}, false, map[string]bool{FoldKey(staged, 0): true})
+	sections, stagedGaps, unstagedGaps := 0, 0, 0
+	for _, row := range m.Split {
+		if row.Kind == "section" {
+			sections++
+		}
+		if row.Kind == "gap" {
+			if m.Files[row.File].Layer == "Staged" {
+				stagedGaps++
+			} else {
+				unstagedGaps++
+			}
+		}
+	}
+	if sections != 2 || stagedGaps != 1 || unstagedGaps != 2 {
+		t.Fatal("layers share fold state", sections, stagedGaps, unstagedGaps)
+	}
+}
+
 func TestAlignmentAndFoldExpansion(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("package main\n\nfunc long() {\n")

@@ -48,6 +48,7 @@ func resolveFolder(path string) (root string, sessions bool, err error) {
 }
 
 func (a *application) activateFolder(root string, sessions bool) {
+	a.scmVisible = false
 	a.addProject(root)
 	if a.folderSessions == nil {
 		a.folderSessions = map[string]bool{}

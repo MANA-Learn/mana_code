@@ -4,6 +4,23 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.11 SCM 浏览、分区 diff 与词级缓存
+
+来源固定为 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，原始 MIT 声明保留。
+
+| MANA 路径 | 原始路径 | 实际接入与改动 |
+| --- | --- | --- |
+| cmd/mana/graph.go、graph_test.go | cmd/mayoi/graph.go、graph_test.go | 保留完整提交图布局算法与测试主体，调整 Git 包命名空间 |
+| cmd/mana/scm_groups.go、scm_graph.go | cmd/mayoi/scm.go groupStatus、graphColor、paintGraphRow | 保留分组与绘图主体，接入 MANA 导出的调色板；计算结果按工作区缓存 |
+| cmd/mana/scm.go | cmd/mayoi/git.go refreshGit/refreshHistory；scm.go 分组虚拟列表 | 适配为各工作区独立的异步状态、历史分页、所有分支、提交详情与版本浏览；后台排序/图布局，关闭后取消查询 |
+| cmd/mana/diff_words.go | cmd/mayoi/diffpaint.go 的每行对 words 缓存 | 同一模型共用两侧结果；增加 1024 对 FIFO 上限、2000 字节长行处理预算；不同 Git 层隔离缓存 |
+| internal/mayoi/review/model.go | 延续此前导入的 diffrows/foldRows 模型 | 保留上游 peer 字段供行内词级强调；增加暂存/未暂存分区和独立折叠键 |
+| internal/mayoi/git/git.go、vfs/vfs.go、remote/conn.go | 延续相同固定路径 | 增加目录范围查询、字面路径参数、所有者 context 取消，以及 VFS Git 环境重定向保护；SSH 单查询取消不切断共享连接 |
+
+`cmd/mana/scm_read.go` 是 MANA 版本读取适配层；`internal/mayoi/git/object.go` 从本项目已有 workspace/layers.go 提取有界、固定 blob ID 的读取算法，共用于原有 hunk/diff 和新的可取消版本查询。源仓库浏览不执行 write-tree，不改动 HEAD/index 或未保存文档。暂存、未暂存和历史数据明确标注来源；源码树 SCM 写入操作仍继续迁移，既有会话 hunk/回滚入口保留原保护。
+
+上游 Git Log 的“空仓库”分支仅将 HEAD 不存在视为空，取消/断线错误向上传递，避免误清空历史。范围查询避免打开子目录时扫描上层仓库的其他目录；测试夹具额外隔离开发环境的祖先仓库。新增测试覆盖字面目录名、空提交历史、进程取消、继承 GIT_DIR 等变量、blob 限流、同路径跨层折叠/词级缓存与源仓库只读校验。
+
 ## 0.10 普通目录、最近项目与 SSH 端口转发
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，MIT 声明继续保留。

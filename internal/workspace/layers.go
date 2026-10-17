@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	gitcore "mana/internal/mayoi/git"
 	"mana/internal/mayoi/review"
 	"os"
-	"os/exec"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -125,28 +125,8 @@ func readLayer(v *Session, view string) ([]review.Input, error) {
 	return out, nil
 }
 func normalize(b []byte) string { return strings.ReplaceAll(string(b), "\r\n", "\n") }
+
 func gitText(dir, spec string) ([]byte, bool, error) {
-	// Look up first: show failing must not be mistaken for a missing file.
-	oid, e := Git(dir, "rev-parse", "--verify", "--quiet", spec)
-	if e != nil {
-		var exit *exec.ExitError
-		if errors.As(e, &exit) && exit.ExitCode() == 1 {
-			return nil, false, nil
-		}
-		return nil, false, e
-	}
-	id := strings.TrimSpace(string(oid))
-	size, e := Git(dir, "cat-file", "-s", id)
-	if e != nil {
-		return nil, false, e
-	}
-	var n int64
-	if _, e = fmt.Sscan(string(size), &n); e != nil {
-		return nil, false, e
-	}
-	if n > 2<<20 {
-		return nil, true, fmt.Errorf("Git version exceeds 2 MiB preview limit")
-	}
-	data, e := Git(dir, "cat-file", "blob", id)
-	return data, true, e
+	run := func(stdin []byte, args ...string) ([]byte, error) { return gitInput(dir, stdin, "", args...) }
+	return gitcore.ReadObject(run, spec, 2<<20)
 }

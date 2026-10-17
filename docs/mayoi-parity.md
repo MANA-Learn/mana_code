@@ -71,12 +71,12 @@
 | `view.sidebarRight` | Sidebar on Right | 待迁移 |
 | `view.explorer` | Explorer | 部分接入，需补齐 |
 | `view.search` | Search | 已接入，继续验证 |
-| `view.scm` | Source Control | 部分接入，需补齐 |
+| `view.scm` | Source Control | 已接入分组、历史与图；写入操作继续迁移 |
 | `git.commit` | Commit | 待迁移 |
 | `git.commitPush` | Commit & Push | 待迁移 |
 | `git.amend` | Amend Last Commit | 待迁移 |
 | `git.openChanges` | Open Changes | 部分接入，需补齐 |
-| `git.openAllChanges` | Open All Changes | 部分接入，需补齐 |
+| `git.openAllChanges` | Open All Changes | 已接入分区浏览，整文件操作继续迁移 |
 | `git.nextChange` | Next Change | 已接入，继续验证 |
 | `git.prevChange` | Previous Change | 已接入，继续验证 |
 | `git.showChange` | Show Change | 待迁移 |
@@ -94,7 +94,7 @@
 | `git.fetch` | Fetch | 待迁移 |
 | `git.pull` | Pull | 待迁移 |
 | `git.push` | Push | 待迁移 |
-| `git.refresh` | Refresh Source Control | 待迁移 |
+| `git.refresh` | Refresh Source Control | 已接入，继续验证 |
 | `review.comment` | Add Review Comment | 待迁移 |
 | `review.next` | Go to Next Review Comment | 待迁移 |
 | `review.previous` | Go to Previous Review Comment | 待迁移 |

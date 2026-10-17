@@ -32,6 +32,7 @@ type searchState struct {
 }
 
 func (a *application) openSearch() {
+	a.scmVisible = false
 	f := a.fileSpace()
 	if f == nil {
 		return

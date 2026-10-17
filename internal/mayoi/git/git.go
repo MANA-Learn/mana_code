@@ -1,7 +1,8 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/git/git.go.
-// MANA adaptation: import namespace; platform differences recorded in UPSTREAM.md.
+// MANA adaptation: namespace, platform paths, scoped queries and owner
+// cancellation; differences and validation recorded in UPSTREAM.md.
 // Package git runs the git command for the editor: the state of a work
 // tree's files, the text of a file at HEAD or in the index, staging and
 // committing, branches, blame and the remotes.
@@ -9,10 +10,12 @@ package git
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -31,11 +34,23 @@ type Repo struct {
 	// Dir is the work tree's own Git folder, which has its index and its
 	// HEAD; Common the folder its worktrees share, which has the refs.
 	Dir, Common string
+	ctx         context.Context
+}
+
+func (r *Repo) Context() context.Context {
+	if r.ctx == nil {
+		return context.Background()
+	}
+	return r.ctx
 }
 
 // Open finds the work tree that dir is in.
 func Open(dir string) (*Repo, error) {
-	out, err := run(dir, nil, "rev-parse", "--show-cdup", "--absolute-git-dir", "--git-common-dir")
+	return OpenContext(context.Background(), dir)
+}
+
+func OpenContext(ctx context.Context, dir string) (*Repo, error) {
+	out, err := runContext(ctx, dir, nil, "rev-parse", "--show-cdup", "--absolute-git-dir", "--git-common-dir")
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +59,7 @@ func Open(dir string) (*Repo, error) {
 		return nil, errors.New("not a work tree")
 	}
 	// The folders of a remote work tree are as its host spells them.
-	r := &Repo{Root: filepath.Clean(filepath.Join(dir, lines[0])), Dir: remote.On(dir, lines[1]), Common: lines[2]}
+	r := &Repo{Root: filepath.Clean(filepath.Join(dir, lines[0])), Dir: remote.On(dir, lines[1]), Common: lines[2], ctx: ctx}
 	if !strings.HasPrefix(r.Common, "/") && !filepath.IsAbs(r.Common) {
 		r.Common = filepath.Join(dir, r.Common)
 	} else {
@@ -74,6 +89,10 @@ func (e *Error) Unwrap() error { return e.Err }
 // terminal to ask in, and the message git proposes is taken. In a folder
 // of another machine, it runs git there.
 func run(dir string, stdin []byte, args ...string) ([]byte, error) {
+	return runContext(context.Background(), dir, stdin, args...)
+}
+
+func runContext(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
 	env := []string{"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C", "GIT_EDITOR=true"}
 	if vfs.IsRemote(dir) || os.Getenv("GIT_SSH_COMMAND") == "" {
 		env = append(env, "GIT_SSH_COMMAND=ssh -oBatchMode=yes")
@@ -82,13 +101,17 @@ func run(dir string, stdin []byte, args ...string) ([]byte, error) {
 	if stdin != nil {
 		in = bytes.NewReader(stdin)
 	}
-	cmd, err := vfs.Command(dir, env, in, "git", args...)
+	cmd, release, err := vfs.CommandContext(ctx, dir, env, in, "git", args...)
 	if err != nil {
 		return nil, &Error{Args: args, Err: err}
 	}
+	defer release()
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
+		if ctx != nil && ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		if vfs.IsRemote(dir) && !remote.IsConnected(dir) {
 			err = remote.ErrOffline
 		}
@@ -97,7 +120,9 @@ func run(dir string, stdin []byte, args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func (r *Repo) run(stdin []byte, args ...string) ([]byte, error) { return run(r.Root, stdin, args...) }
+func (r *Repo) run(stdin []byte, args ...string) ([]byte, error) {
+	return runContext(r.ctx, r.Root, stdin, args...)
+}
 
 // Rel returns path relative to the root, with slashes, as Git names it.
 func (r *Repo) Rel(path string) string {
@@ -113,7 +138,8 @@ func (r *Repo) Abs(rel string) string { return filepath.Join(r.Root, filepath.Fr
 
 // Contains reports whether path is in the work tree.
 func (r *Repo) Contains(path string) bool {
-	return path == r.Root || strings.HasPrefix(path, r.Root+string(filepath.Separator))
+	rel, err := filepath.Rel(r.Root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 // Entry is a file whose state differs from HEAD, or that Git does not
@@ -197,7 +223,16 @@ var statusFields = [256]int{'1': 8, '2': 9, 'u': 10}
 
 // Status reads the state of the work tree.
 func (r *Repo) Status() (*Status, error) {
-	out, err := r.run(nil, "status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all")
+	return r.StatusWithin(r.Root)
+}
+
+// StatusWithin limits enumeration to the selected folder. A folder inside a
+// home-directory repository must not scan every sibling just to show its SCM.
+func (r *Repo) StatusWithin(folder string) (*Status, error) {
+	if !r.Contains(folder) {
+		return nil, errors.New("folder is outside repository")
+	}
+	out, err := r.run(nil, "--literal-pathspecs", "status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all", "--", r.Rel(folder))
 	if err != nil {
 		return nil, err
 	}
@@ -834,14 +869,30 @@ func parseCommit(rec string) (Commit, bool) {
 // and tag when all is set, newest first and each after the commits made
 // on it: none before the first commit.
 func (r *Repo) Log(n int, all bool) ([]Commit, error) {
-	if _, err := r.run(nil, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
-		return nil, nil
+	return r.LogWithin(n, all, r.Root)
+}
+
+// LogWithin keeps history reads within the same folder as the change list.
+func (r *Repo) LogWithin(n int, all bool, folder string) ([]Commit, error) {
+	if !r.Contains(folder) {
+		return nil, errors.New("folder is outside repository")
 	}
-	args := []string{"log", "-z", "--date-order", "--decorate=full", "-n", strconv.Itoa(n), commitFormat, "HEAD"}
+	if _, err := r.run(nil, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil, nil
+		}
+		return nil, err
+	}
+	args := []string{"--literal-pathspecs", "log", "-z", "--date-order", "--decorate=full", "-n", strconv.Itoa(n), commitFormat, "HEAD"}
 	if all {
 		args = append(args, "--branches", "--remotes", "--tags")
 	}
-	out, err := r.run(nil, append(args, "--")...)
+	args = append(args, "--")
+	if filepath.Clean(folder) != filepath.Clean(r.Root) {
+		args = append(args, r.Rel(folder))
+	}
+	out, err := r.run(nil, args...)
 	if err != nil {
 		return nil, err
 	}

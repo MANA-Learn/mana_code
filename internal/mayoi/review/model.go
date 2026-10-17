@@ -15,6 +15,7 @@ import (
 type Input struct {
 	Path, Old, New, Note string
 	OldExists, NewExists bool
+	Layer                string
 }
 type diffSide struct{ lines []string }
 type diffFile struct {
@@ -31,6 +32,7 @@ type Row struct {
 	Gap, N   int
 	Changed  bool
 	Hunk     int
+	Peer     int // paired line on the other side in unified layout, -1 for none
 }
 type File struct {
 	Input
@@ -47,13 +49,20 @@ type Model struct {
 func Build(inputs []Input, full bool, open map[string]bool) *Model {
 	m := &Model{}
 	hash := sha256.New()
+	lastLayer := ""
 	for _, in := range inputs {
-		fmt.Fprintf(hash, "%q %q %q %q %v %v", in.Path, in.Old, in.New, in.Note, in.OldExists, in.NewExists)
+		fmt.Fprintf(hash, "%q %q %q %q %q %v %v", in.Path, in.Layer, in.Old, in.New, in.Note, in.OldExists, in.NewExists)
 		f := File{Input: in, OldLines: splitLines(in.Old, in.OldExists), NewLines: splitLines(in.New, in.NewExists)}
 		f.Hunks = linediff.Hunks(f.OldLines, f.NewLines)
 		f.TrailingNewlineChanged = in.OldExists && in.NewExists && strings.HasSuffix(in.Old, "\n") != strings.HasSuffix(in.New, "\n")
 		i := len(m.Files)
 		m.Files = append(m.Files, f)
+		if in.Layer != "" && in.Layer != lastLayer {
+			section := Row{File: i, Old: -1, New: -1, Kind: "section", Label: in.Layer + " changes", Peer: -1}
+			m.Split = append(m.Split, section)
+			m.Unified = append(m.Unified, section)
+		}
+		lastLayer = in.Layer
 		header := Row{File: i, Old: -1, New: -1, Kind: "file", Label: in.Path}
 		m.Split = append(m.Split, header)
 		m.Unified = append(m.Unified, header)
@@ -65,9 +74,10 @@ func Build(inputs []Input, full bool, open map[string]bool) *Model {
 		}
 		u, p := lineRows(f.OldLines, f.NewLines, f.Hunks)
 		df := &diffFile{old: diffSide{f.OldLines}, new: diffSide{f.NewLines}, open: map[int]bool{}}
+		prefix := foldPrefix(in)
 		for key, v := range open {
 			var at int
-			if _, e := fmt.Sscanf(strings.TrimPrefix(key, in.Path+"\x00"), "%d", &at); e == nil && v && strings.HasPrefix(key, in.Path+"\x00") {
+			if _, e := fmt.Sscanf(strings.TrimPrefix(key, prefix), "%d", &at); e == nil && v && strings.HasPrefix(key, prefix) {
 				df.open[at] = true
 			}
 		}
@@ -81,7 +91,7 @@ func Build(inputs []Input, full bool, open map[string]bool) *Model {
 				if r.kind == rowHunk {
 					kind = "hunk"
 				}
-				out = append(out, Row{i, r.old, r.new, kind, r.label, r.gap, r.n, r.changed(), r.hunk})
+				out = append(out, Row{i, r.old, r.new, kind, r.label, r.gap, r.n, r.changed(), r.hunk, r.peer})
 			}
 			return out
 		}
@@ -106,6 +116,15 @@ func Build(inputs []Input, full bool, open map[string]bool) *Model {
 	m.Key = fmt.Sprintf("%x", hash.Sum(nil))
 	return m
 }
+
+func foldPrefix(in Input) string {
+	if in.Layer != "" {
+		return in.Layer + "\x00" + in.Path + "\x00"
+	}
+	return in.Path + "\x00"
+}
+
+func FoldKey(in Input, gap int) string { return fmt.Sprint(foldPrefix(in), gap) }
 
 // Extracted from Mayoi cmd/mayoi/diffview.go, splitLines.
 func splitLines(text string, ok bool) []string {

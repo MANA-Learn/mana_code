@@ -50,7 +50,7 @@ func (a *application) commands() []command {
 	}
 	doc := func() bool {
 		_, d := a.activeDocument()
-		return d != nil && !a.settingsOpen && !a.tabTerminal && (a.selected == nil || a.showFiles)
+		return d != nil && !a.scmVisible && !a.settingsOpen && !a.tabTerminal && (a.selected == nil || a.showFiles)
 	}
 	session := func() bool { return a.selected != nil }
 	edited := func(id string) func() {
@@ -134,22 +134,29 @@ func (a *application) commands() []command {
 		{"go.prevTab", "Previous Tab", "Ctrl+Shift+Tab", func() { a.cycleFile(-1) }, doc},
 		{"go.nextProject", "Next Project", "Shift+CmdOrCtrl+]", func() { a.cycleProject(1) }, nil},
 		{"go.prevProject", "Previous Project", "Shift+CmdOrCtrl+[", func() { a.cycleProject(-1) }, nil},
-		{"view.explorer", "Explorer", "Shift+CmdOrCtrl+E", func() { a.showFiles = true; a.showSearch = false; a.tabTerminal = false; a.settingsOpen = false }, func() bool { return a.project != "" }},
+		{"view.explorer", "Explorer", "Shift+CmdOrCtrl+E", func() {
+			a.showFiles = true
+			a.showSearch = false
+			a.tabTerminal = false
+			a.settingsOpen = false
+			a.scmVisible = false
+		}, func() bool { return a.project != "" }},
 		{"view.search", "Search", "", a.openSearch, func() bool { return a.project != "" }},
-		{"view.scm", "Source Control", "Ctrl+Shift+G", func() { a.showFiles = false; a.settingsOpen = false }, session},
-		{"git.openChanges", "Open Changes", "", func() { a.showFiles = false; a.settingsOpen = false }, session},
+		{"view.scm", "Source Control", "Ctrl+Shift+G", a.openSCM, func() bool { return a.project != "" }},
+		{"git.openChanges", "Open Changes", "", a.openSCM, func() bool { return a.project != "" }},
+		{"git.openAllChanges", "Open All Changes", "", a.openAllSCMChanges, func() bool { return a.project != "" }},
 		{"git.nextChange", "Next Change", "Alt+F5", func() {
-			if a.selected != nil {
-				stepReview(a.selected, 1)
+			if view := a.activeReview(); view != nil {
+				stepReview(view, 1)
 			}
-		}, session},
+		}, func() bool { return a.activeReview() != nil }},
 		{"git.prevChange", "Previous Change", "Shift+Alt+F5", func() {
-			if a.selected != nil {
-				stepReview(a.selected, -1)
+			if view := a.activeReview(); view != nil {
+				stepReview(view, -1)
 			}
-		}, session},
-		{"git.refresh", "Refresh Source Control", "", a.refresh, session},
-		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", func() { a.tabTerminal = !a.tabTerminal }, session},
+		}, func() bool { return a.activeReview() != nil }},
+		{"git.refresh", "Refresh Source Control", "", a.refreshSCM, func() bool { return a.project != "" }},
+		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", func() { a.scmVisible = false; a.tabTerminal = !a.tabTerminal }, session},
 		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
 		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
@@ -211,7 +218,7 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview":
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "git.nextChange", "git.prevChange":
 			default:
 				continue
 			}
@@ -258,6 +265,7 @@ func (a *application) cycleProject(by int) {
 	}
 	for i, p := range a.projects {
 		if p == a.project {
+			a.scmVisible = false
 			a.project = a.projects[(i+by+len(a.projects))%len(a.projects)]
 			a.selected = nil
 			a.preview = nil

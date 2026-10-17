@@ -1,7 +1,8 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/vfs/vfs.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: namespace, exclusive creation, cancellation and inherited
+// Git metadata guards; see UPSTREAM.md.
 
 // Package vfs is the file system of the editor: the files of this
 // machine, by the os package, and those of other machines, whose paths
@@ -14,6 +15,7 @@ package vfs
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -21,6 +23,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"mana/internal/mayoi/remote"
 )
@@ -341,6 +344,19 @@ func Look(dirs, files []string) (map[string][]Entry, map[string]error, map[strin
 // of dir, with env added to its environment and stdin, nil for none, as
 // its input. The caller sets its output.
 func Command(dir string, env []string, stdin io.Reader, name string, args ...string) (*exec.Cmd, error) {
+	cmd, _, err := command(nil, dir, env, stdin, name, args...)
+	return cmd, err
+}
+
+// CommandContext adds caller cancellation while retaining a remote connection's
+// lifetime. release must run after the command completes or fails to start.
+func CommandContext(ctx context.Context, dir string, env []string, stdin io.Reader, name string, args ...string) (*exec.Cmd, func(), error) {
+	return command(ctx, dir, env, stdin, name, args...)
+}
+
+func command(ctx context.Context, dir string, env []string, stdin io.Reader, name string, args ...string) (*exec.Cmd, func(), error) {
+	base := filepath.Base(name)
+	git := strings.EqualFold(base, "git") || strings.EqualFold(base, "git.exe")
 	if c, rp, ok := remote.Lookup(dir); ok {
 		cargs := append([]string{rp}, env...)
 		cargs = append(cargs, name)
@@ -349,18 +365,39 @@ func Command(dir string, env []string, stdin io.Reader, name string, args ...str
 		// program's.
 		script := `cd -- "$1" || exit 1; shift
 exec env "$@"`
-		return c.Command(stdin, script, cargs...)
+		if git {
+			script = "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES\n" + script
+		}
+		if ctx != nil {
+			return c.CommandContext(ctx, stdin, script, cargs...)
+		}
+		cmd, err := c.Command(stdin, script, cargs...)
+		return cmd, func() {}, err
 	}
-	cmd := exec.Command(name, args...)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
 	hideWindow(cmd)
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
+	if len(env) > 0 || git {
+		inherited := os.Environ()
+		if git {
+			inherited = slices.DeleteFunc(inherited, func(entry string) bool {
+				key, _, _ := strings.Cut(entry, "=")
+				switch strings.ToUpper(key) {
+				case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES":
+					return true
+				}
+				return false
+			})
+		}
+		cmd.Env = append(inherited, env...)
 	}
 	if stdin != nil {
 		cmd.Stdin = stdin
 	}
-	return cmd, nil
+	return cmd, func() {}, nil
 }
 
 // Output runs a program as Command has it and returns what it wrote.

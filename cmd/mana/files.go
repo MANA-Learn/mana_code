@@ -31,6 +31,7 @@ type fileWorkspace struct {
 	previews        map[*editor.Document]*markdownState
 	find            map[*editor.Document]*findState
 	autoSave        map[*editor.Document]*autoSave
+	scm             *scmState
 }
 
 func (a *application) fileRoot() string {
@@ -53,6 +54,9 @@ func (a *application) fileSpace() *fileWorkspace {
 	f := &fileWorkspace{root: root, opening: map[string]bool{}, checking: map[*editor.Document]bool{}, checkAgain: map[*editor.Document]bool{}, stale: true}
 	f.tree = tree.NewTree(root, a.post)
 	f.tree.OnChange = func(changed, removed []string) {
+		if f.scm != nil {
+			f.scm.stale = true
+		}
 		f.stale = true
 		a.scheduleSearch(f)
 		for _, d := range f.docs {
@@ -65,6 +69,12 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	if f.scm != nil && f.scm.timer != nil {
+		f.scm.timer.Stop()
+	}
+	if f.scm != nil && f.scm.cancel != nil {
+		f.scm.cancel()
+	}
 	for _, s := range f.autoSave {
 		if s.timer != nil {
 			s.timer.Stop()
@@ -114,6 +124,7 @@ func (a *application) anySaving() bool {
 	return false
 }
 func (a *application) openFile(f *fileWorkspace, path string) {
+	a.scmVisible = false
 	for _, d := range f.docs {
 		if d.Path() == path {
 			f.active = d

@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
-	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/review"
 	"mana/internal/workspace"
 	"path/filepath"
 	"runtime"
-	"strings"
 )
 
 func reviewFont() string {
@@ -41,6 +39,9 @@ func (a *application) buildReview(s *sessionView) {
 			if gen != s.reviewBuild {
 				return
 			}
+			if s.reviewModel == nil || s.reviewModel.Key != model.Key {
+				s.wordCache = diffWordCache{}
+			}
 			s.reviewModel = model
 			s.reviewLoading = false
 			s.reviewKeys = make([]string, len(model.Split))
@@ -68,7 +69,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 	}
 	model := s.reviewModel
 	ui.Column(c.Key(s.data.ID + ":split")).Grow(1).MinHeight(90).Gap(4).Background(a.pal.Editor).Children(func() {
-		ui.Row(c).Gap(8).Children(func() {
+		ui.Row(c).Wrap().Gap(8).Children(func() {
 			label := "Session start  ←  →  Working tree · saved files"
 			if s.reviewMode == workspace.UnstagedView {
 				label = "Unstaged · Index  ←  →  Working tree"
@@ -76,7 +77,10 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			if s.reviewMode == workspace.StagedView {
 				label = "Staged · HEAD  ←  →  Index"
 			}
-			ui.Text(c, label).Grow(1).FontSize(11).TextColor(muted)
+			if s.reviewLabel != "" {
+				label = s.reviewLabel
+			}
+			ui.Text(c, label).Grow(1).MinWidth(0).SingleLine().FontSize(11).TextColor(muted).Tooltip(label)
 			if s.reviewLoading {
 				ui.Text(c, "Updating…").FontSize(11).TextColor(amber)
 			}
@@ -88,7 +92,11 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			return
 		}
 		if len(model.Files) == 0 {
-			ui.Text(c, "No changes in this session.").TextColor(muted)
+			message := "No changes in this session."
+			if s.reviewOnly {
+				message = "No changes in this selection."
+			}
+			ui.Text(c, message).TextColor(muted)
 			return
 		}
 		rows := model.Split
@@ -97,16 +105,24 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 		}
 		frame := ui.ScrollHorizontal(c).Fill()
 		width := max(float32(820), frame.Bounds().W)
+		headerWidth := max(float32(200), frame.Bounds().W)
 		half := (width - 16) / 2
 		frame.Children(func() {
 			ui.List(c, &s.reviewList, len(rows), func(i int) {
 				r := rows[i]
 				file := model.Files[r.File]
 				if r.Kind == "file" {
-					ui.Row(c).Width(width).Height(30).Background(panel).Padding(4, 8).Gap(8).Children(func() {
-						ui.Text(c, file.Path).Bold().Grow(1).SingleLine()
+					ui.Row(c).Width(headerWidth).Height(30).Background(panel).Padding(4, 8).Gap(8).Children(func() {
+						name := file.Path
+						if file.Layer != "" {
+							name = file.Layer + " · " + name
+						}
+						ui.Text(c, name).Bold().Grow(1).MinWidth(0).SingleLine()
 						if file.NewExists && file.Note == "" {
 							ui.Button(c, "Open file").OnClick(func() {
+								if a.fileRoot() != s.data.Dir {
+									return
+								}
 								a.showSearch = false
 								f := a.fileSpace()
 								a.openFile(f, filepath.Join(f.root, filepath.FromSlash(file.Path)))
@@ -116,7 +132,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 					return
 				}
 				if r.Kind == "gap" {
-					ui.Button(c, fmt.Sprintf("Show %d unchanged lines", r.N)).OnClick(func() { s.reviewOpen[fmt.Sprintf("%s\x00%d", file.Path, r.Gap)] = true; a.buildReview(s) })
+					ui.Button(c, fmt.Sprintf("Show %d unchanged lines", r.N)).OnClick(func() { s.reviewOpen[review.FoldKey(file.Input, r.Gap)] = true; a.buildReview(s) })
 					return
 				}
 				if r.Kind != "line" {
@@ -129,10 +145,10 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 					}
 					ui.Row(c).Width(width).Height(22).Gap(16).Children(func() {
 						if s.reviewSplit {
-							a.diffCell(c, file, r, true, half)
-							a.diffCell(c, file, r, false, half)
+							a.diffCell(c, s, file, r, true, half, !s.reviewOnly && s.reviewMode != workspace.StagedView)
+							a.diffCell(c, s, file, r, false, half, !s.reviewOnly && s.reviewMode != workspace.StagedView)
 						} else {
-							a.diffCell(c, file, r, r.New < 0, width)
+							a.diffCell(c, s, file, r, r.New < 0, width, !s.reviewOnly && s.reviewMode != workspace.StagedView)
 						}
 					})
 				})
@@ -161,10 +177,13 @@ func stepReview(s *sessionView, dir int) {
 		}
 	}
 }
-func (a *application) diffCell(c *ui.Context, file review.File, r review.Row, old bool, width float32) {
+func (a *application) diffCell(c *ui.Context, state *sessionView, file review.File, r review.Row, old bool, width float32, navigate bool) {
 	line, lines, peer := r.New, file.NewLines, r.Old
 	if old {
 		line, lines, peer = r.Old, file.OldLines, r.New
+	}
+	if peer < 0 {
+		peer = r.Peer
 	}
 	background := ui.Transparent
 	color := ink
@@ -182,22 +201,23 @@ func (a *application) diffCell(c *ui.Context, file review.File, r review.Row, ol
 			ui.Text(c, " ").Width(40)
 			return
 		}
-		if old || (a.selected != nil && a.selected.reviewMode == workspace.StagedView) {
+		if old || !navigate {
 			ui.Text(c, fmt.Sprint(line+1)).Width(42).FontSize(10).TextColor(muted)
 		} else {
+			root := a.fileRoot()
 			num := ui.ButtonBase(c).Width(42).Height(22).Label(fmt.Sprintf("Open line %d", line+1))
 			num.Children(func() { ui.Text(c, fmt.Sprint(line+1)).FontSize(10).TextColor(muted) })
 			num.OnClick(func() {
+				if a.fileRoot() != root {
+					return
+				}
 				f := a.fileSpace()
 				a.showSearch = false
 				a.openAt(f, filepath.Join(f.root, filepath.FromSlash(file.Path)), func(d *editor.Document) { d.GoTo(line+1, 1) })
 			})
 		}
 		text := lines[line]
-		if len(text) > 2000 {
-			text = strings.ToValidUTF8(text[:2000], "") + "…"
-		}
-		text = strings.ReplaceAll(text, "\t", "    ")
+		normalized := false
 		var spans []ui.Span
 		if r.Changed && peer >= 0 {
 			other := file.OldLines
@@ -205,11 +225,19 @@ func (a *application) diffCell(c *ui.Context, file review.File, r review.Row, ol
 				other = file.NewLines
 			}
 			if peer < len(other) {
-				compare := strings.ReplaceAll(other[peer], "\t", "    ")
-				if len(compare) > 2000 {
-					compare = strings.ToValidUTF8(compare[:2000], "") + "…"
+				oldAt, newAt := peer, line
+				if old {
+					oldAt, newAt = line, peer
 				}
-				changed, _ := linediff.Words(text, compare)
+				words := state.wordCache.pair(file, oldAt, newAt)
+				normalized = true
+				changed := words.newSpans
+				if old {
+					changed = words.oldSpans
+					text = words.oldText
+				} else {
+					text = words.newText
+				}
 				at := 0
 				for _, span := range changed {
 					spans = append(spans, ui.Span{Text: text[at:span.Start], Color: color}, ui.Span{Text: text[span.Start:span.End], Color: a.pal.Text, Weight: 700})
@@ -219,6 +247,9 @@ func (a *application) diffCell(c *ui.Context, file review.File, r review.Row, ol
 			}
 		}
 		if len(spans) == 0 {
+			if !normalized {
+				text = shownDiffLine(text)
+			}
 			spans = []ui.Span{{Text: text, Color: color}}
 		}
 		ui.RichText(c, spans...).Font(reviewFont()).FontSize(12).SingleLine().Selectable()

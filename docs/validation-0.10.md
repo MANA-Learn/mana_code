@@ -12,4 +12,4 @@
 
 本地完整 `go test ./... -timeout=8m` 与 `go vet ./...` 通过；Windows 原生联合 smoke 全项通过（build/0.10/native-smoke.json），会话、自动 diff、hunk、回退/恢复、终端通知与设置热切换继续正常。macOS arm64 和 Linux amd64 交叉构建通过。测量完整分发目录分别约 Windows 20.42 MB、macOS 18.85 MB、Linux 20.06 MB，包含库、说明和许可；保持 21 MB 迁移硬上限。
 
-三平台 CI 结果以本批关联运行为准。尚无外部 SSH 主机、macOS/Linux GUI 实机验证，不能由回环测试或交叉构建替代。没有发起模型请求。
+提交 64b4bc59c79ffd0d5ef87b9cb578ec0f3467417b 的 [三平台 CI](https://github.com/MANA-Learn/mana_code/actions/runs/38991998465) 已全部通过。macOS 夹具对 /var 与 /private/var 使用规范化路径比较，产品目录边界未放宽。尚无外部 SSH 主机、macOS/Linux GUI 实机验证，不能由回环测试或交叉构建替代。没有发起模型请求。

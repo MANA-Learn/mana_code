@@ -22,10 +22,10 @@ func (a *application) setReviewMode(s *sessionView, mode string) {
 	a.buildReview(s)
 }
 func (a *application) hunkAllowed(s *sessionView) bool {
-	return a.selected == s && !a.busy && !s.running && !a.dirtyRoot(s.data.Dir) && sshOnline(s.data.Dir)
+	return !s.reviewOnly && a.selected == s && !a.busy && !s.running && !a.dirtyRoot(s.data.Dir) && sshOnline(s.data.Dir)
 }
 func (a *application) hunkActions(c *ui.Context, s *sessionView, f review.File, h int) {
-	if s.reviewMode == "" || h < 0 || h >= len(f.Hunks) {
+	if s.reviewOnly || s.reviewMode == "" || h < 0 || h >= len(f.Hunks) {
 		return
 	}
 	if f.Note != "" || !f.OldExists || !f.NewExists || f.TrailingNewlineChanged {

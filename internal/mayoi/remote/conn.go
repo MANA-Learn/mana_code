@@ -487,6 +487,22 @@ func (c *Conn) Command(stdin io.Reader, script string, args ...string) (*exec.Cm
 	return c.command(ctx, sock, stdin, script, args...), nil
 }
 
+// CommandContext ends when either its caller or the shared connection ends.
+// release must be called after Run/Wait, including failures to start.
+func (c *Conn) CommandContext(parent context.Context, stdin io.Reader, script string, args ...string) (*exec.Cmd, func(), error) {
+	sock, live, err := c.live()
+	if err != nil {
+		return nil, func() {}, err
+	}
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	stop := context.AfterFunc(live, cancel)
+	release := func() { stop(); cancel() }
+	return c.command(ctx, sock, stdin, script, args...), release, nil
+}
+
 func (c *Conn) command(ctx context.Context, sock string, stdin io.Reader, script string, args ...string) *exec.Cmd {
 	var b strings.Builder
 	b.WriteString("set --")

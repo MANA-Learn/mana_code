@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.10 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.11 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.6 原型](docs/images/prototype-0.6-markdown-vim.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.10 状态 |
+| 能力 | 0.11 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -50,6 +50,14 @@
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
 
+## 0.11 SCM 浏览与 diff 性能
+
+- Ctrl Shift G / 命令面板 Source Control：改动分组、提交图、历史分页、所有分支、引用和详情；点击文件或提交浏览对应版本。
+- Review all changes 把暂存与未暂存分区放入同一 diff；同文件的两种版本保留独立的折叠、词级强调和导航。源仓库浏览保持 HEAD、index 和未保存文档不变。
+- 复用 Mayoi 的词级行对缓存，补齐行内 diff 配对信息，增加容量和长行处理上限；排序、图布局和版本读取在后台运行。目录范围查询和关闭取消保护界面响应。
+- 保留现有会话 hunk、自动 diff 与可恢复回退；整文件暂存、提交、分支和冲突写入继续推进。来源与验证范围见 [0.11 记录](docs/validation-0.11.md)。
+
+![暂存与未暂存分区浏览](docs/images/prototype-0.11-scm.png)
 ## 0.10 普通目录与 SSH 端口
 
 - Open folder 可打开本地或远程普通目录，保留所选子目录；文件树、编辑、搜索无需 Git。隔离 agent 会话仍需 Git 初始提交，初始化后点 Refresh files 可更新入口状态。
@@ -96,13 +104,13 @@
 
 ## 平台与体积
 
-0.10 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
+0.11 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 20.42 MB | 原生自动验收通过 |
-| macOS | Apple Silicon | 约 18.85 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 20.06 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 20.57 MB | 原生自动验收通过 |
+| macOS | Apple Silicon | 约 19.01 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 20.20 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
@@ -125,7 +133,7 @@ Windows 下可使用构建脚本；跨平台执行脚本需要 PowerShell 7：
 .\scripts\run.ps1
 ```
 
-构建结果位于 `build/0.10/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
+构建结果位于 `build/0.11/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
 
 ```powershell
 .\scripts\build.ps1 -TargetOS darwin -Arch arm64

@@ -51,6 +51,9 @@ type sessionView struct {
 	reviewSplit, reviewFull   bool
 	reviewOpen                map[string]bool
 	reviewLoading             bool
+	reviewOnly                bool
+	reviewLabel               string
+	wordCache                 diffWordCache
 	reviewBuild, reviewCursor int
 }
 type application struct {
@@ -99,6 +102,7 @@ type application struct {
 	stopWatch                context.CancelFunc
 	files                    map[string]*fileWorkspace
 	showFiles, quickOpen     bool
+	scmVisible               bool
 	quickQuery               string
 	showSearch               bool
 	quickSelection           int
@@ -168,7 +172,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.10", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.11", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -287,6 +291,7 @@ func (a *application) addSession(s *workspace.Session) *sessionView {
 	return v
 }
 func (a *application) selectSession(s *sessionView) {
+	a.scmVisible = false
 	a.hunkPreview = nil
 	a.selected = s
 	a.project = s.data.Project
@@ -440,6 +445,7 @@ func shell(command string) []string {
 	return []string{sh, "-l"}
 }
 func (a *application) prepare(undo bool) {
+	a.scmVisible = false
 	s := a.selected
 	if s == nil || s.running {
 		return
@@ -574,7 +580,7 @@ func (a *application) view(c *ui.Context) {
 			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
 			ui.Text(c, "CODE  /  SESSION WORKSPACE").SingleLine().FontSize(11).TextColor(muted).Grow(1).MinWidth(0)
 			ui.Button(c, "Quick open").OnClick(a.openQuick)
-			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() { a.selected = nil; a.preview = nil; a.showFiles = true })
+			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() { a.selected = nil; a.preview = nil; a.showFiles = true; a.scmVisible = false })
 			ui.Button(c, "Next attention").OnClick(a.nextAttention)
 			ui.Button(c, "Open folder").Disabled(a.busy).OnClick(a.openProject)
 			ui.Button(c, "Recent").Disabled(a.busy).OnClick(a.openRecentPicker)
@@ -597,6 +603,10 @@ func (a *application) view(c *ui.Context) {
 				}
 				a.sshDialogView(c)
 				a.sshStatus(c)
+				if a.scmVisible && a.project != "" {
+					a.scmView(c)
+					return
+				}
 				s := a.selected
 				if s == nil {
 					if a.project != "" {
@@ -669,7 +679,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.10  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.11  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)

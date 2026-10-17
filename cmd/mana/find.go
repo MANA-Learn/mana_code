@@ -41,6 +41,7 @@ func (f *fileWorkspace) finder(d *editor.Document) *findState {
 	return s
 }
 func (a *application) openFind(replace bool) {
+	a.scmVisible = false
 	f := a.fileSpace()
 	if f == nil || f.active == nil {
 		return
