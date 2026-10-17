@@ -15,6 +15,8 @@ import (
 	"time"
 )
 
+const smokeSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="#27a67b"/></svg>`
+
 // smoke drives the same saved-profile launch path as the Launch agent button.
 // An optional installed CLI is probed only with --version, never a paid request.
 func (a *application) smoke(report string) {
@@ -43,7 +45,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			finish(map[string]any{"theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
+			finish(map[string]any{"theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -386,6 +388,63 @@ func (a *application) smoke(report string) {
 						data, e := os.ReadFile(filepath.Join(dir, "README.md"))
 						if e != nil || strings.Contains(string(data), "Native live preview") {
 							fail(fmt.Errorf("Markdown source/session isolation failed"))
+							return
+						}
+					}
+					path := filepath.Join(f.root, "mana-smoke-preview.svg")
+					if e := os.WriteFile(path, []byte(smokeSVG), 0600); e != nil {
+						fail(e)
+						return
+					}
+					a.openFile(f, path)
+					stage = 24
+				case 24:
+					f := a.fileSpace()
+					if f.active == nil || filepath.Base(f.active.Path()) != "mana-smoke-preview.svg" {
+						return
+					}
+					s := a.svgState(f, f.active)
+					s.enabled = true
+					a.followSVG(f, f.active, s)
+					stage = 25
+				case 25:
+					f := a.fileSpace()
+					s := a.svgState(f, f.active)
+					if s.running || s.svg == nil {
+						return
+					}
+					if s.err != "" || s.w != 64 || s.h != 32 {
+						fail(fmt.Errorf("native SVG preview failed: %s", s.err))
+						return
+					}
+					f.active.SetText(strings.Replace(smokeSVG, `width="64"`, `width="96"`, 1))
+					a.followSVG(f, f.active, s)
+					stage = 26
+				case 26:
+					f := a.fileSpace()
+					s := a.svgState(f, f.active)
+					if s.running || s.w != 96 {
+						return
+					}
+					if !f.active.Dirty() || !f.active.Undo() {
+						fail(fmt.Errorf("SVG live buffer/undo failed"))
+						return
+					}
+					a.followSVG(f, f.active, s)
+					stage = 27
+				case 27:
+					f := a.fileSpace()
+					s := a.svgState(f, f.active)
+					if s.running || s.w != 64 {
+						return
+					}
+					if f.active.Dirty() {
+						fail(fmt.Errorf("SVG undo did not restore saved buffer"))
+						return
+					}
+					for _, dir := range []string{x.data.Project, y.data.Dir} {
+						if _, e := os.Stat(filepath.Join(dir, "mana-smoke-preview.svg")); !os.IsNotExist(e) {
+							fail(fmt.Errorf("SVG source/session isolation failed"))
 							return
 						}
 					}

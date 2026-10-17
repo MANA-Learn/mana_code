@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.26 SVG 预览
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/svg.go` 改编 `cmd/mayoi/viewer.go` followSVG 与 `viewer_test.go` TestSVGPreview，保留 MIT。使用同一 MyGo ui.ParseSVG 和已迁移 imageview 的几何/绘制；MANA 以源代码/预览分栏接入现有文件缓冲，将解析移到 worker，250 ms 去抖、单 worker、不可变文本快照、generation/版本与关闭状态检查，坏输入保留上一张有效 SVG。
+
+增加 2 MiB 文本限额、有限正数尺寸验证，保留 float32 小数尺寸；不引入 WebView 或额外浏览器渲染器。SVG 支持范围沿用固定 MyGo（不含 SVG 文本、嵌入图片、pattern、marker、filter）。图片与 SVG 的自定义键绑定各自 viewer 身份，宏等待 SVG 解析，关闭/重命名/Save as 取消旧任务。
+
+原生 UI 回归覆盖未保存更新、无效/恢复、分栏画布的实际尺寸、缩放、旧快照丢弃、关闭、尺寸/大小限制和宏 open→preview→zoom；截图检查实际复现并修复 percent 尺寸在自动 flex 栏内导致画布为零的问题。原生 smoke 增加隔离会话 SVG 的打开、未保存更新、undo 与源目录/另一会话不出现该文件的检查，结果见 docs/validation-0.26.md。
+
 ## 0.25 原生图片查看器
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`internal/mayoi/imageview/view.go` 提取 `cmd/mayoi/viewer.go` 的 fitScale/maxScale/scaleIn/place/zoomAt/zoomBy/viewerInput/checkers/checkTileOf/intersect，保留 MIT；viewerView 绘图适配导出的 MANA palette，无上游图标/品牌。`load.go` 改编 readImage/decodeImage，先校验工作区及解码尺寸，再创建位图；与原上游对大图先解码再缩小不同，MANA 当前对超限图明确拒绝。

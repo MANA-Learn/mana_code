@@ -201,11 +201,20 @@ func (a *application) commands() []command {
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
 		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
 			if f, d := a.activeDocument(); d != nil {
+				if isSVG(d.Path()) {
+					s := a.svgState(f, d)
+					s.enabled = !s.enabled
+					s.cancel()
+					return
+				}
 				m := a.markdownState(f, d)
 				m.enabled = !m.enabled
 				m.cancel()
 			}
-		}, func() bool { _, d := a.activeDocument(); return doc() && d != nil && markdown.IsMarkdown(d.Path()) }},
+		}, func() bool {
+			_, d := a.activeDocument()
+			return doc() && d != nil && (markdown.IsMarkdown(d.Path()) || isSVG(d.Path()))
+		}},
 		{"view.zoomIn", "Zoom In", "CmdOrCtrl+=", func() { a.zoomFont(1) }, nil},
 		{"view.zoomOut", "Zoom Out", "CmdOrCtrl+-", func() { a.zoomFont(-1) }, nil},
 		{"view.zoomReset", "Reset Zoom", "CmdOrCtrl+0", func() { a.zoomFont(0) }, nil},
@@ -281,6 +290,10 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	}
 }
 func (a *application) zoomFont(by float32) {
+	if s := a.activeSVG(); s != nil {
+		s.view.Zoom(int(by))
+		return
+	}
 	if v := a.activeImage(); v != nil {
 		v.view.Zoom(int(by))
 		return

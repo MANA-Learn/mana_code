@@ -88,7 +88,7 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 		k.chord = nil
 		bd := *b
 		_, document := a.activeDocument()
-		viewer := a.activeImage()
+		viewer := a.activeViewer()
 		session := a.selected
 		var target *terminal.Terminal
 		generation := 0
@@ -108,7 +108,7 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 			if where == placeTerminal && (a.selected != session || session == nil || session.generation != generation || session.term != target) {
 				return
 			}
-			if where == placeViewer && a.activeImage() != viewer {
+			if where == placeViewer && a.activeViewer() != viewer {
 				return
 			}
 			a.runBinding(bd.Command, bd.Args, where)

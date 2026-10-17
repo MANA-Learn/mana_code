@@ -31,10 +31,13 @@ type View struct {
 
 func clamp(v, lo, hi float32) float32 { return min(max(v, lo), hi) }
 func (v *View) Set(src ui.ImageSource, w, h int) {
-	if v.w != float32(w) || v.h != float32(h) {
+	v.SetSource(src, float32(w), float32(h))
+}
+func (v *View) SetSource(src ui.ImageSource, w, h float32) {
+	if v.w != w || v.h != h {
 		v.zoom, v.panX, v.panY = 0, 0, 0
 	}
-	v.src, v.w, v.h = src, float32(w), float32(h)
+	v.src, v.w, v.h = src, w, h
 }
 func (v *View) Zoom(step int)               { v.zoomBy(step) }
 func (v *View) Input(ev ui.InputEvent) bool { return v.input(ev) }

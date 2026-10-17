@@ -1,10 +1,12 @@
-# MANA Code 0.25 开发构建说明
+# MANA Code 0.26 开发构建说明
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.25.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.26.md。
 
 ## 快捷键
+
+SVG 文本打开后勾选 SVG preview 或 Toggle Preview（Ctrl/⌘ Shift V），显示原生分栏预览并跟随未保存内容；坏输入保留上一张有效图，关闭不改文件。支持缩放/拟合/拖动；最多 2 MiB，使用 MyGo 的 SVG 子集，完整布局持久化继续迁移。
 
 Settings → Keyboard shortcuts，或命令面板 Open Keyboard Shortcuts 编辑 JSONC。Apply keybindings 原子保存到 settings.json 旁的 keybindings.json，支持注释、尾逗号、组合键、布尔 when、已接入的命令与 VS Code 别名。例：`{ "key": "ctrl+k s", "command": "file.save", "when": "editorTextFocus" }`。用 `-command` 移除默认键；后面的规则优先。type 的 args.text 可向编辑器或终端插入文字。配置编辑区保留原生编辑键。
 

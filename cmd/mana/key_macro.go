@@ -120,6 +120,11 @@ func (a *application) macroIOBusy() bool {
 		if len(f.opening) > 0 {
 			return true
 		}
+		if d := f.active; d != nil && f.activeImage == nil && isSVG(d.Path()) {
+			if s := f.svg[d]; s != nil && s.enabled && (s.running || s.timer != nil || !s.seen || s.version != d.Version()) {
+				return true
+			}
+		}
 		for _, d := range f.docs {
 			if d.Saving {
 				return true

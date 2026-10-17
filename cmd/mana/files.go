@@ -38,6 +38,7 @@ type fileWorkspace struct {
 	afterOpen       map[string]func(*editor.Document)
 	closed          bool
 	previews        map[*editor.Document]*markdownState
+	svg             map[*editor.Document]*svgState
 	find            map[*editor.Document]*findState
 	autoSave        map[*editor.Document]*autoSave
 	scm             *scmState
@@ -103,6 +104,9 @@ func (f *fileWorkspace) close() {
 	}
 	for _, m := range f.previews {
 		m.cancel()
+	}
+	for _, s := range f.svg {
+		s.cancel()
 	}
 	if f.search.cancel != nil {
 		f.search.cancel()
@@ -279,6 +283,10 @@ func (a *application) closeFile(f *fileWorkspace, d *editor.Document) {
 	a.discardFile(f, d)
 }
 func (a *application) discardFile(f *fileWorkspace, d *editor.Document) {
+	if s := f.svg[d]; s != nil {
+		s.cancel()
+		delete(f.svg, d)
+	}
 	if m := f.previews[d]; m != nil {
 		m.cancel()
 		delete(f.previews, d)
@@ -427,6 +435,10 @@ func (a *application) fileView(c *ui.Context) {
 							ui.Button(c, "Refresh preview").OnClick(func() { m.cancel() })
 						}
 					}
+					if isSVG(d.Path()) {
+						s := a.svgState(f, d)
+						ui.Checkbox(c, &s.enabled, "SVG preview").OnClick(func() { s.cancel(); d.Focus() })
+					}
 					ui.Button(c, "Undo").OnClick(func() { d.Undo(); d.Focus() })
 					ui.Button(c, "Find").OnClick(func() { a.openFind(false) })
 					ui.Button(c, "Comment").OnClick(a.addReviewComment)
@@ -469,7 +481,12 @@ func (a *application) fileView(c *ui.Context) {
 				}
 				a.findView(c, f, d)
 				m := f.previews[d]
-				if m != nil && m.enabled {
+				if s := f.svg[d]; s != nil && s.enabled && isSVG(d.Path()) {
+					ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+						ui.Column(c).Basis(0).Grow(1).MinWidth(0).MinHeight(0).Clip().Children(func() { d.View(c) })
+						a.svgView(c, f, d, s)
+					})
+				} else if m != nil && m.enabled {
 					ui.Row(c).Grow(1).MinHeight(0).Children(func() {
 						ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Children(func() { d.View(c) })
 						a.markdownView(c, f, d, m)

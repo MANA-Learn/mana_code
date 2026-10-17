@@ -191,6 +191,9 @@ func (a *application) runFileAction(p *filePrompt) {
 				if m := f.previews[p.doc]; m != nil {
 					m.cancel()
 				}
+				if s := f.svg[p.doc]; s != nil {
+					s.cancel()
+				}
 			}
 			if action == "Delete" {
 				for _, v := range slices.Clone(f.images) {
@@ -252,6 +255,9 @@ func (a *application) filesRenamed(f *fileWorkspace, old, to string) {
 			f.tree.Watch(d.Path())
 			if m := f.previews[d]; m != nil {
 				m.cancel()
+			}
+			if s := f.svg[d]; s != nil {
+				s.cancel()
 			}
 		}
 	}
