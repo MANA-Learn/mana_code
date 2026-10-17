@@ -90,6 +90,7 @@ type application struct {
 	branches                 *branchPicker
 	reviews                  map[string]*reviewState
 	reviewRoot               string
+	terminalTransfers        []*terminalTransfer
 	store                    *workspace.Store
 	sourceIndex              *sourcecontrol.Manager
 	sourceBusyScope          string
@@ -191,7 +192,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.20", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.21", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -223,6 +224,7 @@ func main() {
 				a.stopWatch()
 			}
 			for _, s := range a.sessions {
+				a.cancelTerminalTransfers(s)
 				if s.term != nil {
 					s.term.Close()
 				}
@@ -370,6 +372,7 @@ func (a *application) launch(s *sessionView, command []string) {
 	if a.busy || s == nil || s.running {
 		return
 	}
+	a.cancelTerminalTransfers(s)
 	s.running = true
 	s.generation++
 	gen := s.generation
@@ -388,7 +391,7 @@ func (a *application) launch(s *sessionView, command []string) {
 		if prefs.TerminalCopyOnSelect {
 			copyOnSelect = terminal.CopyOnSelectClipboard
 		}
-		term, e := terminal.New(terminal.Options{Dir: dir, Command: command, Scrollback: 2 << 20,
+		opts := terminal.Options{Dir: dir, Command: command, Scrollback: 2 << 20,
 			Font: terminalFont(prefs), Theme: theme.For(prefs.Theme, false).Terminal(), DarkTheme: theme.For(prefs.Theme, true).Terminal(), CopyOnSelect: copyOnSelect,
 			OnKey: func(mods ui.Modifiers, key ui.Key) bool {
 				if key == ui.KeyF && mods == ui.Cmd|ui.Shift {
@@ -424,13 +427,16 @@ func (a *application) launch(s *sessionView, command []string) {
 						return
 					}
 					s.running = false
+					a.cancelTerminalTransfers(s)
 					a.alert(s, fmt.Sprintf("Process exited (%d)", code))
 					if a.selected == s {
 						a.refresh()
 					}
 				})
 			},
-		})
+		}
+		a.configureTerminalClipboard(&opts, s, gen)
+		term, e := terminal.New(opts)
 		if e != nil {
 			return func() {
 				s.running = false
@@ -697,8 +703,9 @@ func (a *application) view(c *ui.Context) {
 			})
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
-			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.20  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			a.terminalTransferView(c)
+			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
+			ui.Text(c, "PROTOTYPE 0.21  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)

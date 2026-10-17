@@ -181,6 +181,7 @@ func (a *application) disconnectSSH(host string) {
 	}
 	for _, s := range a.sessions {
 		if remote.HostOf(s.data.Dir) == host && s.term != nil {
+			a.cancelTerminalTransfers(s)
 			s.generation++
 			s.term.Close()
 			s.term = nil

@@ -148,7 +148,7 @@ func Start(t *testing.T) *Host {
 								}
 								cmd := exec.CommandContext(childCtx, shell, "-c", script)
 								hide(cmd)
-								cmd.Env = append(os.Environ(), "HOME="+remoteHome, "SHELL="+posix(shell), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+filepath.ToSlash(filepath.Join(home, "empty-gitconfig")))
+								cmd.Env = append(os.Environ(), "HOME="+remoteHome, "TMPDIR="+remoteHome, "SHELL="+posix(shell), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+filepath.ToSlash(filepath.Join(home, "empty-gitconfig")))
 								input, inputErr := cmd.StdinPipe()
 								if inputErr != nil {
 									return

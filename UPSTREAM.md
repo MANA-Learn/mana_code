@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.21 终端剪贴板与远程上传
+
+固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/terminal_clipboard.go` 改编原 `cmd/mayoi/transfer.go` terminalPaste/uploadPaths/quotePaths/transferStatus 与 `filedrop.go` shellQuote，保留 MIT；复用已导入 `internal/remote/transfer.go` Conn.Upload、临时目录、tar 流、进度和取消。支持本机文件/文件夹及纯 PNG 向 SSH 终端上传；跨主机复制与通用文件传输 UI 仍待接入。
+
+MANA 使用 OnPaste 收到的明确 Data 快照，PNG 校验/临时文件写入在 worker，单张 32 MiB；本地临时文件私有并在结束后删除，远端文件供目标程序继续读取。完成时严格检查原 session、terminal 指针、generation、存活状态与 bracketed paste，不追加 Enter；不在不支持时裸发送多行。退出/重启/断线取消上传，其他会话不受影响。原生 ClipboardAsk 和 OnPasteStatus 接入，不修改 MyGo 剪贴板协议；本地截图走已有 Ghostty 协议。测试用实际 DLL、内存连接与临时系统 OpenSSH，包含本地空粘贴触发、远端字节/特殊文件名、取消、旧 generation 和 OSC 52 Allow/Deny。未请求模型。
+
+`internal/sshtest` 将临时主机 TMPDIR 指向其私有测试目录，上传夹具随测试清理，不使用外部主机。完整终端布局、跨主机传输和平台实机图片验收继续进行。
+
 ## 0.20 随包原生库分发配置
 
 Mayoi 基线不变。MyGo 固定 f58e5a0d8ba9，`plugins/terminal/internal/library/library.go` 的 download 原函数移至 `download.go`，默认行为不变；`mana_bundled` 标签改用 `download_bundled.go`，正式程序缺库时提示恢复分发文件。保留显式环境路径、资源/程序旁/缓存查找，构建脚本继续下载并核对固定 SHA-256 后附带原生库。该标签仅排除运行时开发下载路径，不关闭 Go 内联，不改变 UI、VT 或 SSH 协议。详见第三方补丁记录与 0.20 验证。

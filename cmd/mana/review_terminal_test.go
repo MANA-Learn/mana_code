@@ -29,7 +29,7 @@ func (c *reviewTestConn) Close() error {
 
 // Opt in with an already verified platform library. This uses actual Ghostty
 // VT encoding and an in-memory connection, never a shell or paid agent.
-func reviewNativeTerminal(t *testing.T) (*terminal.Terminal, *reviewTestConn) {
+func reviewNativeTerminal(t *testing.T, options ...terminal.Options) (*terminal.Terminal, *reviewTestConn) {
 	t.Helper()
 	lib := os.Getenv("MANA_TEST_GHOSTTY")
 	if lib == "" {
@@ -38,7 +38,12 @@ func reviewNativeTerminal(t *testing.T) (*terminal.Terminal, *reviewTestConn) {
 	t.Setenv("MYGO_GHOSTTY_VT", lib)
 	reader, writer := io.Pipe()
 	c := &reviewTestConn{reader: reader, writer: writer, input: make(chan []byte, 8)}
-	term, e := terminal.New(terminal.Options{Conn: c})
+	opts := terminal.Options{}
+	if len(options) > 0 {
+		opts = options[0]
+	}
+	opts.Conn = c
+	term, e := terminal.New(opts)
 	if e != nil {
 		t.Fatal(e)
 	}
