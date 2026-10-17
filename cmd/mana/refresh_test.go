@@ -18,7 +18,11 @@ func TestEditorSaveRequestsBackgroundDiffWithoutFileWatchEvent(t *testing.T) {
 	results := make(chan changes.Result, 8)
 	// Deliberately watch a different directory. Saving this document cannot
 	// produce an event there, so only an explicit Request updates the diff.
-	m, e := changes.StartDetailed(context.Background(), t.TempDir(), func() changes.Result {
+	watchDir := t.TempDir()
+	if _, e := workspace.Git(watchDir, "init"); e != nil {
+		t.Fatal(e)
+	}
+	m, e := changes.StartDetailed(context.Background(), watchDir, func() changes.Result {
 		data, err := os.ReadFile(d.Path())
 		return changes.Result{Diff: string(data), Err: err}
 	}, func(r changes.Result) { results <- r })
@@ -27,7 +31,10 @@ func TestEditorSaveRequestsBackgroundDiffWithoutFileWatchEvent(t *testing.T) {
 	}
 	defer m.Close()
 	select {
-	case <-results:
+	case first := <-results:
+		if first.Err != nil || first.Diff != "disk\n" {
+			t.Fatal("initial monitor read failed", first)
+		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("initial monitor read missing")
 	}
