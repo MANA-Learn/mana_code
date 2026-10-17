@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.28 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.29 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.28 状态 |
+| 能力 | 0.29 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -59,6 +59,12 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.29 锁栏与标签换行
+
+Split Right 后可 Lock column 固定参考栏，新文件从工作栏打开；空锁栏继续保留，Unlock column 解除。锁定不影响编辑和保存，状态随布局恢复。Alt＋Z 切换当前文本标签换行；其他视图保持独立，全局 Word Wrap 变化后全部重新跟随设置。见 [0.29 验证记录](docs/validation-0.29.md)。
+
+![工作栏与锁定参考栏](docs/images/prototype-0.29-locked-column.png)
 
 ## 0.28 文件布局恢复
 
@@ -256,13 +262,13 @@ PNG/JPEG/GIF/WebP/BMP 打开为图片标签，支持透明背景、拟合、分�
 
 ## 平台与体积
 
-0.28 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.29 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.447 MB | 完整应用、原生 smoke 与 VT/SSH 回归通过 |
-| macOS | Apple Silicon | 约 17.935 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 19.125 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 19.459 MB | 完整应用、原生 smoke 与 VT/SSH 回归通过 |
+| macOS | Apple Silicon | 约 17.952 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 19.137 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 

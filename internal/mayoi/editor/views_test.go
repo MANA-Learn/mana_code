@@ -11,6 +11,60 @@ import (
 	"mana/internal/mayoi/settings"
 )
 
+func TestViewWrapOverrideForkAndRestoredChoice(t *testing.T) {
+	d := fixture(t, "long line\n")
+	prefs := settings.Default().Prefs
+	d.Configure(prefs, nil)
+	d.ToggleWrap()
+	copy := d.Fork()
+	copy.Configure(prefs, nil)
+	if !d.WordWrap() || !copy.WordWrap() {
+		t.Fatal("fork did not inherit wrap")
+	}
+	copy.ToggleWrap()
+	if !d.WordWrap() || copy.WordWrap() {
+		t.Fatal("fork wrap not independent")
+	}
+	state := d.ViewState()
+	restored := d.Fork()
+	restored.SetWrapGeneration(2)
+	restored.RestoreViewState(state)
+	restored.Configure(prefs, nil)
+	if !restored.WordWrap() {
+		t.Fatal("restored wrap not applied")
+	}
+	*state.Wrap = false
+	if !restored.WordWrap() || !*restored.WrapOverride(2) {
+		t.Fatal("restored view aliases stored wrap pointer")
+	}
+	restored.SetWrapGeneration(3)
+	restored.Configure(prefs, nil)
+	if restored.WordWrap() || restored.WrapOverride(3) != nil {
+		t.Fatal("global generation retained override")
+	}
+}
+
+func TestViewWrapUsesNativeLineGeometry(t *testing.T) {
+	d := fixture(t, strings.Repeat("lorem ipsum ", 100)+"\n")
+	prefs := settings.Default().Prefs
+	d.Configure(prefs, nil)
+	tt := ui.NewTester(func(c *ui.Context) { ui.Column(c).Fill().Children(func() { d.View(c) }) }, 420, 300)
+	tt.Frame()
+	if d.hscroll.MaxX <= 0 {
+		t.Fatal("unwrapped long line cannot scroll")
+	}
+	d.ToggleWrap()
+	tt.Frame()
+	if d.hscroll.MaxX != 0 || len(d.lines.Rows(0)) < 2 {
+		t.Fatal("wrapped line was not laid out in native rows", d.hscroll.MaxX, d.lines.Rows(0))
+	}
+	d.ToggleWrap()
+	tt.Frame()
+	if d.hscroll.MaxX <= 0 {
+		t.Fatal("unwrapped line did not regain horizontal scroll")
+	}
+}
+
 func TestForkSharesBufferHistoryAndIOButKeepsSelectionAndScroll(t *testing.T) {
 	a := fixture(t, "alpha\nbeta\n")
 	a.SelectKeepFocus(0, 0)

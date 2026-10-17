@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.29 锁栏与标签换行
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/columnlock.go` 改编原 columnlock.go 的 fileColumn/toggleColumnLock，保留 MIT：隐式文件打开绕开锁栏，显式选择/移动仍可进入；锁栏清空后保留，无工作栏时在左侧创建。使用既有共享文档和异步 open，不把锁栏当作只读文件。MANA 的八栏上限要求保留一个工作栏；全锁的旧布局在上限内恢复一个工作栏。布局继续复用 Column.Locked/FileColumn。
+
+editor/views.go 的独立 wrap/WrapGen 与命令 view.wordWrapTab 改编原 wrap.go 的 wraps/toggleTabWrap 及 columns.go ownWrap；仍调用已迁移原生换行几何。全局 WordWrap 变化后标签重新跟随全局；Fork 继承当前选择，之后每视图独立，恢复时复制指针值。全局修改会刷新布局持久化，隐藏标签不残留旧代选择。暂不宣称 diff 标签独立换行完成。
+
+原生 UI 测试从 columnlock_test.go/wrap_test.go 的场景适配，覆盖文件打开目标/焦点、空锁栏、重启、上限、Alt+Z、全局变化及多视图；修复分隔条不应抢焦点、空栏焦点和切栏键先于文本导航。见 docs/validation-0.29.md。
+
 ## 0.28 文件布局恢复
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/layout.go` 改编原 `cmd/mayoi/columns.go` rememberTabs/restoreExpanded/restoreTab/restoreEditor/restoreTabs，复用已导入 settings.Column/Tab/Session 结构；保留 MIT。editor 的 ViewState/RestoreViewState 提取原选区截断和滚动恢复，应用保存各视图、当前栏、栏宽、图片标签、Markdown/SVG 预览和展开目录。

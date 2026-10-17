@@ -19,6 +19,7 @@ type fileColumn struct {
 	active *editor.Document
 	weight float32
 	body   ui.Handle
+	locked bool
 }
 
 func (f *fileWorkspace) containsDocument(d *editor.Document) bool {
@@ -43,17 +44,24 @@ func (a *application) activateColumn(f *fileWorkspace, col *fileColumn, focus bo
 		f.activeImage = nil
 	}
 	f.column, f.active = i, col.active
+	if !col.locked {
+		f.fileColumn = col
+	}
 	if changed {
 		a.scheduleFileLayout(f)
 	}
-	if focus && col.active != nil {
+	if focus {
 		f.columnFocus = true
 		for _, c := range f.columns {
 			for _, d := range c.tabs {
 				d.ClearFocus()
 			}
 		}
-		col.active.Focus()
+		if col.active != nil {
+			col.active.Focus()
+		} else {
+			col.body.Focus()
+		}
 	}
 }
 
@@ -169,7 +177,7 @@ func (a *application) releaseColumnView(f *fileWorkspace, col *fileColumn, d *ed
 			col.active = col.tabs[len(col.tabs)-1]
 		}
 	}
-	if len(col.tabs) == 0 {
+	if len(col.tabs) == 0 && !col.locked {
 		f.columns = slices.DeleteFunc(f.columns, func(c *fileColumn) bool { return c == col })
 	}
 	if len(f.columns) > 0 {
@@ -203,10 +211,12 @@ func (a *application) moveFileTab(by int) {
 		}
 	}
 	from.tabs = slices.DeleteFunc(from.tabs, func(v *editor.Document) bool { return v == d })
-	if len(from.tabs) == 0 {
+	if len(from.tabs) == 0 && !from.locked {
 		f.columns = slices.DeleteFunc(f.columns, func(c *fileColumn) bool { return c == from })
-	} else {
+	} else if len(from.tabs) > 0 {
 		from.active = from.tabs[len(from.tabs)-1]
+	} else {
+		from.active = nil
 	}
 	to.tabs = append(to.tabs, d)
 	to.active = d
@@ -261,12 +271,27 @@ func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
 		ui.Row(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			for i, col := range f.columns {
 				box := ui.Column(c.Key(col.id)).Bind(&col.body).Basis(0).Grow(col.weight).MinWidth(0).MinHeight(0).Clip().Label(fmt.Sprintf("Editor column %d", col.id))
+				if col.active == nil {
+					box = box.Focusable()
+				}
 				if col == f.currentColumn() {
 					box.BorderWidth(1, 0, 0, 0).BorderColor(accent.Alpha(0.5))
 				}
 				box.Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						name := "Working column"
+						if col.locked {
+							name = "Locked column"
+						}
+						ui.Text(c, name).TextColor(muted).FontSize(10).Grow(1)
+						label := "Lock column"
+						if col.locked {
+							label = "Unlock column"
+						}
+						ui.Button(c, label).OnClick(func() { a.toggleColumnLock(f, col) })
+					})
 					a.editorColumnView(c, f, col)
-					if col.active != nil && col.active.Focused(c) {
+					if col == f.currentColumn() && (col.active != nil && col.active.Focused(c) || col.active == nil && col.body.Focused(c)) {
 						f.columnFocus = false
 					}
 					if i+1 < len(f.columns) {

@@ -32,7 +32,7 @@ func (d *Document) Fork() *Document {
 	ed.vscroll.Y, ed.hscroll.X = d.vscroll.Y, d.hscroll.X
 	ed.font, ed.style, ed.pal = d.font, d.style, d.pal
 	ed.vimEnabled = d.vimEnabled
-	return &Document{editor: ed, documentState: d.documentState}
+	return &Document{editor: ed, documentState: d.documentState, wrapOverride: d.WrapOverride(d.wrapGeneration), wrapGeneration: d.wrapGeneration}
 }
 
 func (d *Document) Primary() *Document { return d.primary }
@@ -71,10 +71,15 @@ func (d *Document) ViewState() settings.Tab {
 	if d.pending != nil {
 		sel = *d.pending
 	}
-	return settings.Tab{File: d.path, Sel: sel, ScrollX: d.hscroll.X, ScrollY: d.vscroll.Y}
+	return settings.Tab{File: d.path, Sel: sel, ScrollX: d.hscroll.X, ScrollY: d.vscroll.Y, Wrap: d.wrapOverride}
 }
 
 func (d *Document) RestoreViewState(s settings.Tab) {
+	d.wrapOverride = nil
+	if s.Wrap != nil {
+		w := *s.Wrap
+		d.wrapOverride = &w
+	}
 	n := d.buf.Len()
 	d.sel = [2]int{min(max(s.Sel[0], 0), n), min(max(s.Sel[1], 0), n)}
 	d.pending = nil
@@ -89,6 +94,31 @@ func (d *Document) RestoreViewState(s settings.Tab) {
 	}
 	d.hscroll.X, d.vscroll.Y = finite(s.ScrollX), finite(s.ScrollY)
 }
+
+// Per-tab wrap follows Mayoi wrap.go: a global WordWrap change clears the
+// view's choice, including views that were hidden when settings changed.
+func (d *Document) SetWrapGeneration(gen int) {
+	if d.wrapGeneration != gen {
+		d.wrapOverride = nil
+		d.wrapGeneration = gen
+	}
+}
+
+func (d *Document) ToggleWrap() {
+	w := !d.style.WordWrap
+	d.wrapOverride = &w
+	d.style.WordWrap = w
+}
+
+func (d *Document) WrapOverride(gen int) *bool {
+	if d.wrapOverride == nil || d.wrapGeneration != gen {
+		return nil
+	}
+	w := *d.wrapOverride
+	return &w
+}
+
+func (d *Document) WordWrap() bool { return d.style.WordWrap }
 
 // ShowFrame follows Mayoi's shownFrame check when a tab or panel returns
 // after the native TextArea was absent. The application's frame is per window.

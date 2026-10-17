@@ -100,9 +100,10 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 		}
 		d.SetReadOnly(a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()))
 		d.SetVim(a.vimEnabled)
+		d.SetWrapGeneration(a.settings.WrapGen)
 		d.Configure(a.settings.Prefs, a.pal)
 		a.editorReviewHints(f, d)
-		if len(a.keys.mapping.Bindings) > 0 {
+		if len(a.keys.mapping.Bindings) > 0 || len(f.columns) > 1 {
 			d.SetKeyRouting(a.keys.documentInput, a.keys.blocked)
 		} else {
 			d.SetKeyRouting(nil, nil)

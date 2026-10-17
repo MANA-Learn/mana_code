@@ -23,14 +23,16 @@ import (
 type Document struct {
 	*editor
 	*documentState
-	viewClosed   bool
-	reviewHints  []ReviewHint
-	onReviewHint func(string)
-	onAddReview  func()
-	keyRoute     func(*Document, ui.InputEvent) bool
-	keysBlocked  func() bool
-	onViewChange func()
-	lastLayout   settings.Tab
+	viewClosed     bool
+	reviewHints    []ReviewHint
+	onReviewHint   func(string)
+	onAddReview    func()
+	keyRoute       func(*Document, ui.InputEvent) bool
+	keysBlocked    func() bool
+	onViewChange   func()
+	lastLayout     settings.Tab
+	wrapOverride   *bool
+	wrapGeneration int
 }
 
 // File identity and IO state belong to the buffer, while cursor/scroll,
@@ -82,6 +84,9 @@ func (d *Document) Configure(p settings.Prefs, pal *theme.Palette) {
 	if p.FontSize == 0 {
 		p = settings.Default().Prefs
 		p.FontFamily = codeFont()
+	}
+	if d.wrapOverride != nil {
+		p.WordWrap = *d.wrapOverride
 	}
 	if !d.font.is(p) {
 		d.font = newFontMetrics(p)

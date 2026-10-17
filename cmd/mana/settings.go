@@ -87,6 +87,9 @@ func (a *application) applyPreferences() {
 	}
 	a.layoutApplied, a.lastDiffLayout = true, p.DiffLayout
 	for _, f := range a.files {
+		if f.layout != nil && f.layout.loaded {
+			a.scheduleFileLayout(f)
+		}
 		if layoutChanged && f.scm != nil && f.scm.review != nil {
 			setReviewLayout(f.scm.review, p.DiffLayout)
 		}

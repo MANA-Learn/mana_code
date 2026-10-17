@@ -51,6 +51,7 @@ type fileWorkspace struct {
 	column, nextColumn int
 	columnFocus        bool
 	layout             *fileLayout
+	fileColumn         *fileColumn
 }
 
 func (a *application) fileRoot() string {
@@ -177,9 +178,10 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 	f.activeImage = nil
 	a.closePreferences()
 	a.scmVisible = false
+	targetColumn := a.fileOpenColumn(f)
 	for _, d := range f.docs {
 		if d.Path() == path {
-			shown := a.showDocument(f, d)
+			shown := a.showDocumentIn(f, targetColumn, d, true)
 			a.finishOpen(f, shown)
 			shown.Focus()
 			a.showFiles = true
@@ -191,7 +193,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 		return
 	}
 	f.opening[path] = true
-	targetColumn := f.currentColumn()
+	focusColumn := f.currentColumn()
 	go func() {
 		d, err := editor.Open(f.root, path, func() { a.post(func() {}) })
 		a.post(func() {
@@ -216,7 +218,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 			if col == nil && len(f.columns) > 0 {
 				col = f.columns[0]
 			}
-			focus := col == f.currentColumn()
+			focus := focusColumn == f.currentColumn()
 			f.docs = append(f.docs, d)
 			shown := a.showDocumentIn(f, col, d, focus)
 			a.finishOpen(f, shown)

@@ -185,6 +185,23 @@ func (a *application) documentKeyInput(d *editor.Document, ev ui.InputEvent) boo
 	if a.keyInput(ev, placeEditor) {
 		return true
 	}
+	if ev.Kind == ui.InputKeyDown && ev.Mods == ui.Alt|ui.Cmd && len(f.columns) > 1 {
+		id, step := "", 0
+		if ev.Key == ui.KeyRight {
+			id, step = "view.nextColumn", 1
+		} else if ev.Key == ui.KeyLeft {
+			id, step = "view.prevColumn", -1
+		}
+		if id != "" && !a.defaultKeyDisabled(id, ev.Mods, ev.Key) {
+			root, col := f.root, f.currentColumn()
+			a.post(func() {
+				if a.fileRoot() == root && f.currentColumn() == col {
+					a.focusFileColumn(step)
+				}
+			})
+			return true
+		}
+	}
 	if ev.Kind == ui.InputKeyDown && len(a.keys.mapping.Bindings) > 0 {
 		// The editor's built-in commands must yield to explicit removals,
 		// even when no replacement binding's when clause currently holds.

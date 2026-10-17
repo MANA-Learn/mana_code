@@ -58,6 +58,10 @@ func (a *application) commands() []command {
 	}
 	session := func() bool { return a.selected != nil }
 	tab := func() bool { return doc() || a.activeImage() != nil }
+	columns := func() bool {
+		f := a.fileSpace()
+		return f != nil && len(f.columns) > 1 && !a.busy && !a.scmVisible && !a.tabTerminal && !a.settingsOpen && (a.keys == nil || !a.keys.open)
+	}
 	edited := func(id string) func() {
 		return func() {
 			if _, d := a.activeDocument(); d != nil && !a.busy {
@@ -199,11 +203,23 @@ func (a *application) commands() []command {
 		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalPanel, session},
 		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, session},
 		{"view.splitRight", "Split Right", "CmdOrCtrl+\\", a.splitFileRight, doc},
-		{"view.nextColumn", "Focus Next Column", "Alt+CmdOrCtrl+Right", func() { a.focusFileColumn(1) }, doc},
-		{"view.prevColumn", "Focus Previous Column", "Alt+CmdOrCtrl+Left", func() { a.focusFileColumn(-1) }, doc},
+		{"view.lockColumn", "Toggle Column Lock", "", a.toggleActiveColumnLock, func() bool {
+			f := a.fileSpace()
+			return f != nil && !a.busy && !a.scmVisible && !a.tabTerminal && (len(f.columns) > 0 || doc())
+		}},
+		{"view.nextColumn", "Focus Next Column", "Alt+CmdOrCtrl+Right", func() { a.focusFileColumn(1) }, columns},
+		{"view.prevColumn", "Focus Previous Column", "Alt+CmdOrCtrl+Left", func() { a.focusFileColumn(-1) }, columns},
 		{"view.moveTabNext", "Move Editor to Next Column", "", func() { a.moveFileTab(1) }, func() bool { f := a.fileSpace(); return doc() && f != nil && f.column+1 < len(f.columns) }},
 		{"view.moveTabPrev", "Move Editor to Previous Column", "", func() { a.moveFileTab(-1) }, func() bool { f := a.fileSpace(); return doc() && f != nil && f.column > 0 }},
 		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
+		{"view.wordWrapTab", "Toggle Word Wrap in Tab", "Alt+Z", func() {
+			if f, d := a.activeDocument(); d != nil {
+				d.SetWrapGeneration(a.settings.WrapGen)
+				d.Configure(a.settings.Prefs, a.pal)
+				d.ToggleWrap()
+				a.scheduleFileLayout(f)
+			}
+		}, doc},
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
 		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
 			if f, d := a.activeDocument(); d != nil {
@@ -274,7 +290,7 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
 			default:
 				continue
 			}
@@ -291,7 +307,13 @@ func (a *application) commandShortcuts(frame ui.Element) {
 		if cmd.available != nil && !cmd.available() {
 			continue
 		}
-		if frame.Shortcut(stroke.Mods, stroke.Key) {
+		hit := false
+		if cmd.id == "view.nextColumn" || cmd.id == "view.prevColumn" {
+			hit = frame.OverlayShortcut(stroke.Mods, stroke.Key)
+		} else {
+			hit = frame.Shortcut(stroke.Mods, stroke.Key)
+		}
+		if hit {
 			a.post(func() { a.runCommand(cmd.id) })
 		}
 	}

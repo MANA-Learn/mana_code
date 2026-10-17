@@ -109,10 +109,11 @@ func layoutRelative(root, path string) string {
 
 func (a *application) snapshotFileLayout(f *fileWorkspace) ([]settings.Column, int, []string) {
 	cols := make([]settings.Column, 0, max(1, len(f.columns)))
-	appendColumn := func(tabs []*editor.Document, active *editor.Document, weight float32) {
-		cs := settings.Column{Active: -1, Weight: weight}
+	appendColumn := func(tabs []*editor.Document, active *editor.Document, weight float32, locked bool) {
+		cs := settings.Column{Active: -1, Weight: weight, Locked: locked}
 		for _, d := range tabs {
 			ts := d.ViewState()
+			ts.Wrap = d.WrapOverride(a.settings.WrapGen)
 			ts.File = layoutRelative(f.root, d.Path())
 			if ts.File == "" {
 				continue
@@ -133,11 +134,11 @@ func (a *application) snapshotFileLayout(f *fileWorkspace) ([]settings.Column, i
 	column := 0
 	if len(f.columns) > 0 {
 		for _, col := range f.columns {
-			appendColumn(col.tabs, col.active, col.weight)
+			appendColumn(col.tabs, col.active, col.weight, col.locked)
 		}
 		column = min(max(f.column, 0), len(cols)-1)
 	} else if len(f.docs) > 0 {
-		appendColumn(f.docs, f.active, 1)
+		appendColumn(f.docs, f.active, 1, false)
 	}
 	if len(f.images) > 0 {
 		if len(cols) == 0 {
@@ -185,6 +186,9 @@ func (a *application) persistFileLayout(f *fileWorkspace) {
 		state = *previous
 	}
 	state.Columns, state.Column, state.FileColumn, state.Expanded = cols, column, column, expanded
+	if i := slices.Index(f.columns, f.fileColumn); i >= 0 {
+		state.FileColumn = i
+	}
 	next[f.root] = &state
 	a.settings.Sessions = next
 	if e := a.settings.PersistState(); e != nil {
@@ -351,7 +355,7 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 		if weight <= 0 || weight > 1_000_000 || math.IsNaN(float64(weight)) || math.IsInf(float64(weight), 0) {
 			weight = 1
 		}
-		col := &fileColumn{id: f.nextColumn, weight: weight}
+		col := &fileColumn{id: f.nextColumn, weight: weight, locked: cs.Locked}
 		for k, ts := range cs.Tabs {
 			if ts.Terminal || ts.Diff != "" {
 				continue
@@ -373,6 +377,7 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 					f.docs = append(f.docs, d)
 					f.tree.Watch(path)
 				}
+				d.SetWrapGeneration(a.settings.WrapGen)
 				d.RestoreViewState(ts)
 				a.bindLayoutView(f, d)
 				col.tabs = append(col.tabs, d)
@@ -403,11 +408,14 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 				}
 			}
 		}
-		if len(col.tabs) > 0 {
-			if col.active == nil {
+		if len(col.tabs) > 0 || col.locked {
+			if col.active == nil && len(col.tabs) > 0 {
 				col.active = col.tabs[len(col.tabs)-1]
 			}
 			f.columns = append(f.columns, col)
+			if i == saved.FileColumn && !col.locked {
+				f.fileColumn = col
+			}
 			if i == saved.Column {
 				focused = col
 			}
@@ -421,6 +429,9 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 	}
 	if activeImage != nil {
 		a.selectImage(f, activeImage)
+	}
+	if len(f.columns) > 0 {
+		a.fileOpenColumn(f)
 	}
 	trimImageCache(f)
 	for _, path := range expanded {

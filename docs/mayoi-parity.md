@@ -106,7 +106,7 @@
 | `view.terminalTab` | New Terminal in Editor Area | 部分接入，需补齐 |
 | `view.terminalMove` | Move Terminal to Editor Area or Panel | 已接入，继续验证 |
 | `view.terminalLockRight` | Move Terminal to Locked Right Column | 待迁移 |
-| `view.lockColumn` | Toggle Column Lock | 待迁移 |
+| `view.lockColumn` | Toggle Column Lock | 已接入文本栏：打开避让、空锁栏、恢复/工作栏；跨类型栏继续迁移 |
 | `view.splitRight` | Split Right | 已接入文本分栏，其他类型继续迁移 |
 | `view.nextColumn` | Focus Next Column | 已接入文本栏 |
 | `view.prevColumn` | Focus Previous Column | 已接入文本栏 |
@@ -116,7 +116,7 @@
 | `view.vim` | Vim Mode | 已接入，继续验证 |
 | `view.projectTabs` | Project Tabs | 部分接入，需补齐 |
 | `view.projectIcons` | Project Icons | 待迁移 |
-| `view.wordWrapTab` | Toggle Word Wrap in Tab | 待迁移 |
+| `view.wordWrapTab` | Toggle Word Wrap in Tab | 已接入文本视图；diff 独立换行继续迁移 |
 | `view.togglePreview` | Toggle Preview | 已接入，继续验证 |
 | `view.zoomIn` | Zoom In | 待迁移 |
 | `view.zoomOut` | Zoom Out | 待迁移 |
