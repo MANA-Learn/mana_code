@@ -22,16 +22,18 @@ func (a *application) reviewCommentsView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
 		if back.OverlayShortcut(0, ui.KeyEscape) {
-			a.reviewRoot = ""
+			a.closeReviewComments()
 		}
 		back.Children(func() {
 			ui.Column(c.Key("review-comments:"+root)).Width(760).MaxWidthPercent(94).MaxHeightPercent(90).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Review Comments").Children(func() {
 				ui.Row(c).Gap(8).Children(func() {
 					ui.Text(c, fmt.Sprintf("Review comments · %d", len(r.notes))).Bold().Grow(1)
-					ui.Button(c, "Close review comments").OnClick(func() { a.reviewRoot = "" })
+					ui.Button(c, "Close review comments").OnClick(a.closeReviewComments)
 				})
 				ui.Text(c, remote.Display(root)).FontSize(11).TextColor(muted).SingleLine().Tooltip(remote.Display(root))
 				ui.Row(c).Wrap().Gap(8).Children(func() {
+					ui.Button(c, "Previous review comment").Disabled(a.busy || len(r.notes) == 0).OnClick(func() { a.stepReviewComment(-1) })
+					ui.Button(c, "Next review comment").Disabled(a.busy || len(r.notes) == 0).OnClick(func() { a.stepReviewComment(1) })
 					ui.Button(c, "Copy review comments").Disabled(a.busy || len(r.notes) == 0).OnClick(func() { a.reviewMessage(root, false) })
 					ui.Button(c, "Paste review to terminal").Disabled(a.busy || len(r.notes) == 0).OnClick(func() { a.reviewMessage(root, true) })
 					ui.Button(c, "Clear review comments").Disabled(a.busy || len(r.notes) == 0).OnClick(func() {

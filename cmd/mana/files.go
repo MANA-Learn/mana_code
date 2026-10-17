@@ -378,6 +378,7 @@ func (a *application) fileView(c *ui.Context) {
 				d.SetReadOnly(a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()))
 				d.SetVim(a.vimEnabled)
 				d.Configure(a.settings.Prefs, a.pal)
+				a.editorReviewHints(f, d)
 				if (runtime.GOOS == "darwin" || !d.VimOwnsControlKeys()) && editorPane.Shortcut(ui.Cmd, ui.KeyF) {
 					a.openFind(false)
 				}

@@ -24,11 +24,49 @@ import (
 )
 
 type reviewState struct {
-	notes   []*reviewnote.Note
-	draft   *reviewnote.Note
-	text    string
-	gen     int
-	cleared []*reviewnote.Note
+	notes             []*reviewnote.Note
+	draft             *reviewnote.Note
+	text              string
+	gen               int
+	cleared           []*reviewnote.Note
+	indexGen          int
+	index             map[reviewAnchor][]*reviewnote.Note
+	indexFiles        map[string][]*reviewnote.Note
+	focusID, cursorID string
+	documents         map[string]*reviewDocumentFollow
+}
+
+type reviewAnchor struct {
+	path string
+	old  bool
+	line int
+}
+
+func (a *application) commentReviewView() *sessionView {
+	if a.settingsOpen || a.tabTerminal || a.showSearch {
+		return nil
+	}
+	if a.scmVisible {
+		return a.activeReview()
+	}
+	if !a.showFiles {
+		return a.selected
+	}
+	return nil
+}
+
+func (r *reviewState) lineNotes(path string, old bool, line int) []*reviewnote.Note {
+	if r.index == nil || r.indexGen != r.gen {
+		r.index = map[reviewAnchor][]*reviewnote.Note{}
+		r.indexFiles = map[string][]*reviewnote.Note{}
+		for _, n := range r.notes {
+			k := reviewAnchor{n.Path, n.OldSide, n.To - 1}
+			r.index[k] = append(r.index[k], n)
+			r.indexFiles[n.Path] = append(r.indexFiles[n.Path], n)
+		}
+		r.indexGen = r.gen
+	}
+	return r.index[reviewAnchor{path, old, line}]
 }
 
 func (a *application) reviewSpace(root string) *reviewState {
@@ -87,6 +125,14 @@ func (a *application) openReviewComments() {
 	if root := a.fileRoot(); root != "" {
 		a.reviewSpace(root)
 		a.reviewRoot = root
+	}
+}
+
+func (a *application) closeReviewComments() {
+	root := a.reviewRoot
+	a.reviewRoot = ""
+	if f, d := a.activeDocument(); d != nil && f != nil && f.root == root && a.commentReviewView() == nil && !a.tabTerminal {
+		d.Focus()
 	}
 }
 
@@ -151,7 +197,10 @@ func (a *application) addReviewComment() {
 	if a.busy {
 		return
 	}
-	if s := a.activeReview(); s != nil && s.reviewModel != nil {
+	if s := a.commentReviewView(); s != nil && s.reviewModel != nil {
+		if a.commentSelectedReview(s) {
+			return
+		}
 		rows := s.reviewModel.Split
 		if s.reviewLayoutKnown && !s.reviewRenderedSplit {
 			rows = s.reviewModel.Unified
@@ -205,6 +254,9 @@ func (a *application) addReviewComment() {
 }
 
 func (a *application) commentReviewLine(s *sessionView, file review.File, row review.Row, old bool) {
+	if old && !row.Changed && row.New >= 0 {
+		old = false
+	}
 	line, lines, prefix := row.New, file.NewLines, " "
 	if old {
 		line, lines = row.Old, file.OldLines
@@ -307,6 +359,7 @@ func (a *application) reviewMessage(root string, send bool) {
 				return
 			}
 			r.notes = notes
+			r.gen++
 			if !send || term == nil || !slices.Contains(a.sessions, target) || target.term != term || target.generation != generation || !target.running {
 				a.services.WriteClipboard(text)
 				a.status = fmt.Sprintf("Copied %d review comments", len(notes))

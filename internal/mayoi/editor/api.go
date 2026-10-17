@@ -23,7 +23,21 @@ type Document struct {
 	*editor
 	Root                      string
 	Conflict, Missing, Saving bool
+	reviewHints               []ReviewHint
+	onReviewHint              func(string)
+	onAddReview               func()
 }
+
+// ReviewHint is supplied by the application; rendering never scans files.
+type ReviewHint struct {
+	ID, Text string
+	From, To int
+}
+
+func (d *Document) SetReviewHints(hints []ReviewHint, open func(string), add func()) {
+	d.reviewHints, d.onReviewHint, d.onAddReview = hints, open, add
+}
+
 type SaveRequest struct {
 	Root, Path string
 	Data       []byte

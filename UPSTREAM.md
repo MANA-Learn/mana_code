@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.19 行内评论、范围摘录与导航
+
+固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`internal/mayoi/reviewnote/excerpt.go` 改编原 `cmd/mayoi/review.go` excerpt；`note.go` 增加原 byPlace / stepIn。保留 MIT，摘录复用已有 diff 的 unified 行，不重新比较文件；MANA 增加版本边界、20,000 行与字节限额。RelocateIn 保留最近匹配及平局取较早位置，慢路径改 KMP，增加随机参考对照和极端持久化行号测试。
+
+`cmd/mana/review_inline.go`、`review_selection.go`、`review_editor.go` 参照原 review.go 的行内卡片、commentDiff/copyExcerpt、goToNote/stepReviewNote、followNote 流程；`internal/mayoi/editor` 接入原生行旁提示和菜单。MANA 保留基础 diff 行索引，卡片加入行内可变高度；按工作区、Session/Unstaged/Staged/Commit 与新旧侧过滤，异步快照及 generation 检查防止过期定位覆盖新编辑。未找到原文保留引用，未保存缓冲不写盘。导航使用既有 CommitInfo 和 SCM key；仅展开目标折叠区。没有导入上游品牌或图标。
+
+`review_follow.go` 为 MANA 后台定位适配，`review_inline_test.go` 覆盖版本隔离、历史/删除侧跳转、未保存标记、折叠展开、Shift 鼠标/键盘范围与混合摘录；核心摘录/定位测试独立运行。0.18 三平台 CI run 39023308806 已通过。完整 Mayoi 功能与性能对照继续进行。
+
 ## 0.18 审阅评论基础
 
 固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。新 `internal/mayoi/reviewnote/note.go` 提取原 `cmd/mayoi/review.go` 的 note identity、relocate/relocateIn、where/ref、fence、formatReview、restoreReview；保留 MIT，字段通过既有 settings.ReviewNote 持久化。`note_test.go` 改编原 `cmd/mayoi/review_test.go` TestRelocate/TestFormatReview。MANA 增加极端持久化锚点的溢出/搜索边界，保留原片段与 outdated 标签。

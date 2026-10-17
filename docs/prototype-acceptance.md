@@ -1,8 +1,8 @@
-# MANA Code 0.18 开发构建说明
+# MANA Code 0.19 开发构建说明
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.18.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.19.md。
 
 ## 会话整文件与批量操作
 
@@ -14,7 +14,9 @@
 
 编辑器选区或光标行点 Comment；diff 文本右键 Add Review Comment。输入评论后 Save review comment，Ctrl/⌘ Enter 也可保存；Review comments 查看、编辑、删除、清空及恢复。按当前源目录或隔离会话保存，清理最近项目不会删除未发送评论。编辑器摘录上限 20,000 行/1 MiB，单条评论 1 MiB。
 
-Copy review comments 生成带文件/行号/代码片段的反馈；未保存文档优先用当前快照，变化后重新定位，找不到则标记 outdated 并保留原片段。Paste review to terminal 仅贴入相同会话和进程 generation 的存活终端，要求 bracketed paste 且不追加 Enter；不满足时复制并保留。当前是基础评论面板，行内卡片、diff 范围选择和评论导航继续迁移。
+Copy review comments 生成带文件/行号/代码片段的反馈；未保存文档优先用当前快照，变化后重新定位，找不到则标记 outdated 并保留原片段。Paste review to terminal 仅贴入相同会话和进程 generation 的存活终端，要求 bracketed paste 且不追加 Enter；不满足时复制并保留。
+
+0.19 评论显示在对应 diff 行下方，折叠处保留评论，outdated 保留原引用。编辑器行旁标记点击编辑，Previous / Next 跨文件导航，历史/删除侧回到对应比较，仅展开目标上下文。点击 diff 行旁选择控件，Shift 点击扩展；聚焦后 Shift＋方向键扩展，Ctrl/⌘ C 复制摘录、C 添加评论。右键 Copy Code Excerpt 保留增删标记；跨文件范围只摘录光标所在文件。暂存、未暂存、会话及历史提交分别绑定，后台定位不阻塞输入。
 
 未暂存的已跟踪普通文件可点 Revert SCM file，预览后 Confirm SCM file revert；取消不写入。恢复的是 index 中的版本，暂存内容保留；Undo SCM file revert 恢复之前的字节、权限或文件缺失状态。恢复记录在 source-discard，文件/HEAD/index/分支变化、外部锁和损坏校验和会拒绝自动恢复。16 MiB/文件；未跟踪删除、批量 discard、symlink/submodule 继续迁移。
 

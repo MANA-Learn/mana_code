@@ -213,7 +213,7 @@ func buildSCMRows(root string, status *git.Status, history []git.Commit, limit i
 		rows = append(rows, scmRow{key: fmt.Sprint("group:", group), label: fmt.Sprintf("%s · %d", groupNames[group], len(visible)), group: scmGroup(group), header: true})
 		for _, entry := range visible {
 			rel, _ := filepath.Rel(root, entry.Path)
-			rows = append(rows, scmRow{key: fmt.Sprintf("file:%d:%s", group, entry.Path), label: filepath.ToSlash(rel), group: scmGroup(group), entry: entry})
+			rows = append(rows, scmRow{key: scmEntryKey(scmGroup(group), entry.Path), label: filepath.ToSlash(rel), group: scmGroup(group), entry: entry})
 		}
 	}
 	rows = append(rows, scmRow{key: "commits", label: fmt.Sprintf("Commits · %d", len(history)), header: true})

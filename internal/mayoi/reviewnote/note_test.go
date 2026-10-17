@@ -7,6 +7,7 @@ package reviewnote
 import (
 	"mana/internal/mayoi/settings"
 	"math"
+	"math/rand"
 	"strings"
 	"testing"
 )
@@ -52,5 +53,61 @@ func TestRelocateOutOfRangePersistedAnchorIsBounded(t *testing.T) {
 	}
 	if at, ok := Relocate([]string{"missing"}, text, math.MaxInt); ok || at != math.MaxInt {
 		t.Fatal(at, ok)
+	}
+}
+
+func BenchmarkRelocateRepeatedContext(b *testing.B) {
+	text := make([]string, 30000)
+	for i := range text {
+		text[i] = "repeated generated line"
+	}
+	lines := make([]string, 1000)
+	for i := range lines {
+		lines[i] = "repeated generated line"
+	}
+	lines[len(lines)-1] = "changed last line"
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		Relocate(lines, text, 15000)
+	}
+}
+
+func TestRelocateNearestMatchesBoundedReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(17))
+	for range 3000 {
+		text := make([]string, rng.Intn(40))
+		for i := range text {
+			text[i] = string(rune('a' + rng.Intn(3)))
+		}
+		lines := make([]string, 1+rng.Intn(8))
+		for i := range lines {
+			lines[i] = string(rune('a' + rng.Intn(3)))
+		}
+		from := rng.Intn(60) - 10
+		best, dist := from, math.MaxInt
+		found := false
+		for at := 0; at+len(lines) <= len(text); at++ {
+			match := true
+			for j := range lines {
+				if text[at+j] != lines[j] {
+					match = false
+					break
+				}
+			}
+			if !match {
+				continue
+			}
+			d := at - from
+			if d < 0 {
+				d = -d
+			}
+			if d < dist {
+				best, dist, found = at, d, true
+			}
+		}
+		if at, ok := Relocate(lines, text, from); at != best || ok != found {
+			t.Fatalf("from=%d, text=%q lines=%q: %d/%v, want %d/%v", from, text, lines, at, ok, best, found)
+		}
 	}
 }

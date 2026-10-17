@@ -4,10 +4,13 @@
 package main
 
 import (
+	"fmt"
 	"mana/internal/mayoi/git"
 	"slices"
 	"strings"
 )
+
+func scmEntryKey(group scmGroup, path string) string { return fmt.Sprintf("file:%d:%s", group, path) }
 
 // scmGroup is a group of the changes the source control view lists.
 type scmGroup int

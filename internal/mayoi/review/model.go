@@ -46,6 +46,17 @@ type Model struct {
 	Key            string
 }
 
+// UnifiedLines reuses the imported row builder and an already computed hunk
+// set for excerpts; it does not rerun the diff or apply display folding.
+func UnifiedLines(f File) []Row {
+	u, _ := lineRows(f.OldLines, f.NewLines, f.Hunks)
+	out := make([]Row, 0, len(u))
+	for _, r := range u {
+		out = append(out, Row{Old: r.old, New: r.new, Kind: "line", Changed: r.changed(), Hunk: r.hunk, Peer: r.peer})
+	}
+	return out
+}
+
 func Build(inputs []Input, full bool, open map[string]bool) *Model {
 	m := &Model{}
 	hash := sha256.New()

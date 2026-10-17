@@ -47,6 +47,15 @@ func (d *Document) View(c *ui.Context) {
 	}
 	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(p.Editor).Children(func() {
 		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(f.family).FontSize(f.size).FontWeight(f.weight).FontFeatures(f.featureList()...).FixedLineHeight(lineHeight).TextColor(p.Text).FillHeight().Padding(8, 24, 8, gutterW)
+		if d.onAddReview != nil {
+			area.ContextMenu(func(m *ui.Menu) {
+				if m.Item("Add Review Comment").Chosen() {
+					d.onAddReview()
+				}
+				m.Separator()
+				m.EditItems()
+			})
+		}
 		if d.style.WordWrap {
 			area.Wrap().TrackLines(&d.lines)
 		} else {
@@ -159,6 +168,19 @@ func (d *Document) View(c *ui.Context) {
 				p.Text(r.X+8, y, fmt.Sprintf("%4d", i+1), max(9, f.size-2), palette.Gutter)
 			}
 		})
+		seen := map[int]bool{}
+		for _, hint := range d.reviewHints {
+			if hint.From < first || hint.From > last || seen[hint.From] {
+				continue
+			}
+			seen[hint.From] = true
+			y := 8 + g.top(hint.From) - d.vscroll.Y
+			b := ui.ButtonBase(c.Key("review-hint:"+hint.ID)).Absolute().Left(gutterW-16).Top(y).Size(12, lineHeight).Label("Review comment marker " + hint.ID).Tooltip(hint.Text).Radius(3).Background(p.Accent.Alpha(.25))
+			b.Children(func() { ui.Text(c, "•").TextColor(p.Accent).FontSize(12) })
+			if b.Clicked() && d.onReviewHint != nil {
+				d.onReviewHint(hint.ID)
+			}
+		}
 	})
 }
 func (d *Document) key(ev ui.InputEvent) bool {

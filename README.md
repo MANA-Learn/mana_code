@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.18 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、基础审阅评论、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.19 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.18 状态 |
+| 能力 | 0.19 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -42,7 +42,7 @@
 | 会话整文件操作 | Stage / Unstage / Revert file，Stage / Unstage all；新增、删除、二进制、EOF 换行与恢复点 |
 | 源目录 SCM 暂存 | 单文件/当前目录批量 Stage / Unstage；独立 Undo SCM index，保留后续工作文件修改 |
 | 源文件撤销 | 已在 index 的普通文件可预览、确认恢复 index 版本；独立恢复记录与 Undo，保留暂存内容 |
-| 审阅评论基础 | 编辑器选区/diff 单行评论、分工作区持久化、编辑/删除/恢复、带定位的复制与终端草稿 |
+| 审阅评论 | 编辑器行旁标记、diff 行内卡片与范围摘录、前后导航、分工作区持久化、编辑/删除/恢复、复制与终端草稿 |
 | Git 提交 | 多行草稿、Commit / Amend / Undo last commit，Ctrl/⌘ Enter；范围提示、索引锁与恢复记录 |
 | 分支与同步 | 模糊选择/创建分支、Fetch、仅快进 Pull、当前分支 Push；受管会话保持 detached |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
@@ -56,12 +56,21 @@
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
 
+## 0.19 行内审阅与评论导航
+
+- 评论显示在对应 diff 行下方，折叠上下文中的评论仍可见；找不到原文的评论保留引用并标记 outdated。Staged、Unstaged、会话起点和历史提交分别定位，不跨版本显示。
+- 编辑器行号旁的评论标记会跟随未保存文本移动，点击即可编辑；Review comments 的 Previous / Next 跨文件跳转，历史或删除侧评论打开对应比较，只展开目标所在上下文。
+- 点击 diff 行旁选择控件，Shift 点击扩展范围；聚焦后 Shift＋方向键也可扩展，Ctrl/⌘ C 复制摘录，C 添加评论。右键菜单保留文本复制，并提供 Add Review Comment / Copy Code Excerpt。摘录保留增删标记，跨文件范围按光标所在文件生成。
+- 评论重新定位在后台使用不可变快照，过期结果不覆盖新编辑。重复文本夹具的慢路径由约 92 ms 降至 0.22 ms；这是本项目局部前后对比。见 [0.19 验证记录](docs/validation-0.19.md)。
+
+![对应版本的 diff 行内评论](docs/images/prototype-0.19-inline.png)
+
 ## 0.18 审阅评论基础
 
 - 编辑器 Comment 按选区/光标行创建评论；diff 文本右键 Add Review Comment。Review comments 管理、编辑、删除、清空与恢复，按源目录/隔离会话分别持久化；清空最近项目不删除未发送评论。
 - Copy review comments 带文件、行号、代码片段和意见，重新定位变化后的文本，找不到时保留原片段并标记 outdated。磁盘/SSH 读取在后台完成，保留未保存缓冲。
 - Paste review to terminal 只对应同一隔离会话的存活终端，检查进程 generation；程序须启用 bracketed paste，不附加 Enter。不能接受时复制并保留评论。实际 Ghostty VT/内存连接测试不启动 shell 或模型。
-- 此批先接基础流程；行内评论卡片、完整 diff 范围选取和下一条/上一条导航继续迁移。见 [0.18 验证记录](docs/validation-0.18.md)。
+- 0.18 建立基础流程，0.19 增加行内卡片、diff 范围摘录和前后导航。见 [0.18 验证记录](docs/validation-0.18.md)。
 
 ![按工作区保存和复制审阅评论](docs/images/prototype-0.18-review.png)
 

@@ -6,6 +6,7 @@
 package reviewnote
 
 import (
+	"cmp"
 	"fmt"
 	"mana/internal/mayoi/git"
 	"mana/internal/mayoi/settings"
@@ -13,6 +14,34 @@ import (
 	"slices"
 	"strings"
 )
+
+// ByPlace/StepIn come from Mayoi review.go's path/line navigation. Compare
+// avoids subtracting potentially persisted extreme line numbers.
+func ByPlace(x, y *Note) int {
+	if c := strings.Compare(x.Path, y.Path); c != 0 {
+		return c
+	}
+	return cmp.Compare(x.From, y.From)
+}
+func StepIn[T any](sorted []T, at T, step int, compare func(T, T) int) int {
+	if len(sorted) == 0 {
+		return -1
+	}
+	if step > 0 {
+		for i, x := range sorted {
+			if compare(x, at) > 0 {
+				return i
+			}
+		}
+		return 0
+	}
+	for i := len(sorted) - 1; i >= 0; i-- {
+		if compare(sorted[i], at) < 0 {
+			return i
+		}
+	}
+	return len(sorted) - 1
+}
 
 type Note struct {
 	settings.ReviewNote
@@ -66,13 +95,46 @@ func RelocateIn(lines []string, count int, line func(int) string, from int) (int
 	if hint != from && at(hint) {
 		return hint, true
 	}
-	for d := 1; d <= max(hint, count-hint); d++ {
-		if at(hint - d) {
-			return hint - d, true
+	if n > count {
+		return from, false
+	}
+	// Keep Mayoi's nearest-match/tie order, but avoid checking the same long
+	// repeated prefix at every line of generated code.
+	prefix := make([]int, n)
+	for i, j := 1, 0; i < n; i++ {
+		for j > 0 && lines[i] != lines[j] {
+			j = prefix[j-1]
 		}
-		if at(hint + d) {
-			return hint + d, true
+		if lines[i] == lines[j] {
+			j++
 		}
+		prefix[i] = j
+	}
+	best := -1
+	distance := func(i int) int {
+		if i > hint {
+			return i - hint
+		}
+		return hint - i
+	}
+	for i, j := 0, 0; i < count; i++ {
+		value := line(i)
+		for j > 0 && value != lines[j] {
+			j = prefix[j-1]
+		}
+		if value == lines[j] {
+			j++
+		}
+		if j == n {
+			candidate := i + 1 - n
+			if best < 0 || distance(candidate) < distance(best) || (distance(candidate) == distance(best) && candidate < best) {
+				best = candidate
+			}
+			j = prefix[j-1]
+		}
+	}
+	if best >= 0 {
+		return best, true
 	}
 	return from, false
 }

@@ -58,6 +58,15 @@ type sessionView struct {
 	reviewLoading             bool
 	reviewOnly                bool
 	reviewLabel               string
+	reviewRevealID            string
+	reviewAnchorRow           int
+	reviewSelecting           bool
+	reviewSelectedKey         string
+	reviewSelectedSplit       bool
+	reviewSelectedN           int
+	reviewNotesBase           *review.Model
+	reviewNotesGen            int
+	reviewNotesFollowing      bool
 	wordCache                 diffWordCache
 	reviewBuild, reviewCursor int
 }
@@ -182,7 +191,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.18", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.19", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -689,7 +698,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.18  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.19  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
