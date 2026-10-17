@@ -156,9 +156,12 @@ func (a *application) commands() []command {
 			a.closePreferences()
 			a.scmVisible = false
 			if f := a.fileSpace(); f != nil {
+				a.showFileSidebar(f)
 				f.focusTree = true
 			}
 		}, func() bool { return a.project != "" }},
+		{"view.sidebar", "Toggle Sidebar", "CmdOrCtrl+B", a.toggleFileSidebar, func() bool { return a.fileRoot() != "" && !a.settingsOpen && (a.keys == nil || !a.keys.open) }},
+		{"view.sidebarRight", "Sidebar on Right", "", func() { a.changePreference(func(p *settings.Prefs) { p.SidebarRight = !p.SidebarRight }) }, nil},
 		{"view.search", "Search", "", a.openSearch, func() bool { return a.project != "" }},
 		{"view.scm", "Source Control", "Ctrl+Shift+G", a.openSCM, func() bool { return a.project != "" }},
 		{"git.openChanges", "Open Changes", "", a.openSCM, func() bool { return a.project != "" }},
@@ -287,14 +290,14 @@ func (a *application) runCommand(id string) bool {
 	return false
 }
 
-func (a *application) commandShortcuts(frame ui.Element) {
+func (a *application) commandShortcuts(c *ui.Context, frame ui.Element) {
 	if a.quickOpen {
 		return
 	}
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.sidebar", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
 			default:
 				continue
 			}
@@ -311,8 +314,13 @@ func (a *application) commandShortcuts(frame ui.Element) {
 		if cmd.available != nil && !cmd.available() {
 			continue
 		}
+		if cmd.id == "view.sidebar" && runtime.GOOS != "darwin" {
+			if _, d := a.activeDocument(); d != nil && d.Focused(c) && d.VimOwnsControlKeys() {
+				continue
+			}
+		}
 		hit := false
-		if cmd.id == "view.nextColumn" || cmd.id == "view.prevColumn" || cmd.id == "file.reopenClosed" {
+		if cmd.id == "view.nextColumn" || cmd.id == "view.prevColumn" || cmd.id == "file.reopenClosed" || cmd.id == "view.sidebar" {
 			hit = frame.OverlayShortcut(stroke.Mods, stroke.Key)
 		} else {
 			hit = frame.Shortcut(stroke.Mods, stroke.Key)

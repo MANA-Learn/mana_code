@@ -40,6 +40,7 @@ func (a *application) openSearch() {
 	}
 	a.showFiles = true
 	a.showSearch = true
+	a.showFileSidebar(f)
 	a.tabTerminal = false
 	f.search.input.Focus()
 	a.scheduleSearch(f)
@@ -160,14 +161,14 @@ func (a *application) openSearchRow(f *fileWorkspace, i int) {
 }
 func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 	s := &f.search
-	ui.Column(c.Key("search:" + f.root)).Width(320).Background(panel).Padding(8).Gap(8).Children(func() {
+	ui.Column(c.Key("search:" + f.root)).FillWidth().Grow(1).MinHeight(0).Background(panel).Padding(8).Gap(8).Children(func() {
 		ui.Text(c, "SEARCH").Bold()
 		ui.Text(c, "Current workspace · includes unsaved buffers").FontSize(10).TextColor(muted)
 		in := a.textInput(c, &s.options.Query).Label("Search workspace").Placeholder("Search text").Bind(&s.input)
 		if in.Submitted() {
 			a.scheduleSearch(f)
 		}
-		ui.Row(c).Gap(10).Children(func() {
+		ui.Row(c).Wrap().Gap(10).Children(func() {
 			ui.Checkbox(c, &s.options.MatchCase, "Case")
 			ui.Checkbox(c, &s.options.WholeWord, "Word")
 			ui.Checkbox(c, &s.options.Regex, "Regex")

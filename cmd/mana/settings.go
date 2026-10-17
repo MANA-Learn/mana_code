@@ -173,6 +173,7 @@ func (a *application) settingsView(c *ui.Context) {
 					p.FontFeatures = strings.Split(features, ",")
 				}
 				ui.Checkbox(c, &p.WordWrap, "Word wrap")
+				ui.Checkbox(c, &p.SidebarRight, "Sidebar on right")
 				ui.Checkbox(c, &p.AutoSave, "Auto save (only conflict-free buffers)")
 				ui.Checkbox(c, &p.Vim, "Vim mode")
 				ui.Text(c, "TERMINAL").Bold()

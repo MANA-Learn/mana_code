@@ -67,8 +67,8 @@
 | `go.prevTab` | Previous Tab | 已接入，继续验证 |
 | `go.nextProject` | Next Project | 已接入，继续验证 |
 | `go.prevProject` | Previous Project | 已接入，继续验证 |
-| `view.sidebar` | Toggle Sidebar | 待迁移 |
-| `view.sidebarRight` | Sidebar on Right | 待迁移 |
+| `view.sidebar` | Toggle Sidebar | 已接入文件/搜索侧栏及调宽/持久化；统一 SCM/项目布局继续迁移 |
+| `view.sidebarRight` | Sidebar on Right | 已接入文件/搜索侧栏与全局偏好 |
 | `view.explorer` | Explorer | 部分接入，需补齐 |
 | `view.search` | Search | 已接入，继续验证 |
 | `view.scm` | Source Control | 已接入分组、历史与图；写入操作继续迁移 |

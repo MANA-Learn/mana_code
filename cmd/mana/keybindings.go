@@ -195,6 +195,15 @@ func (a *application) documentKeyInput(d *editor.Document, ev ui.InputEvent) boo
 		})
 		return true
 	}
+	if ev.Kind == ui.InputKeyDown && ev.Mods == ui.Cmd && ev.Key == ui.KeyB && !a.defaultKeyDisabled("view.sidebar", ev.Mods, ev.Key) && !(runtime.GOOS != "darwin" && d.VimOwnsControlKeys()) {
+		root := f.root
+		a.post(func() {
+			if a.fileRoot() == root {
+				a.toggleFileSidebar()
+			}
+		})
+		return true
+	}
 	if ev.Kind == ui.InputKeyDown && ev.Mods == ui.Alt|ui.Cmd && len(f.columns) > 1 {
 		id, step := "", 0
 		if ev.Key == ui.KeyRight {

@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.31 文件与搜索侧栏
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/file_sidebar.go` 改编 view.go 的 toggleSidebar/toggleSidebarRight/splitter，复用已导入 settings.Layout；保留 MIT。file_sidebar_view.go 仅从 MANA 原 files.go 提取已有文件树/搜索，不引入第二套文件逻辑。编辑区与侧栏使用固定 key，在隐藏或左右重排后保留视图，并继续使用已有重挂载选区恢复。
+
+MANA 增加可聚焦的分隔条、左右键调宽、160–600 限额及按可用宽度约束。隐藏/宽度按工作区保存，SidebarRight 为全局偏好。单独合并 Layout，全部旧标签不可用时也不覆盖 Columns/Review/TerminalPanel；坏 JSON 拒绝覆盖。Explorer/Search 打开侧栏，输入控件可用全局键；Windows/Linux 的 Ctrl B 只在聚焦的 Vim 编辑器、VimCtrlKeys 开启时让给 Vim。
+
+当前接入文件/搜索侧栏；项目/会话导航及 SCM 的完整统一布局仍继续迁移。测试覆盖隐藏释放编辑宽度、共享脏缓冲、鼠标/键盘调宽、右移、偏好/状态、绑定覆盖、Vim 与搜索输入框、不可用标签及坏状态。见 docs/validation-0.31.md。
+
 ## 0.30 重开关闭标签
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/reopen.go` 改编原 reopen.go 的 closedTab/rememberClosed/reopenClosed/closedColumn，保留 MIT。文本/图片关闭历史上限 30 条，按工作区隔离，仅记路径、原栏/顺序、权重、选区/滚动、预览及当前代换行选择。未确认的脏关闭/取消不进入历史；确认丢弃后重开磁盘正文，不复活丢弃文本。文件删除操作不记为用户关标签。

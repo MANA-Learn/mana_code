@@ -55,6 +55,8 @@ type fileWorkspace struct {
 	closedTabs         []closedFile
 	reopening          *closedFile
 	reopenGeneration   uint64
+	sidebar            *settings.Layout
+	sidebarDragging    bool
 }
 
 func (a *application) fileRoot() string {
@@ -388,8 +390,13 @@ func (a *application) fileView(c *ui.Context) {
 		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "FILES · "+f.root).SingleLine().Grow(1).MinWidth(0).FontSize(11).TextColor(muted)
 			ui.Button(c, "Quick open").OnClick(a.openQuick)
-			ui.Button(c, "Files").OnClick(func() { a.showSearch = false })
+			ui.Button(c, "Files").OnClick(func() { a.showSearch = false; a.showFileSidebar(f) })
 			ui.Button(c, "Search").OnClick(a.openSearch)
+			label := "Hide sidebar"
+			if a.fileSidebarLayout(f).SidebarClosed {
+				label = "Show sidebar"
+			}
+			ui.Button(c, label).OnClick(a.toggleFileSidebar)
 			ui.Button(c, "New file").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New file", "") })
 			ui.Button(c, "New folder").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New folder", "") })
 			ui.Button(c, "Refresh files").OnClick(func() {
@@ -402,58 +409,14 @@ func (a *application) fileView(c *ui.Context) {
 			})
 		})
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			if a.showSearch {
-				a.searchView(c, f)
-			} else {
-				ui.Column(c).Width(220).Background(panel).Padding(6).Children(func() {
-					children := func(path string) []string {
-						kids := f.tree.Children(path)
-						if kids != nil && f.outline.Open.Has(path) {
-							f.tree.Load(path)
-						}
-						return kids
-					}
-					clicked := ""
-					f.outline.List.Selected = &f.treeRow
-					outline := ui.Outline(c, &f.outline, f.tree.Children(f.root), children, func(path string) {
-						row := ui.Row(c).Height(24).Grow(1).AlignItems(ui.Center)
-						if row.Clicked() {
-							clicked = path
-						}
-						row.Children(func() { ui.Text(c, filepath.Base(path)).SingleLine().FontSize(12) })
-						row.ContextMenu(func(m *ui.Menu) { a.fileMenu(m, f, path) })
-					}).Grow(1).Label("Files tree")
-					a.takeKeys(outline, placeExplorer)
-					if f.focusTree && f.outline.List.Focus(c) {
-						f.focusTree = false
-					}
-					if outline.Submitted() && f.treeRow >= 0 && f.treeRow < f.outline.Rows() {
-						path := f.outline.Item(f.treeRow)
-						if !f.tree.IsDir(path) {
-							clicked = path
-						}
-					}
-					if clicked != "" {
-						for i := range f.outline.Rows() {
-							if f.outline.Item(i) == clicked {
-								f.treeRow = i
-								break
-							}
-						}
-						if f.tree.IsDir(clicked) {
-							if f.outline.Open.Has(clicked) {
-								f.outline.Open.Remove(clicked)
-							} else {
-								f.outline.Open.Add(clicked)
-								f.tree.Load(clicked)
-							}
-						} else {
-							a.openFile(f, clicked)
-						}
-					}
-				})
+			if !a.settings.SidebarRight {
+				a.fileSidebarView(c.Key("file-sidebar:"+f.root), f)
 			}
-			a.fileColumnsView(c, f)
+			a.fileColumnsView(c.Key("file-editors:"+f.root), f)
+			if a.settings.SidebarRight {
+				a.fileSidebarView(c.Key("file-sidebar:"+f.root), f)
+			}
+
 		})
 	})
 }

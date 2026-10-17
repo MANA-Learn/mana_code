@@ -186,6 +186,9 @@ func (a *application) persistFileLayout(f *fileWorkspace) {
 		state = *previous
 	}
 	state.Columns, state.Column, state.FileColumn, state.Expanded = cols, column, column, expanded
+	if f.sidebar != nil {
+		state.Layout = *f.sidebar
+	}
 	if i := slices.Index(f.columns, f.fileColumn); i >= 0 {
 		state.FileColumn = i
 	}
