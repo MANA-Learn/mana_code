@@ -18,12 +18,12 @@ try {
     $env:CGO_ENABLED = '0'
     $env:GOOS = $TargetOS
     $env:GOARCH = $Arch
-    $out = Join-Path $projectRoot "build\0.19\$TargetOS-$Arch"
+    $out = Join-Path $projectRoot "build\0.20\$TargetOS-$Arch"
     New-Item -ItemType Directory -Force $out | Out-Null
     $exe = 'mana'
     $flags = '-s -w'
     if ($TargetOS -eq 'windows') { $exe = 'MANA.exe'; $flags += ' -H windowsgui' }
-    & go build -trimpath -ldflags $flags -o (Join-Path $out $exe) ./cmd/mana
+    & go build -tags mana_bundled -trimpath -ldflags $flags -o (Join-Path $out $exe) ./cmd/mana
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     $module = (& go list -m -f '{{.Dir}}' github.com/egoist/mygo)
     if ($LASTEXITCODE -ne 0) { throw 'Cannot locate MyGo' }
@@ -61,7 +61,7 @@ try {
     Copy-Item -Force -LiteralPath (Join-Path $goRoot 'LICENSE') -Destination (Join-Path $licenses 'go-LICENSE.txt')
     $bytes = (Get-ChildItem $out -File -Recurse | Measure-Object Length -Sum).Sum
     $report = [ordered]@{ target="$TargetOS-$Arch"; bytes=$bytes; decimalMB=[math]::Round($bytes/1000000,3); go=(& go version); ghosttySHA256=$native.sha256 }
-    $report | ConvertTo-Json | Set-Content -LiteralPath "build\0.19\size-$TargetOS-$Arch.json" -Encoding utf8
+    $report | ConvertTo-Json | Set-Content -LiteralPath "build\0.20\size-$TargetOS-$Arch.json" -Encoding utf8
     $report | Format-List
 } finally {
     Remove-Item Env:GOOS,Env:GOARCH -ErrorAction SilentlyContinue

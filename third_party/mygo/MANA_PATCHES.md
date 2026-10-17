@@ -4,9 +4,18 @@ Source: https://github.com/sorrycc/mygo/tree/f58e5a0d8ba9
 
 Module version: `v0.4.9-0.20261016072702-f58e5a0d8ba9`, originally used through the `github.com/egoist/mygo` module path. Original MIT license and copyright remain in `LICENSE`.
 
-This directory contains the runtime Go sources, assembly, embedded resources, module metadata and license from that version. Upstream CLI, examples, documentation, test files and test fixtures are omitted. It is a local `replace` dependency so a clean checkout builds the same fix without editing the Go module cache or requiring custom build flags.
+This directory contains the runtime Go sources, assembly, embedded resources, module metadata and license from that version. Upstream CLI, examples, documentation, test files and test fixtures are omitted; focused MANA patch regressions may be added. It is a local `replace` dependency so a clean development checkout builds the same fixes without editing the Go module cache. Official distributions explicitly use the optional `mana_bundled` build tag described below.
 
 Local changes:
+
+- `plugins/terminal/internal/library` extracts its original download helper into
+  `download.go` (`!mana_bundled`). The opt-in `mana_bundled` distribution profile
+  reports a missing bundled library instead of linking the development HTTP
+  downloader. Explicit `MYGO_GHOSTTY_VT`, resources, adjacent library and cache
+  lookup retain their order; untagged development behavior is unchanged. MANA's
+  build script always bundles and checks the pinned native library. A tagged
+  regression verifies that a missing library makes no network request and that
+  the explicit override remains available. Native smoke verifies actual loading.
 
 - `plugins/terminal/paste.go` adds `PasteDraft`, used only by MANA review feedback. It checks program completion and bracketed-paste mode and queues Ghostty's encoded block under the emulator lock, adds no Enter, and refuses raw multiline fallback. Ordinary clipboard paste is unchanged. MANA keeps/copies comments when the program cannot accept the draft; native VT/in-memory connection regressions check bytes, process completion and generation changes without starting a model.
 

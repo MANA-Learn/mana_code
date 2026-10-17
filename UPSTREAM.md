@@ -4,6 +4,12 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.20 随包原生库分发配置
+
+Mayoi 基线不变。MyGo 固定 f58e5a0d8ba9，`plugins/terminal/internal/library/library.go` 的 download 原函数移至 `download.go`，默认行为不变；`mana_bundled` 标签改用 `download_bundled.go`，正式程序缺库时提示恢复分发文件。保留显式环境路径、资源/程序旁/缓存查找，构建脚本继续下载并核对固定 SHA-256 后附带原生库。该标签仅排除运行时开发下载路径，不关闭 Go 内联，不改变 UI、VT 或 SSH 协议。详见第三方补丁记录与 0.20 验证。
+
+构建脚本与 CI 使用同一标签，新增依赖包测试验证缺库不发 HTTP 请求、错误可操作以及显式覆盖路径。分发来源摘要和许可证继续保留，完整逐文件历史在本文件；不宣称全部性能已对齐 Mayoi。
+
 ## 0.19 行内评论、范围摘录与导航
 
 固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`internal/mayoi/reviewnote/excerpt.go` 改编原 `cmd/mayoi/review.go` excerpt；`note.go` 增加原 byPlace / stepIn。保留 MIT，摘录复用已有 diff 的 unified 行，不重新比较文件；MANA 增加版本边界、20,000 行与字节限额。RelocateIn 保留最近匹配及平局取较早位置，慢路径改 KMP，增加随机参考对照和极端持久化行号测试。
