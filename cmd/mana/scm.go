@@ -362,8 +362,9 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 					}
 					ui.Button(c, label).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.runSourceIndex(f, unstage, false, false) })
 				}
-				ui.Button(c, "SCM inline diff").OnClick(func() { g.review.reviewSplit = false })
-				ui.Button(c, "SCM side by side").OnClick(func() { g.review.reviewSplit = true })
+				ui.Button(c, "SCM inline diff").OnClick(func() { setReviewLayout(g.review, "inline") })
+				ui.Button(c, "SCM side by side").OnClick(func() { setReviewLayout(g.review, "split") })
+				ui.Button(c, "SCM auto layout").OnClick(func() { setReviewLayout(g.review, "") })
 				if g.reviewRunning {
 					ui.Text(c, "Reading versions…").FontSize(11).TextColor(muted)
 				}
@@ -376,7 +377,7 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 func newSCMReview(root string) *sessionView {
 	// This object owns rendering state only; it is never registered as an agent
 	// session. reviewOnly is checked by both hunk rendering and mutation guards.
-	return &sessionView{data: &workspace.Session{ID: "scm:" + root, Dir: root}, reviewOnly: true, reviewSplit: true}
+	return &sessionView{data: &workspace.Session{ID: "scm:" + root, Dir: root}, reviewOnly: true, reviewAuto: true}
 }
 
 func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
@@ -402,6 +403,9 @@ func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 	}
 	if g.review == nil {
 		g.review = newSCMReview(f.root)
+		if a.settings != nil {
+			setReviewLayout(g.review, a.settings.DiffLayout)
+		}
 	}
 	gen, repo, head := g.reviewGeneration, g.repo, g.status.Head
 	g.reviewRunning = true

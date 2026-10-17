@@ -4,6 +4,12 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.16 自动审阅布局与读路径优化
+
+继续固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/review.go` 的自动布局判定复用原 `cmd/mayoi/diffview.go` splits 的每侧至少 80 代码列规则，保留 MIT 声明；适配为 MANA 实际可用区域与字体字号。原生 RichText、词级缓存与 MANA 审阅模型继续沿用，增加行内/左右分别稳定的行 key，字体/字重/OpenType/行高偏好以及自动、行内、左右三种选择。设置变化不抹掉手动选择，除非修改默认布局。
+
+`internal/workspace` 为 MANA 原有的会话/回滚层；本批仅将只读 ReadLayers/ReadReview/ReadDiff 改为共享读锁，所有创建、hunk 与回退写入继续独占。新增真实双 worktree 基准和读取与回退并发隔离回归；没有更改上游许可或会话数据格式。基准与平台/原生验证分开记录，不宣称整体 Mayoi 性能已对齐。
+
 ## 0.15 分支与网络同步
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/branchpicker.go` 复用原 `cmd/mayoi/branchpicker.go` 的分支列表、远端同名去重、当前分支优先、模糊选择和输入新名称创建流程；`branchpicker_test.go` 从原 `cmd/mayoi/git_test.go` TestBranchPicker 改编，保留 MIT 声明。MANA 使用已有原生浮层，绑定原工作区，增加仓库范围说明、打开/保存/脏缓冲与受管会话保护。

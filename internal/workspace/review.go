@@ -18,8 +18,8 @@ import (
 // ReadReview shares the store lock with rollback. It reads the same session
 // baseline as Diff, including committed, staged and untracked changes.
 func (s *Store) ReadReview(v *Session) (string, []review.Input, string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return s.readReview(v)
 }
 func (s *Store) readReview(v *Session) (string, []review.Input, string, error) {

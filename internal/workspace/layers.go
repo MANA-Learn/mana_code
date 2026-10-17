@@ -23,8 +23,8 @@ const (
 // ReadLayers keeps the session-start review and Git's two staging boundaries
 // distinct. All layers share the same store lock as hunk/group mutations.
 func (s *Store) ReadLayers(v *Session) (string, map[string][]review.Input, string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	raw, session, _, e := s.readReview(v)
 	if e != nil {
 		return raw, nil, "", e

@@ -71,10 +71,11 @@ func (a *application) applyPreferences() {
 	if p.TerminalCopyOnSelect {
 		copyOnSelect = terminal.CopyOnSelectClipboard
 	}
+	layoutChanged := !a.layoutApplied || a.lastDiffLayout != p.DiffLayout
 	for _, s := range a.sessions {
-		if !a.layoutApplied || a.lastDiffLayout != p.DiffLayout {
-			s.reviewSplit = p.DiffLayout == "split"
-			if s.reviewSplit || s.reviewMode != "" {
+		if layoutChanged {
+			setReviewLayout(s, p.DiffLayout)
+			if s.usesReviewModel() {
 				a.buildReview(s)
 			}
 		}
@@ -86,6 +87,9 @@ func (a *application) applyPreferences() {
 	}
 	a.layoutApplied, a.lastDiffLayout = true, p.DiffLayout
 	for _, f := range a.files {
+		if layoutChanged && f.scm != nil && f.scm.review != nil {
+			setReviewLayout(f.scm.review, p.DiffLayout)
+		}
 		for _, d := range f.docs {
 			d.SetVim(p.Vim)
 		}
@@ -169,12 +173,14 @@ func (a *application) settingsView(c *ui.Context) {
 				numberSetting(c, "Terminal font size (0 follows editor)", &p.TerminalFontSize, 0, 28, 1)
 				ui.Checkbox(c, &p.TerminalCopyOnSelect, "Copy terminal selection to clipboard")
 				ui.Text(c, "Review layout").Bold()
-				layout := "Inline"
+				layout := "Automatic"
 				if p.DiffLayout == "split" {
 					layout = "Side by side"
+				} else if p.DiffLayout == "inline" {
+					layout = "Inline"
 				}
-				if ui.Select(c, &layout, []string{"Inline", "Side by side"}).Label("Default diff layout").Changed() {
-					p.DiffLayout = map[string]string{"Inline": "inline", "Side by side": "split"}[layout]
+				if ui.Select(c, &layout, []string{"Automatic", "Inline", "Side by side"}).Label("Default diff layout").Changed() {
+					p.DiffLayout = map[string]string{"Automatic": "", "Inline": "inline", "Side by side": "split"}[layout]
 				}
 				ui.Text(c, "Changes apply without restarting terminals or altering session checkpoints.").TextColor(muted)
 				ui.Text(c, fmt.Sprintf("Settings file: %s", a.settings.Path())).FontSize(11).TextColor(muted)

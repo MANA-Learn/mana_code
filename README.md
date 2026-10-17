@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.15 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、分支与网络同步、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.16 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、分支与网络同步、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.15 状态 |
+| 能力 | 0.16 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -36,7 +36,7 @@
 | Markdown 预览 | 原生左右分栏，实时跟随未保存缓冲，支持 GFM 与本地图片 |
 | 基础 Vim | 默认关闭，编辑栏开关；文档独立模式、共享系统剪贴板，偏好持久化 |
 | 全局搜索 | Ctrl/⌘ Shift F；大小写、整词、正则、include/exclude；包含当前工作区脏缓冲 |
-| 左右 diff | 行对齐、词级强调、未改动区域折叠与展开、变更跳转、自动刷新 |
+| 左右 diff | 行对齐、词级强调、折叠/跳转；随可用宽度和字号自动布局，字体/行高偏好生效 |
 | 外部修改保护 | 干净文件自动刷新；脏缓冲冲突提示与保存校验；退出和回滚保护 |
 | Hunk 操作 | 未暂存 hunk 可 Stage / Revert；已暂存 hunk 可 Unstage；行内与左右视图共用 |
 | 会话整文件操作 | Stage / Unstage / Revert file，Stage / Unstage all；新增、删除、二进制、EOF 换行与恢复点 |
@@ -53,6 +53,14 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.16 审阅布局与并行刷新
+
+- Automatic diff layout 按实际审阅区域与字号判断布局，窄窗口用行内排列同时看到删除/新增；仍可明确选择左右或行内。编辑字体、字号、字重、OpenType 与行高也应用到 diff。
+- 会话 diff 的只读刷新改用共享读锁，hunk 和回滚继续独占。在同机真实双 worktree 基准中，一对并发读取由约 1.48–1.53 秒降至 0.79–0.81 秒；这项局部改善不代表完整性能对齐。
+- 新增窗口缩放、字体变化、手动布局保留和并发回退隔离测试。见 [0.16 验证记录](docs/validation-0.16.md)。
+
+![窄窗口按字号显示行内审阅](docs/images/prototype-0.16-review.png)
 
 ## 0.15 分支与网络同步
 

@@ -49,7 +49,11 @@ type sessionView struct {
 	reviewModel               *review.Model
 	reviewList                ui.ListState
 	reviewKeys                []string
+	reviewInlineKeys          []string
 	reviewSplit, reviewFull   bool
+	reviewAuto                bool
+	reviewRenderedSplit       bool
+	reviewLayoutKnown         bool
 	reviewOpen                map[string]bool
 	reviewLoading             bool
 	reviewOnly                bool
@@ -176,7 +180,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.15", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.16", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -279,7 +283,7 @@ func (a *application) addSession(s *workspace.Session) *sessionView {
 	}
 	v := &sessionView{data: s, hasBackup: s.Backup != "", agentID: a.agents.For(s.ID, s.Project).ID, diff: "Loading session changes…", message: "Stopped"}
 	if a.settings != nil {
-		v.reviewSplit = a.settings.DiffLayout == "split"
+		setReviewLayout(v, a.settings.DiffLayout)
 	}
 	v.list.Key = func(row int) any {
 		if row >= 0 && row < len(v.rowKeys) {
@@ -683,7 +687,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.15  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.16  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -764,8 +768,9 @@ func (a *application) sidebar(c *ui.Context) {
 func (a *application) diffView(c *ui.Context, s *sessionView) {
 	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(a.pal.Editor).Radius(8).Padding(8).Children(func() {
 		ui.Row(c).Wrap().Gap(8).Children(func() {
-			ui.Button(c, "Unified diff").OnClick(func() { s.reviewSplit = false })
-			ui.Button(c, "Side by side").OnClick(func() { s.reviewSplit = true })
+			ui.Button(c, "Unified diff").OnClick(func() { setReviewLayout(s, "inline") })
+			ui.Button(c, "Side by side").OnClick(func() { setReviewLayout(s, "split") })
+			ui.Button(c, "Auto diff layout").OnClick(func() { setReviewLayout(s, "") })
 			for _, mode := range []string{workspace.SessionView, workspace.UnstagedView, workspace.StagedView} {
 				ui.Button(c, mode+" changes").Disabled(a.busy).OnClick(func() { a.setReviewMode(s, mode) })
 			}
@@ -778,7 +783,7 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 					a.startHunk(s, workspace.HunkRequest{SessionID: s.data.ID, View: s.reviewMode, Action: action, Whole: true})
 				})
 			}
-			if s.reviewSplit || s.reviewMode != "" {
+			if s.usesReviewModel() {
 				ui.Checkbox(c, &s.reviewFull, "Show all lines").OnClick(func() { a.buildReview(s) })
 			}
 		})
@@ -814,7 +819,7 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 				ui.Button(c, "Cancel "+unit+" revert").OnClick(func() { a.hunkPreview = nil })
 			})
 		}
-		if s.reviewSplit || s.reviewMode != "" {
+		if s.usesReviewModel() {
 			a.splitDiffView(c, s)
 			return
 		}

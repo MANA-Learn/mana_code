@@ -1,3 +1,7 @@
+// Copyright (c) 2026 chencheng <sorrycc@gmail.com>
+// SPDX-License-Identifier: MIT
+// Automatic layout's 80-column threshold is adapted from Mayoi diffview.go
+// at 119343b4458453c0a52f9bce8238fc5903cd9eff; rendering/session logic is MANA.
 package main
 
 import (
@@ -19,6 +23,52 @@ func reviewFont() string {
 	default:
 		return "DejaVu Sans Mono"
 	}
+}
+
+func (s *sessionView) usesReviewModel() bool {
+	return s.reviewAuto || s.reviewSplit || s.reviewMode != ""
+}
+func setReviewLayout(s *sessionView, layout string) {
+	s.reviewAuto, s.reviewSplit = layout == "", layout == "split"
+	if !s.reviewOnly && s.reviewMode == "" {
+		s.reviewMode = workspace.SessionView
+	}
+}
+
+// Mayoi diffview.go splits uses 80 code columns per side for automatic layout.
+// Keep the same threshold, scaled to the selected font rather than the window.
+func reviewSplits(s *sessionView, width, size float32) bool {
+	if !s.reviewAuto {
+		return s.reviewSplit
+	}
+	return (width-16)/2-48 >= 80*size*.6
+}
+func (a *application) reviewStyle() (font string, size, height float32, weight int, features []string) {
+	font, size, height, weight = reviewFont(), 12, 22, 400
+	if a.settings != nil {
+		p := a.settings.Prefs
+		font, size, weight, features = p.FontFamily, p.FontSize, p.FontWeight, p.FontFeatures
+		if font == "" || font == "monospace" {
+			font = editor.DefaultFont()
+		}
+		height = max(float32(18), size*p.LineHeight)
+	}
+	return
+}
+
+func reviewRowKeys(model *review.Model, rows []review.Row) []string {
+	keys := make([]string, len(rows))
+	seen := map[string]int{}
+	for i, r := range rows {
+		file := model.Files[r.File]
+		base := fmt.Sprintf("%s:%s:%s:%d", file.Layer, file.Path, r.Kind, r.Old)
+		if r.Kind == "line" && r.Old < 0 && r.New >= 0 {
+			base += "\x00" + file.NewLines[r.New]
+		}
+		seen[base]++
+		keys[i] = fmt.Sprintf("%s:%d", base, seen[base])
+	}
+	return keys
 }
 func (a *application) buildReview(s *sessionView) {
 	if s.reviewOpen == nil {
@@ -44,19 +94,15 @@ func (a *application) buildReview(s *sessionView) {
 			}
 			s.reviewModel = model
 			s.reviewLoading = false
-			s.reviewKeys = make([]string, len(model.Split))
-			seen := map[string]int{}
-			for i, r := range model.Split {
-				base := fmt.Sprintf("%s:%s:%d", model.Files[r.File].Path, r.Kind, r.Old)
-				if r.Kind == "line" && r.Old < 0 && r.New >= 0 {
-					base += "\x00" + model.Files[r.File].NewLines[r.New]
-				}
-				seen[base]++
-				s.reviewKeys[i] = fmt.Sprintf("%s:%d", base, seen[base])
-			}
+			s.reviewKeys = reviewRowKeys(model, model.Split)
+			s.reviewInlineKeys = reviewRowKeys(model, model.Unified)
 			s.reviewList.Key = func(i int) any {
-				if i < len(s.reviewKeys) {
-					return s.reviewKeys[i]
+				keys := s.reviewKeys
+				if !s.reviewRenderedSplit {
+					keys = s.reviewInlineKeys
+				}
+				if i >= 0 && i < len(keys) {
+					return keys[i]
 				}
 				return i
 			}
@@ -99,12 +145,16 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			ui.Text(c, message).TextColor(muted)
 			return
 		}
-		rows := model.Split
-		if !s.reviewSplit {
-			rows = model.Unified
-		}
 		frame := ui.ScrollHorizontal(c).Fill()
+		_, size, lineHeight, _, _ := a.reviewStyle()
+		split := reviewSplits(s, frame.Bounds().W, size)
+		s.reviewRenderedSplit, s.reviewLayoutKnown = split, true
+		rows := model.Split
 		width := max(float32(820), frame.Bounds().W)
+		if !split {
+			rows = model.Unified
+			width = max(float32(320), frame.Bounds().W)
+		}
 		headerWidth := max(float32(200), frame.Bounds().W)
 		half := (width - 16) / 2
 		frame.Children(func() {
@@ -144,8 +194,8 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 					if r.Changed && (i == 0 || rows[i-1].File != r.File || rows[i-1].Hunk != r.Hunk || !rows[i-1].Changed) {
 						a.hunkActions(c, s, file, r.Hunk)
 					}
-					ui.Row(c).Width(width).Height(22).Gap(16).Children(func() {
-						if s.reviewSplit {
+					ui.Row(c).Width(width).Height(lineHeight).Gap(16).Children(func() {
+						if split {
 							a.diffCell(c, s, file, r, true, half, !s.reviewOnly && s.reviewMode != workspace.StagedView)
 							a.diffCell(c, s, file, r, false, half, !s.reviewOnly && s.reviewMode != workspace.StagedView)
 						} else {
@@ -162,7 +212,11 @@ func stepReview(s *sessionView, dir int) {
 		return
 	}
 	rows := s.reviewModel.Split
-	if !s.reviewSplit {
+	split := s.reviewSplit
+	if s.reviewLayoutKnown {
+		split = s.reviewRenderedSplit
+	}
+	if !split {
 		rows = s.reviewModel.Unified
 	}
 	start := s.reviewCursor
@@ -179,6 +233,7 @@ func stepReview(s *sessionView, dir int) {
 	}
 }
 func (a *application) diffCell(c *ui.Context, state *sessionView, file review.File, r review.Row, old bool, width float32, navigate bool) {
+	font, size, height, weight, features := a.reviewStyle()
 	line, lines, peer := r.New, file.NewLines, r.Old
 	if old {
 		line, lines, peer = r.Old, file.OldLines, r.New
@@ -197,7 +252,7 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 			color = accent
 		}
 	}
-	ui.Row(c).Width(width).Height(22).Gap(6).Background(background).Clip().Children(func() {
+	ui.Row(c).Width(width).Height(height).Gap(6).Background(background).Clip().Children(func() {
 		if line < 0 || line >= len(lines) {
 			ui.Text(c, " ").Width(40)
 			return
@@ -206,7 +261,7 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 			ui.Text(c, fmt.Sprint(line+1)).Width(42).FontSize(10).TextColor(muted)
 		} else {
 			root := a.fileRoot()
-			num := ui.ButtonBase(c).Width(42).Height(22).Label(fmt.Sprintf("Open line %d", line+1))
+			num := ui.ButtonBase(c).Width(42).Height(height).Label(fmt.Sprintf("Open line %d", line+1))
 			num.Children(func() { ui.Text(c, fmt.Sprint(line+1)).FontSize(10).TextColor(muted) })
 			num.OnClick(func() {
 				if a.fileRoot() != root {
@@ -253,6 +308,6 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 			}
 			spans = []ui.Span{{Text: text, Color: color}}
 		}
-		ui.RichText(c, spans...).Font(reviewFont()).FontSize(12).SingleLine().Selectable()
+		ui.RichText(c, spans...).Font(font).FontSize(size).FontWeight(weight).FontFeatures(features...).FixedLineHeight(height).SingleLine().Selectable()
 	})
 }

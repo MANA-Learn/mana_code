@@ -45,11 +45,11 @@ func (a *application) receiveDiff(s *sessionView, gen int, r changes.Result) {
 		s.reviewInputs = r.Layers[s.reviewMode]
 	}
 	s.reviewBuild++ // Invalidate comparisons still running for an older revision.
-	if !s.reviewSplit && s.reviewMode == "" {
+	if !s.usesReviewModel() {
 		s.reviewModel = nil
 		s.reviewLoading = false
 	}
-	if s.reviewSplit || s.reviewMode != "" {
+	if s.usesReviewModel() {
 		a.buildReview(s)
 	}
 	if f := a.files[s.data.Dir]; f != nil {

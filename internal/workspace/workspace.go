@@ -38,7 +38,7 @@ type Session struct {
 type Store struct {
 	Root     string
 	Sessions []*Session
-	mu       sync.Mutex
+	mu       sync.RWMutex
 }
 type Preview struct {
 	SessionID, Digest string
@@ -519,7 +519,7 @@ func Diff(v *Session) (string, error) {
 // ReadDiff serializes reads with MANA's checkpoint mutations. External writers
 // are observed by the file monitor and trigger another read.
 func (s *Store) ReadDiff(v *Session) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return Diff(v)
 }
