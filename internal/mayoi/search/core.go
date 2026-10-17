@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"io"
+	"mana/internal/mayoi/find"
 	"mana/internal/mayoi/vfs"
 	"os"
 	"path/filepath"
@@ -212,15 +213,5 @@ func runeStart(s string, i int) int {
 }
 
 func compileQuery(query string, matchCase, word, regex bool) (*regexp.Regexp, error) {
-	expr := query
-	if !regex {
-		expr = regexp.QuoteMeta(expr)
-	}
-	if word {
-		expr = `\b` + expr + `\b`
-	}
-	if !matchCase {
-		expr = "(?i)" + expr
-	}
-	return regexp.Compile("(?m)" + expr)
+	return find.CompileQuery(query, matchCase, word, regex)
 }

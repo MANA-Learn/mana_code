@@ -257,6 +257,11 @@ func captureIndex(dir, index string) (Snapshot, error) {
 	}
 	return out, nil
 }
+
+// ResolvePath shares checkpoint containment checks with explicit file actions.
+// Names are slash-relative, and must never name the workspace itself or .git.
+func ResolvePath(root, name string) (string, error) { return safePath(root, name) }
+
 func safePath(root, name string) (string, error) {
 	if host, _, ok := remote.Split(root); ok {
 		if name == "" || strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\\:") {

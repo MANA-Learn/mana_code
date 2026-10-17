@@ -55,6 +55,14 @@ func (d *Document) View(c *ui.Context) {
 		area.ReadOnly(d.locked() || d.vimEnabled && d.vim.mode != vimInsert)
 		area.HandleInput(func(ev ui.InputEvent) bool {
 			if d.locked() {
+				// The lock can change between frames. Consume editing events before
+				// the TextArea's previous-frame ReadOnly state sees them.
+				switch ev.Kind {
+				case ui.InputText, ui.InputCompose, ui.InputKeyDown:
+					return true
+				case ui.InputCommand:
+					return ev.Text != "copy" && ev.Text != "selectAll"
+				}
 				return false
 			}
 			if d.vimEnabled && d.vimEngine.vimKey(d.editor, ev) {
@@ -118,6 +126,7 @@ func (d *Document) View(c *ui.Context) {
 			area.TextRanges(ranges...)
 		}
 		palette := p
+		area.Draw(func(pt *ui.Painter, r ui.Rect) { d.paintFind(pt, r, g, snap, palette, first, last, gutterW) })
 		area.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if d.vimEnabled && d.vim.mode != vimInsert && d.vscroll.Focused(c) {
 				at := vimCursor(d.editor, snap)

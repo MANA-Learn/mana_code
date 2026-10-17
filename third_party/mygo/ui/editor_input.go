@@ -175,6 +175,11 @@ func (w *widgetTextInput) MarkedRange() (TextInputRange, bool) {
 
 func (w *widgetTextInput) ReplaceText(r *TextInputRange, s string) {
 	w.prepare()
+	// MANA: native text callbacks must honor the same live HandleInput gate
+	// as key events, even when an application lock changed between frames.
+	if w.rt.deliver(w.state(), InputEvent{Kind: InputText, Text: s}) {
+		return
+	}
 	ed := w.ed
 	if ed.readOnly {
 		return
@@ -207,6 +212,9 @@ func (w *widgetTextInput) ReplaceText(r *TextInputRange, s string) {
 
 func (w *widgetTextInput) SetMarkedText(r *TextInputRange, s string, selected TextInputRange) {
 	w.prepare()
+	if w.rt.deliver(w.state(), InputEvent{Kind: InputCompose, Text: s, Caret: utf8.RuneCountInString(s[:UTF16ByteOffset(s, selected.End)])}) {
+		return
+	}
 	ed := w.ed
 	if ed.readOnly {
 		return

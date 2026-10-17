@@ -8,7 +8,7 @@
 
 | 命令 | 基线能力 | 当前状态 |
 | --- | --- | --- |
-| `file.new` | New File | 待迁移 |
+| `file.new` | New File | 部分接入：工作区内新路径；untitled/任意路径继续迁移 |
 | `file.openFolder` | Open Folder… | 部分接入，需补齐 |
 | `file.openFolderWindow` | Open Folder in New Window… | 待迁移 |
 | `file.openRecent` | Open Recent… | 部分接入，需补齐 |
@@ -19,13 +19,13 @@
 | `remote.disconnect` | Disconnect from Host | 已接入，继续验证 |
 | `remote.forwardPort` | Forward a Port… | 待迁移 |
 | `file.save` | Save | 已接入，继续验证 |
-| `file.saveAs` | Save As… | 待迁移 |
-| `file.saveAll` | Save All | 待迁移 |
+| `file.saveAs` | Save As… | 部分接入：工作区内新路径；untitled/任意路径继续迁移 |
+| `file.saveAll` | Save All | 已接入，继续验证 |
 | `file.autoSave` | Auto Save | 已接入，继续验证 |
 | `file.settings` | Open Settings | 已接入，继续验证 |
 | `file.keybindings` | Open Keyboard Shortcuts | 待迁移 |
-| `file.copyPath` | Copy Path of Active File | 待迁移 |
-| `file.copyRelativePath` | Copy Relative Path of Active File | 待迁移 |
+| `file.copyPath` | Copy Path of Active File | 已接入，继续验证 |
+| `file.copyRelativePath` | Copy Relative Path of Active File | 已接入，继续验证 |
 | `file.close` | Close Tab | 已接入，继续验证 |
 | `file.reopenClosed` | Reopen Closed Tab | 待迁移 |
 | `file.closeFolder` | Close Folder | 待迁移 |
@@ -34,39 +34,39 @@
 | `file.uninstallCLI` | Uninstall 'mayoi' Command | 待迁移 |
 | `edit.undo` | Undo | 已接入，继续验证 |
 | `edit.redo` | Redo | 已接入，继续验证 |
-| `edit.find` | Find | 待迁移 |
-| `edit.replace` | Replace | 待迁移 |
-| `edit.findNext` | Find Next | 待迁移 |
-| `edit.findPrev` | Find Previous | 待迁移 |
+| `edit.find` | Find | 已接入，继续验证 |
+| `edit.replace` | Replace | 已接入，继续验证 |
+| `edit.findNext` | Find Next | 已接入，继续验证 |
+| `edit.findPrev` | Find Previous | 已接入，继续验证 |
 | `edit.findInFiles` | Find in Files | 已接入，继续验证 |
 | `edit.replaceInFiles` | Replace in Files | 待迁移 |
 | `sel.comment` | Toggle Line Comment | 已接入，继续验证 |
-| `sel.indent` | Indent Lines | 待迁移 |
-| `sel.outdent` | Outdent Lines | 待迁移 |
+| `sel.indent` | Indent Lines | 已接入，继续验证 |
+| `sel.outdent` | Outdent Lines | 已接入，继续验证 |
 | `sel.moveUp` | Move Line Up | 已接入，继续验证 |
 | `sel.moveDown` | Move Line Down | 已接入，继续验证 |
 | `sel.copyUp` | Copy Line Up | 已接入，继续验证 |
 | `sel.copyDown` | Copy Line Down | 已接入，继续验证 |
-| `sel.deleteLine` | Delete Line | 待迁移 |
-| `sel.lineBelow` | Insert Line Below | 待迁移 |
-| `sel.lineAbove` | Insert Line Above | 待迁移 |
-| `sel.line` | Select Line | 待迁移 |
-| `sel.indentTabs` | Indent Using Tabs | 待迁移 |
-| `sel.indent2` | Indent Using 2 Spaces | 待迁移 |
-| `sel.indent4` | Indent Using 4 Spaces | 待迁移 |
-| `sel.indent8` | Indent Using 8 Spaces | 待迁移 |
-| `sel.camelCase` | Transform to Camel Case | 待迁移 |
-| `sel.sortAsc` | Sort Lines Ascending | 待迁移 |
-| `sel.sortDesc` | Sort Lines Descending | 待迁移 |
-| `go.bracket` | Go to Bracket | 待迁移 |
+| `sel.deleteLine` | Delete Line | 已接入，继续验证 |
+| `sel.lineBelow` | Insert Line Below | 已接入，继续验证 |
+| `sel.lineAbove` | Insert Line Above | 已接入，继续验证 |
+| `sel.line` | Select Line | 已接入，继续验证 |
+| `sel.indentTabs` | Indent Using Tabs | 已接入，继续验证 |
+| `sel.indent2` | Indent Using 2 Spaces | 已接入，继续验证 |
+| `sel.indent4` | Indent Using 4 Spaces | 已接入，继续验证 |
+| `sel.indent8` | Indent Using 8 Spaces | 已接入，继续验证 |
+| `sel.camelCase` | Transform to Camel Case | 已接入，继续验证 |
+| `sel.sortAsc` | Sort Lines Ascending | 已接入，继续验证 |
+| `sel.sortDesc` | Sort Lines Descending | 已接入，继续验证 |
+| `go.bracket` | Go to Bracket | 已接入，继续验证 |
 | `go.quickOpen` | Quick Open… | 已接入，继续验证 |
-| `go.commands` | Command Palette… | 待迁移 |
+| `go.commands` | Command Palette… | 已接入，继续验证 |
 | `go.line` | Go to Line… | 已接入，继续验证 |
-| `go.symbol` | Go to Symbol… | 待迁移 |
-| `go.nextTab` | Next Tab | 待迁移 |
-| `go.prevTab` | Previous Tab | 待迁移 |
-| `go.nextProject` | Next Project | 待迁移 |
-| `go.prevProject` | Previous Project | 待迁移 |
+| `go.symbol` | Go to Symbol… | 已接入，继续验证 |
+| `go.nextTab` | Next Tab | 已接入，继续验证 |
+| `go.prevTab` | Previous Tab | 已接入，继续验证 |
+| `go.nextProject` | Next Project | 已接入，继续验证 |
+| `go.prevProject` | Previous Project | 已接入，继续验证 |
 | `view.sidebar` | Toggle Sidebar | 待迁移 |
 | `view.sidebarRight` | Sidebar on Right | 待迁移 |
 | `view.explorer` | Explorer | 部分接入，需补齐 |

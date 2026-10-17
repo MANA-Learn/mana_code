@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.8 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.9 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk stage/unstage/revert、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.6 原型](docs/images/prototype-0.6-markdown-vim.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.8 状态 |
+| 能力 | 0.9 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -44,12 +44,22 @@
 | 主题与设置 | Mayoi/Claude/Qoder 明暗与 Matrix，实时应用并持久化，JSON 热加载 |
 | 整组回退 | 预览、检查点、版本校验和撤销回退 |
 
-主题与基础设置已接入；搜索替换等其余基线能力持续迁移。完整对照见 [Mayoi 清单](docs/mayoi-parity.md)，尚未宣称全部功能和性能对齐。
+主题、基础设置、文档查找替换、命令面板和符号跳转已接入；其余基线能力持续迁移。完整对照见 [Mayoi 清单](docs/mayoi-parity.md)，尚未宣称全部功能和性能对齐。
 
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
 
+## 0.9 编辑与导航
+
+- 文档查找/替换：Ctrl/⌘ F，大小写、整词、正则，上一处/下一处；替换捕获组与 Unicode，Replace all 为一次撤销；异步匹配和版本校验保护正在修改的缓冲。
+- Ctrl/⌘ Shift P 命令面板，复用分组、模糊匹配和最近使用；共用可用状态检查，连接文件、编辑、导航、主题和会话操作。
+- Ctrl/⌘ Shift O 或快速打开输入 `@`，导航函数、类型与 Markdown 标题；读取未保存缓冲，后台识别并拒绝过期结果。
+- Files 新建文件/文件夹与右键重命名、删除、复制路径；重命名保留缓冲和撤销历史。Windows/macOS/Linux 本地使用系统回收站，SSH 明确确认永久删除。Save As 目前限于工作区内的新路径。
+- 接入排序、驼峰转换、括号跳转和更多已有编辑命令；快速打开、命令面板和符号导航采用统一的有界浮层。
+- 修复原生文本回调绕过跨帧编辑锁的问题；增加中文/emoji 组合输入、真实 OpenSSH 文件操作和并发独占创建测试。来源与限制见 [0.9 验证记录](docs/validation-0.9.md)。
+
+![960×800 窄窗口查找替换](docs/images/prototype-0.9-find.png)
 ## 0.8 主题与设置
 
 - 复用 Mayoi、Claude、Qoder 的明暗调色板与 Matrix；界面、编辑器、diff、Markdown 和运行中的 Ghostty 终端共同切换。
@@ -79,13 +89,13 @@
 
 ## 平台与体积
 
-0.8 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
+0.9 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、当次构建附带的说明与第三方声明；后续增加资源或许可文件时会继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 20.2 MB | 原生自动验收通过 |
-| macOS | Apple Silicon | 约 18.5 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 19.6 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 20.34 MB | 原生自动验收通过 |
+| macOS | Apple Silicon | 约 18.80 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 19.99 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
@@ -108,7 +118,7 @@ Windows 下可使用构建脚本；跨平台执行脚本需要 PowerShell 7：
 .\scripts\run.ps1
 ```
 
-构建结果位于 `build/0.8/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
+构建结果位于 `build/0.9/windows-amd64/`。保留整个目录，双击其中的 `MANA.exe`，不要只复制 exe 而遗漏 `ghostty-vt.dll`。本仓库不提交工具链、缓存、会话数据和构建产物；CI 构建产物可在有权限的 GitHub Actions 运行中下载。
 
 ```powershell
 .\scripts\build.ps1 -TargetOS darwin -Arch arm64

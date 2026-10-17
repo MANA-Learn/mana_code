@@ -63,6 +63,12 @@ type application struct {
 	pal                      *theme.Palette
 	rain                     rainState
 	blurred                  bool
+	services                 ui.Services
+	commandUsed              []string
+	commandMode              bool
+	commandCache             []command
+	commandShortcutsCache    []commandShortcut
+	quickSymbols             symbolState
 	store                    *workspace.Store
 	win                      *mygo.Window
 	projects                 []string
@@ -74,6 +80,9 @@ type application struct {
 	preview                  *workspace.Preview
 	hunkPreview              *workspace.HunkPreview
 	hunkBusyRoot             string
+	fileBusyRoot             string
+	filePrompt               *filePrompt
+	trashFile                func(string) error
 	sshHosts                 map[string]*sshView
 	sshDialog                bool
 	sshURL                   string
@@ -156,7 +165,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.8", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.9", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -166,6 +175,11 @@ func main() {
 			a.startMonitor(s)
 		}
 		a.win.OnClose(func(e *mygo.CloseEvent) {
+			if a.fileBusyRoot != "" {
+				e.PreventDefault()
+				a.status = "Wait for the file operation to finish before closing."
+				return
+			}
 			if !a.allowQuit && a.anyDirty() {
 				e.PreventDefault()
 				a.quitPrompt = true
@@ -528,20 +542,25 @@ func demoAgent(args []string) error {
 	return nil
 }
 func (a *application) view(c *ui.Context) {
+	a.services = c.Services()
 	a.applyPalette(c)
 	a.autoSaveTick()
 	frame := ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13)
+	a.commandShortcuts(frame)
 	if frame.OverlayShortcut(ui.Cmd, ui.KeyP) || frame.OverlayShortcut(ui.Ctrl, ui.KeyP) {
 		a.openQuick()
 	}
 	if frame.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyF) {
 		a.openSearch()
 	}
+	if frame.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyP) || frame.OverlayShortcut(ui.Ctrl|ui.Shift, ui.KeyP) {
+		a.openCommands()
+	}
 	if frame.OverlayShortcut(ui.Cmd, ui.KeyComma) {
 		a.openSettings()
 	}
 	frame.Children(func() {
-		ui.Row(c).Height(66).Padding(18, 22).Gap(18).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Wrap().MinHeight(66).Padding(18, 22).Gap(18).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
 			ui.Text(c, "CODE  /  SESSION WORKSPACE").FontSize(11).TextColor(muted).Grow(1)
 			ui.Button(c, "Quick open").OnClick(a.openQuick)
@@ -639,10 +658,11 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.8  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.9  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
+	a.filePromptView(c)
 }
 func (a *application) sidebar(c *ui.Context) {
 	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {

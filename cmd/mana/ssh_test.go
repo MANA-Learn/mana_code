@@ -97,6 +97,34 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if e != nil || d.Dirty() || string(data) != d.Text() {
 		t.Fatal("remote save", e, a.status)
 	}
+	// Exercise the shared file actions over actual system OpenSSH, including
+	// exclusive creation, a live dirty-buffer rename and explicit deletion.
+	runFile := func(action, old, value string) {
+		t.Helper()
+		p := &filePrompt{workspace: f, action: action, path: old, value: value}
+		a.filePrompt = p
+		a.runFileAction(p)
+		pump(func() bool { return !a.busy })
+		if p.err != "" {
+			t.Fatal(action, p.err)
+		}
+	}
+	runFile("New file", "", "remote-created.txt")
+	created := filepath.Join(root, "remote-created.txt")
+	pump(func() bool { return f.active != nil && f.active.Path() == created && len(f.opening) == 0 })
+	buffer := f.active
+	buffer.SetText("unsaved remote buffer\n")
+	runFile("Rename", created, "remote-renamed.txt")
+	if buffer.Text() != "unsaved remote buffer\n" || !buffer.Dirty() {
+		t.Fatal("remote rename lost dirty buffer")
+	}
+	a.saveFile(f, buffer)
+	pump(func() bool { return !buffer.Saving })
+	if buffer.Dirty() {
+		t.Fatal("renamed remote file could not save", a.status)
+	}
+	runFile("Delete", buffer.Path(), "")
+	f.active = d
 	p := markdown.Parse(d.Text(), file, root, nil, func() bool { return true })
 	if !strings.Contains(p.Text(), "Saved remote document") {
 		t.Fatal("remote markdown")

@@ -1,0 +1,265 @@
+// Copyright (c) 2026 chencheng <sorrycc@gmail.com>
+// SPDX-License-Identifier: MIT
+// Command IDs/labels and grouping follow sorrycc/Mayoi
+// 119343b4458453c0a52f9bce8238fc5903cd9eff, cmd/mayoi/commands.go.
+// MANA registers only connected actions; disabled actions retain their guards.
+package main
+
+import (
+	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/editor"
+	"mana/internal/mayoi/keymap"
+	"mana/internal/mayoi/markdown"
+	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/settings"
+	"path/filepath"
+	"runtime"
+)
+
+type command struct {
+	id, label, accel string
+	run              func()
+	available        func() bool
+}
+
+type commandShortcut struct {
+	command command
+	stroke  keymap.Stroke
+}
+
+func (a *application) activeDocument() (*fileWorkspace, *editor.Document) {
+	f := a.fileSpace()
+	if f == nil {
+		return nil, nil
+	}
+	return f, f.active
+}
+func (a *application) changePreference(change func(*settings.Prefs)) {
+	a.ensureSettings()
+	p := a.settings.Prefs
+	change(&p)
+	if e := a.settings.PersistPrefs(p); e != nil {
+		a.status = "Settings: " + e.Error()
+		return
+	}
+	a.applyPreferences()
+}
+func (a *application) commands() []command {
+	if a.commandCache != nil {
+		return a.commandCache
+	}
+	doc := func() bool {
+		_, d := a.activeDocument()
+		return d != nil && !a.settingsOpen && !a.tabTerminal && (a.selected == nil || a.showFiles)
+	}
+	session := func() bool { return a.selected != nil }
+	edited := func(id string) func() {
+		return func() {
+			if _, d := a.activeDocument(); d != nil && !a.busy {
+				d.RunCommand(id)
+			}
+		}
+	}
+	replaceKey := "CmdOrCtrl+H"
+	nextKey, previousKey := "F3", "Shift+F3"
+	if runtime.GOOS == "darwin" {
+		replaceKey = "Alt+CmdOrCtrl+F"
+		nextKey = "CmdOrCtrl+G"
+		previousKey = "Shift+CmdOrCtrl+G"
+	}
+	cmds := []command{
+		{"file.new", "New File", "CmdOrCtrl+N", func() { a.askFileAction(a.fileSpace(), "New file", "") }, func() bool { return a.project != "" && !a.busy }},
+		{"file.saveAs", "Save As…", "Shift+CmdOrCtrl+S", func() {
+			if f, d := a.activeDocument(); d != nil {
+				a.askFileAction(f, "Save as", d.Path())
+			}
+		}, doc},
+		{"file.openFolder", "Open Folder…", "CmdOrCtrl+O", a.openProject, func() bool { return !a.busy }},
+		{"file.save", "Save", "CmdOrCtrl+S", func() {
+			if f, d := a.activeDocument(); d != nil {
+				a.saveFile(f, d)
+			}
+		}, doc},
+		{"file.saveAll", "Save All", "Alt+CmdOrCtrl+S", func() {
+			for _, f := range a.files {
+				for _, d := range f.docs {
+					if d.Dirty() {
+						a.saveFile(f, d)
+					}
+				}
+			}
+		}, nil},
+		{"file.autoSave", "Auto Save", "", func() { a.changePreference(func(p *settings.Prefs) { p.AutoSave = !p.AutoSave }) }, nil},
+		{"file.settings", "Open Settings", "CmdOrCtrl+,", a.openSettings, nil},
+		{"file.close", "Close Tab", "CmdOrCtrl+W", func() {
+			if f, d := a.activeDocument(); d != nil {
+				a.closeFile(f, d)
+			}
+		}, doc},
+		{"file.copyPath", "Copy Path of Active File", "", func() {
+			if _, d := a.activeDocument(); d != nil {
+				path := d.Path()
+				if _, raw, ok := remote.Split(path); ok {
+					path = raw
+				}
+				a.services.WriteClipboard(path)
+			}
+		}, doc},
+		{"file.copyRelativePath", "Copy Relative Path of Active File", "", func() {
+			if f, d := a.activeDocument(); d != nil {
+				path, _ := filepath.Rel(f.root, d.Path())
+				a.services.WriteClipboard(filepath.ToSlash(path))
+			}
+		}, doc},
+		{"edit.find", "Find", "CmdOrCtrl+F", func() { a.openFind(false) }, doc},
+		{"edit.replace", "Replace", replaceKey, func() { a.openFind(true) }, doc},
+		{"edit.findNext", "Find Next", nextKey, func() {
+			if f, d := a.activeDocument(); d != nil {
+				a.stepFind(f, d, f.finder(d), 1)
+			}
+		}, doc},
+		{"edit.findPrev", "Find Previous", previousKey, func() {
+			if f, d := a.activeDocument(); d != nil {
+				a.stepFind(f, d, f.finder(d), -1)
+			}
+		}, doc},
+		{"edit.findInFiles", "Find in Files", "Shift+CmdOrCtrl+F", a.openSearch, func() bool { return a.project != "" }},
+		{"go.quickOpen", "Quick Open…", "CmdOrCtrl+P", a.openQuick, func() bool { return a.project != "" }},
+		{"go.commands", "Command Palette…", "Shift+CmdOrCtrl+P", a.openCommands, nil},
+		{"go.line", "Go to Line…", "Ctrl+G", func() { a.openQuick(); a.quickQuery = ":" }, doc},
+		{"go.symbol", "Go to Symbol…", "Shift+CmdOrCtrl+O", func() { a.openQuick(); a.quickQuery = "@" }, doc},
+		{"go.nextTab", "Next Tab", "Ctrl+Tab", func() { a.cycleFile(1) }, doc},
+		{"go.prevTab", "Previous Tab", "Ctrl+Shift+Tab", func() { a.cycleFile(-1) }, doc},
+		{"go.nextProject", "Next Project", "Shift+CmdOrCtrl+]", func() { a.cycleProject(1) }, nil},
+		{"go.prevProject", "Previous Project", "Shift+CmdOrCtrl+[", func() { a.cycleProject(-1) }, nil},
+		{"view.explorer", "Explorer", "Shift+CmdOrCtrl+E", func() { a.showFiles = true; a.showSearch = false; a.tabTerminal = false; a.settingsOpen = false }, func() bool { return a.project != "" }},
+		{"view.search", "Search", "", a.openSearch, func() bool { return a.project != "" }},
+		{"view.scm", "Source Control", "Ctrl+Shift+G", func() { a.showFiles = false; a.settingsOpen = false }, session},
+		{"git.openChanges", "Open Changes", "", func() { a.showFiles = false; a.settingsOpen = false }, session},
+		{"git.nextChange", "Next Change", "Alt+F5", func() {
+			if a.selected != nil {
+				stepReview(a.selected, 1)
+			}
+		}, session},
+		{"git.prevChange", "Previous Change", "Shift+Alt+F5", func() {
+			if a.selected != nil {
+				stepReview(a.selected, -1)
+			}
+		}, session},
+		{"git.refresh", "Refresh Source Control", "", a.refresh, session},
+		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", func() { a.tabTerminal = !a.tabTerminal }, session},
+		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
+		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
+		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
+			if f, d := a.activeDocument(); d != nil {
+				m := a.markdownState(f, d)
+				m.enabled = !m.enabled
+				m.cancel()
+			}
+		}, func() bool { _, d := a.activeDocument(); return doc() && d != nil && markdown.IsMarkdown(d.Path()) }},
+		{"view.zoomIn", "Zoom In", "CmdOrCtrl+=", func() { a.zoomFont(1) }, nil},
+		{"view.zoomOut", "Zoom Out", "CmdOrCtrl+-", func() { a.zoomFont(-1) }, nil},
+		{"view.zoomReset", "Reset Zoom", "CmdOrCtrl+0", func() { a.zoomFont(0) }, nil},
+		{"remote.connect", "Connect to Host…", "", a.openSSH, func() bool { return !a.busy }},
+		{"remote.reconnect", "Reconnect to Host", "", func() { a.reconnectSSH(remote.HostOf(a.project)) }, func() bool { return remote.Is(a.project) && !a.busy }},
+		{"remote.disconnect", "Disconnect from Host", "", func() { a.disconnectSSH(remote.HostOf(a.project)) }, func() bool { return remote.Is(a.project) && !a.busy }},
+		{"session.nextAttention", "Next Attention", "", a.nextAttention, nil},
+		{"session.revert", "Preview Group Revert", "", func() { a.prepare(false) }, func() bool { return a.selected != nil && !a.selected.running && !a.busy }},
+		{"session.undo", "Undo Last Operation", "", func() { a.prepare(true) }, func() bool { return a.selected != nil && a.selected.hasBackup && !a.selected.running && !a.busy }},
+	}
+	for _, item := range []struct{ id, label, key string }{
+		{"edit.undo", "Undo", "CmdOrCtrl+Z"}, {"edit.redo", "Redo", "Shift+CmdOrCtrl+Z"},
+		{"sel.comment", "Toggle Line Comment", "CmdOrCtrl+/"}, {"sel.indent", "Indent Lines", "CmdOrCtrl+]"}, {"sel.outdent", "Outdent Lines", "CmdOrCtrl+["},
+		{"sel.moveUp", "Move Line Up", "Alt+Up"}, {"sel.moveDown", "Move Line Down", "Alt+Down"}, {"sel.copyUp", "Copy Line Up", "Shift+Alt+Up"}, {"sel.copyDown", "Copy Line Down", "Shift+Alt+Down"},
+		{"sel.deleteLine", "Delete Line", "Shift+CmdOrCtrl+K"}, {"sel.lineBelow", "Insert Line Below", "CmdOrCtrl+Enter"}, {"sel.lineAbove", "Insert Line Above", "Shift+CmdOrCtrl+Enter"}, {"sel.line", "Select Line", "CmdOrCtrl+L"},
+		{"sel.indentTabs", "Indent Using Tabs", ""}, {"sel.indent2", "Indent Using 2 Spaces", ""}, {"sel.indent4", "Indent Using 4 Spaces", ""}, {"sel.indent8", "Indent Using 8 Spaces", ""},
+		{"sel.camelCase", "Transform to Camel Case", ""}, {"sel.sortAsc", "Sort Lines Ascending", ""}, {"sel.sortDesc", "Sort Lines Descending", ""}, {"go.bracket", "Go to Bracket", "Shift+CmdOrCtrl+\\"},
+	} {
+		cmds = append(cmds, command{item.id, item.label, item.key, edited(item.id), func() bool { return doc() && !a.busy }})
+	}
+	for _, item := range []struct{ name, id string }{{"Mayoi", ""}, {"Claude", "claude"}, {"Qoder", "qoder"}, {"Matrix", "matrix"}} {
+		cmds = append(cmds, command{"view.theme." + map[string]string{"": "mayoi", "claude": "claude", "qoder": "qoder", "matrix": "matrix"}[item.id], item.name, "", func() { a.changePreference(func(p *settings.Prefs) { p.Theme = item.id }) }, nil})
+	}
+	for _, item := range []struct{ name, id string }{{"System", ""}, {"Light", "light"}, {"Dark", "dark"}} {
+		cmds = append(cmds, command{"view.appearance." + map[string]string{"": "system", "light": "light", "dark": "dark"}[item.id], item.name, "", func() { a.changePreference(func(p *settings.Prefs) { p.Appearance = item.id }) }, func() bool { return a.settings.Theme != "matrix" }})
+	}
+	a.commandCache = cmds
+	return cmds
+}
+func (a *application) runCommand(id string) bool {
+	a.ensureSettings()
+	for _, cmd := range a.commands() {
+		if cmd.id == id {
+			if cmd.available != nil && !cmd.available() {
+				return false
+			}
+			cmd.run()
+			return true
+		}
+	}
+	return false
+}
+
+func (a *application) commandShortcuts(frame ui.Element) {
+	if a.quickOpen {
+		return
+	}
+	if a.commandShortcutsCache == nil {
+		for _, cmd := range a.commands() {
+			switch cmd.id {
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview":
+			default:
+				continue
+			}
+			if stroke, ok := keymap.ParseAccel(cmd.accel); ok {
+				a.commandShortcutsCache = append(a.commandShortcutsCache, commandShortcut{cmd, stroke})
+			}
+		}
+	}
+	for _, binding := range a.commandShortcutsCache {
+		cmd, stroke := binding.command, binding.stroke
+		if cmd.available != nil && !cmd.available() {
+			continue
+		}
+		if frame.Shortcut(stroke.Mods, stroke.Key) {
+			a.post(func() { a.runCommand(cmd.id) })
+		}
+	}
+}
+func (a *application) zoomFont(by float32) {
+	a.changePreference(func(p *settings.Prefs) {
+		if by == 0 {
+			p.FontSize = 13
+		} else {
+			p.FontSize += by
+		}
+	})
+}
+func (a *application) cycleFile(by int) {
+	f := a.fileSpace()
+	if f == nil || len(f.docs) == 0 {
+		return
+	}
+	for i, d := range f.docs {
+		if d == f.active {
+			f.active = f.docs[(i+by+len(f.docs))%len(f.docs)]
+			f.active.Focus()
+			return
+		}
+	}
+}
+func (a *application) cycleProject(by int) {
+	if len(a.projects) == 0 {
+		return
+	}
+	for i, p := range a.projects {
+		if p == a.project {
+			a.project = a.projects[(i+by+len(a.projects))%len(a.projects)]
+			a.selected = nil
+			a.preview = nil
+			a.hunkPreview = nil
+			a.fileSpace()
+			return
+		}
+	}
+}

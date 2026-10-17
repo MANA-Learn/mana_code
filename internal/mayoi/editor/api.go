@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/highlight"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/settings"
 	"mana/internal/mayoi/theme"
@@ -129,6 +130,27 @@ func (d *Document) PrepareSave() (SaveRequest, error) {
 	d.observe()
 	snap, data := d.encode()
 	return SaveRequest{d.Root, d.path, data, d.diskHash, snap, d.crlf}, nil
+}
+
+// ExportSave permits rescuing a conflicted buffer to a new, exclusive path.
+// The caller validates the destination and only marks Saved after a full write.
+func (d *Document) ExportSave() SaveRequest {
+	d.observe()
+	snap, data := d.encode()
+	return SaveRequest{d.Root, d.path, data, d.diskHash, snap, d.crlf}
+}
+
+// Relocate runs on the UI thread after a validated filesystem rename/save-as.
+func (d *Document) Relocate(root, path string) {
+	if d.path != path {
+		if d.hl != nil {
+			d.hl.Close()
+		}
+		d.hl = highlight.New(highlight.Lexer(path), d.notify)
+	}
+	d.Root, d.path = root, path
+	d.Missing, d.Conflict = false, false
+	d.Focus()
 }
 func WriteSave(r SaveRequest) error {
 	if c, rp, ok := remote.Lookup(r.Path); ok {

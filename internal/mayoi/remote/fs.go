@@ -371,7 +371,7 @@ func (c *Conn) MkdirAll(p string) error {
 // Create makes an empty file of the host, unless one is there.
 func (c *Conn) Create(p string) error {
 	_, err := c.Run(nil, `if [ -e "$1" ] || [ -L "$1" ]; then echo "$1: file exists" >&2; exit 1; fi
-mkdir -p -- "$(dirname -- "$1")" && : > "$1"`, p)
+mkdir -p -- "$(dirname -- "$1")" && (set -C; : > "$1")`, p)
 	return err
 }
 

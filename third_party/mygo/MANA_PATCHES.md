@@ -10,6 +10,7 @@ Local changes:
 
 - `internal/text/dwrite_windows.go`, in `dwrite.shape`, retains DirectWrite Tab hit-test width as a non-painted object cluster. DirectWrite does not draw a glyph for Tab; dropping that advance caused leading indentation to disappear and collapsed its caret and selection geometry.
 - `internal/text/pango_linux.go`, in `pangoEngine.shape`, preserves the positive tab-stop advance of Pango's empty Tab glyph and represents it as a non-painted object cluster. The upstream wrapped-whitespace fallback incorrectly replaced it with a zero-width space glyph.
+- `ui/editor_input.go` delivers native committed text and IME composition to the widget's `HandleInput` before editing. The pinned runtime previously bypassed this hook for native text clients, allowing typing after a MANA file/Git operation acquired its lock but before the next frame updated `ReadOnly`. The application guard can now consume those events; unhandled input retains the original path. `TestLockBetweenFramesBlocksQueuedTypingAndDelete` covers this race.
 
 The buffer, rune offsets, clipboard and file bytes stay unchanged. Both patches reuse the platform's own positioning rather than replacing tabs in the document with spaces.
 

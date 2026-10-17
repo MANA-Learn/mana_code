@@ -4,6 +4,21 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.9 编辑与导航迁移批次
+
+来源继续固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`，保留原始 MIT 版权和许可证。
+
+| MANA 路径 | Mayoi 原始路径 | 适配 |
+| --- | --- | --- |
+| internal/mayoi/find/、editor/replace.go、findpaint.go；cmd/mana/find.go | cmd/mayoi/find.go；search.go replacementsIn | 提取正则/匹配/替换模板；基于完整快照保留边界与捕获组语义；异步扫描、版本校验、工作区隔离和单步撤销；可见区域高亮 |
+| cmd/mana/commands.go、commandpalette.go、command_caps.go 与测试 | cmd/mayoi/commands.go、commandpalette.go、commandpalette_test.go、command_caps.go、command_caps_test.go | 共享带保护条件的命令入口；分组、模糊查询、最近使用；尚未接入的命令不注册；修复过滤/排序修改缓存的问题 |
+| internal/mayoi/keymap/ | internal/keymap/ 全部 Go 源码及测试 | 保留 JSONC、条件、组合键解析；目前只将 ParseAccel 接入默认快捷键，自定义绑定交互继续迁移 |
+| internal/mayoi/editor/transforms.go、bracket_command.go、commands.go | cmd/mayoi/keymap.go toCamelCase/camelCase/sortLines；editing.go goToBracket | 提取既有编辑操作并接入命令面板、只读保护及单文档历史 |
+| cmd/mana/fileops.go | cmd/mayoi/sidebar.go askNewEntry/askRename/renamed/newRemoteEntry/trash | 本地系统回收站、远程显式删除；复用工作区路径保护、独占创建、保存校验；重命名保留缓冲和历史；脏缓冲及运行中的 agent 阻止删除 |
+| internal/mayoi/symbols/；cmd/mana/symbols.go | internal/symbols/ 全部源码及测试；cmd/mayoi/symbols.go documentSymbols 和 quickopen.go quickSymbols | 原算法保留，异步不可变快照与版本缓存；符号选择、Unicode 和 Markdown 标题导航 |
+
+文件操作 UI、共用 ResolvePath 接口和新增集成保护测试为 MANA 接入代码。VFS Create 增强为独占创建，防止覆盖并发写入者。MyGo 的原生文本回调补丁及原因单独记入 third_party/mygo/MANA_PATCHES.md；新增跨帧锁与中文/emoji 组合输入回归。当前 Save As 限于工作区内新路径，完整 untitled/任意文件路径、全局替换、自定义键位等仍在清单中，不标为完成。
+
 ## 0.8 主题与基础设置
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，原始 MIT 版权和许可证保留。

@@ -38,6 +38,7 @@ type document struct {
 	typist         *editor
 	diskHash       [32]byte
 	readOnly       bool
+	notify         func()
 }
 type editor struct {
 	*document
@@ -45,6 +46,9 @@ type editor struct {
 	style            settings.Prefs
 	pal              *theme.Palette
 	lines            ui.TextLines
+	findMatches      [][2]int
+	findCurrent      int
+	findVersion      uint64
 	vim              vimState
 	vimEnabled       bool
 	vimEngine        vimEngine
@@ -92,6 +96,7 @@ func readDocument(id int, path string, notify func()) (*document, error) {
 		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
 	}
 	d := newDocument(id, path, string(data), highlight.New(highlight.Lexer(path), notify))
+	d.notify = notify
 	d.crlf, d.diskCRLF = crlf, crlf
 	d.diskHash = diskHash
 	return d, nil
