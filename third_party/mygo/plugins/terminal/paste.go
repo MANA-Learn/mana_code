@@ -25,6 +25,34 @@ func (t *Terminal) Paste(text string) {
 	}
 }
 
+// PasteDraft queues a text draft only when the program requested bracketed
+// paste. It never appends an Enter key or falls back to raw multiline input.
+// False leaves the caller's draft intact, for example to copy it instead.
+// MANA addition; ordinary Paste/PasteData behavior is unchanged.
+func (t *Terminal) PasteDraft(text string) bool {
+	t.mu.Lock()
+	select {
+	case <-t.done:
+		t.mu.Unlock()
+		return false
+	default:
+	}
+	if t.closed || t.term == nil || !t.term.Mode(vt.ModeBracketedPaste) {
+		t.mu.Unlock()
+		return false
+	}
+	data := vt.EncodePaste(text, true)
+	if len(data) == 0 {
+		t.mu.Unlock()
+		return false
+	}
+	t.term.ScrollToBottom()
+	t.in.push(data)
+	t.mu.Unlock()
+	t.redraw()
+	return true
+}
+
 // PasteData pastes data, as the paste keys paste the clipboard. A program
 // that reads the clipboard itself (mode 5522, the Kitty clipboard
 // protocol, as programs that take images do) is offered d's formats as

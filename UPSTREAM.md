@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.18 审阅评论基础
+
+固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。新 `internal/mayoi/reviewnote/note.go` 提取原 `cmd/mayoi/review.go` 的 note identity、relocate/relocateIn、where/ref、fence、formatReview、restoreReview；保留 MIT，字段通过既有 settings.ReviewNote 持久化。`note_test.go` 改编原 `cmd/mayoi/review_test.go` TestRelocate/TestFormatReview。MANA 增加极端持久化锚点的溢出/搜索边界，保留原片段与 outdated 标签。
+
+`cmd/mana/review_comments.go` / `review_comments_view.go` 适配原 editorExcerpt、startDraft/saveDraft、copyReview/sendReview、clearReview/restoreNotes 的流程；原生浮层与命令/文本菜单接入 MANA 的源目录和会话。settings.ReviewNote 增加可选 ID/Layer，使用 settings.Session.Review 保存，坏 state.json 不覆盖；清理最近项目保留未发送评论。旧数据字段不删除。磁盘/SSH 读取转入 MANA 后台任务；复制带代码围栏和位置，粘贴绑定同一会话与进程 generation。
+
+固定 MyGo f58e5a0d8ba9 的 `plugins/terminal/paste.go` 增加 MANA PasteDraft：仅 bracketed paste 模式排队 Ghostty 编码，不加 Enter、不回退为裸多行输入；普通 Paste/PasteData 保留。来源和局部补丁详见 `third_party/mygo/MANA_PATCHES.md`。实际 VT + 内存连接回归检查编码、终止序列过滤与目标变化，无 shell/模型请求。此批不宣称上游全部评论交互已迁移：行内卡片、完整 diff 范围选择与评论导航继续进行。
+
 ## 0.17 源文件撤销与 Git 操作状态保护
 
 固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/scm_discard.go` 的文件 discard/确认交互来自 `cmd/mayoi/scm.go`，保留 MIT 声明；接入 MANA 原有文档 IO 锁、目录范围与独立文件恢复。`internal/mayoi/git/git.go` 原 Discard 增加 literal pathspec；新 index_file.go 的普通 Git mode/大小/checkout filters 沿用 MANA 已有 `workspace/file_actions.go` wholeFileTarget 的做法，先准备内容再写工作文件，保留原始字节和暂存边界。

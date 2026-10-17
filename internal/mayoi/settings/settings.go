@@ -175,6 +175,9 @@ type Session struct {
 // the comment quotes, a diff when Diff is set, and Lines the lines as they
 // were, which the comment finds again as the file changes.
 type ReviewNote struct {
+	// MANA: stable note identity and the session/index/worktree comparison.
+	ID      string   `json:"id,omitempty"`
+	Layer   string   `json:"layer,omitempty"`
 	Path    string   `json:"path"`
 	Commit  string   `json:"commit,omitempty"`
 	Staged  bool     `json:"staged,omitempty"`

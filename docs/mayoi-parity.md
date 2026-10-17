@@ -95,12 +95,12 @@
 | `git.pull` | Pull | 已接入：配置 upstream、仅快进、保留被忽略文件和仓库范围缓冲保护；完整冲突 UI 继续迁移 |
 | `git.push` | Push | 已接入：明确当前分支及 upstream，不强推，继续验证 |
 | `git.refresh` | Refresh Source Control | 已接入，继续验证 |
-| `review.comment` | Add Review Comment | 待迁移 |
+| `review.comment` | Add Review Comment | 部分接入：编辑器选区/diff 单行、持久化/编辑/删除；行内卡片与完整 diff 范围选择继续迁移 |
 | `review.next` | Go to Next Review Comment | 待迁移 |
 | `review.previous` | Go to Previous Review Comment | 待迁移 |
-| `review.copy` | Copy Review Comments | 待迁移 |
-| `review.send` | Send Review Comments to Terminal | 待迁移 |
-| `review.clear` | Clear Review Comments | 待迁移 |
+| `review.copy` | Copy Review Comments | 已接入：位置/片段/代码围栏、后台重新定位与 outdated，继续验证 |
+| `review.send` | Send Review Comments to Terminal | 已接入：同会话/generation/bracketed paste，无 Enter；否则复制并保留，继续验证 |
+| `review.clear` | Clear Review Comments | 已接入：清空/删除与恢复，坏状态不覆盖，继续验证 |
 | `view.terminal` | Toggle Terminal | 部分接入，需补齐 |
 | `view.newTerminal` | New Terminal | 部分接入，需补齐 |
 | `view.terminalTab` | New Terminal in Editor Area | 部分接入，需补齐 |

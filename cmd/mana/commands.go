@@ -156,6 +156,11 @@ func (a *application) commands() []command {
 			}
 		}, func() bool { return a.activeReview() != nil }},
 		{"git.refresh", "Refresh Source Control", "", a.refreshSCM, func() bool { return a.project != "" }},
+		{"review.comment", "Add Review Comment", "", a.addReviewComment, func() bool { return !a.busy && (doc() || a.activeReview() != nil) }},
+		{"review.copy", "Copy Review Comments", "", func() { a.reviewMessage(a.fileRoot(), false) }, func() bool { return !a.busy && a.fileRoot() != "" && len(a.reviewSpace(a.fileRoot()).notes) > 0 }},
+		{"review.send", "Paste Review to Terminal", "", func() { a.reviewMessage(a.fileRoot(), true) }, func() bool { return !a.busy && a.fileRoot() != "" && len(a.reviewSpace(a.fileRoot()).notes) > 0 }},
+		{"review.open", "Open Review Comments", "", a.openReviewComments, func() bool { return a.fileRoot() != "" }},
+		{"review.clear", "Clear Review Comments", "", func() { a.clearReviewComments(a.fileRoot()) }, func() bool { return !a.busy && a.fileRoot() != "" && len(a.reviewSpace(a.fileRoot()).notes) > 0 }},
 		{"git.switchBranch", "Switch Branch…", "", a.openBranchPicker, func() bool { return a.project != "" && !a.busy }},
 		{"git.createBranch", "Create Branch…", "", a.openBranchPicker, func() bool { return a.project != "" && !a.busy }},
 		{"git.fetch", "Fetch", "", func() { a.gitNetwork("Fetch") }, func() bool { return a.project != "" && !a.busy }},

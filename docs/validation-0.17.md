@@ -15,3 +15,5 @@
 完整回归负载期间 Windows 原生 smoke 全项通过（build/0.17/native-smoke.json）：双 Ghostty 终端、bell/OSC、运行中前后台自动 diff、编辑保存/撤销、hunk 与组回退/恢复、Markdown/Vim、主题/偏好；CLI 仅 `codex --version`。没有付费模型请求。
 
 三平台完整分发构建通过：Windows x64 20,850,405 字节（20.850 MB）、macOS arm64 19,240,983 字节（19.241 MB）、Linux x64 20,485,780 字节（20.486 MB），含原生库、说明和许可证，均低于 21 MB。后两项为交叉构建。外部 SSH 主机及 macOS/Linux GUI/IME 实机边界保持明确。
+
+提交 4fb388e3d910043b9bdf15bb04f43b521cfb36c0 的 GitHub Actions run 39021581871 已成功，三平台测试、vet、构建与体积门槛通过；不替代 GUI/IME 实机验收。

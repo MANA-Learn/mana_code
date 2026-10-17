@@ -8,6 +8,7 @@ package main
 import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/settings"
 	"mana/internal/mayoi/workspace"
 	"strings"
 )
@@ -33,7 +34,14 @@ func (a *application) openRecentPicker() {
 func (a *application) clearRecent() {
 	a.ensureSettings()
 	old := a.settings.State
-	a.settings.Recent, a.settings.Sessions = nil, nil
+	// Clearing navigation history must not delete unsent review comments.
+	kept := map[string]*settings.Session{}
+	for root, s := range a.settings.Sessions {
+		if s != nil && len(s.Review) > 0 {
+			kept[root] = s
+		}
+	}
+	a.settings.Recent, a.settings.Sessions = nil, kept
 	if e := a.settings.PersistState(); e != nil {
 		a.settings.State = old
 		a.status = "Recent folders: " + e.Error()

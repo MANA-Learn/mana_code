@@ -79,6 +79,8 @@ type application struct {
 	quickSymbols             symbolState
 	recents                  recentPicker
 	branches                 *branchPicker
+	reviews                  map[string]*reviewState
+	reviewRoot               string
 	store                    *workspace.Store
 	sourceIndex              *sourcecontrol.Manager
 	sourceBusyScope          string
@@ -180,7 +182,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.17", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.18", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -687,7 +689,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.17  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.18  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -695,6 +697,7 @@ func (a *application) view(c *ui.Context) {
 	a.portPromptView(c)
 	a.recentPickerView(c)
 	a.branchPickerView(c)
+	a.reviewCommentsView(c)
 }
 func (a *application) sidebar(c *ui.Context) {
 	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {
@@ -771,6 +774,7 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			ui.Button(c, "Unified diff").OnClick(func() { setReviewLayout(s, "inline") })
 			ui.Button(c, "Side by side").OnClick(func() { setReviewLayout(s, "split") })
 			ui.Button(c, "Auto diff layout").OnClick(func() { setReviewLayout(s, "") })
+			ui.Button(c, "Review comments").OnClick(a.openReviewComments)
 			for _, mode := range []string{workspace.SessionView, workspace.UnstagedView, workspace.StagedView} {
 				ui.Button(c, mode+" changes").Disabled(a.busy).OnClick(func() { a.setReviewMode(s, mode) })
 			}

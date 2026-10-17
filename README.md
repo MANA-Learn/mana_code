@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.17 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.18 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、基础审阅评论、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.17 状态 |
+| 能力 | 0.18 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -42,6 +42,7 @@
 | 会话整文件操作 | Stage / Unstage / Revert file，Stage / Unstage all；新增、删除、二进制、EOF 换行与恢复点 |
 | 源目录 SCM 暂存 | 单文件/当前目录批量 Stage / Unstage；独立 Undo SCM index，保留后续工作文件修改 |
 | 源文件撤销 | 已在 index 的普通文件可预览、确认恢复 index 版本；独立恢复记录与 Undo，保留暂存内容 |
+| 审阅评论基础 | 编辑器选区/diff 单行评论、分工作区持久化、编辑/删除/恢复、带定位的复制与终端草稿 |
 | Git 提交 | 多行草稿、Commit / Amend / Undo last commit，Ctrl/⌘ Enter；范围提示、索引锁与恢复记录 |
 | 分支与同步 | 模糊选择/创建分支、Fetch、仅快进 Pull、当前分支 Push；受管会话保持 detached |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
@@ -54,6 +55,15 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.18 审阅评论基础
+
+- 编辑器 Comment 按选区/光标行创建评论；diff 文本右键 Add Review Comment。Review comments 管理、编辑、删除、清空与恢复，按源目录/隔离会话分别持久化；清空最近项目不删除未发送评论。
+- Copy review comments 带文件、行号、代码片段和意见，重新定位变化后的文本，找不到时保留原片段并标记 outdated。磁盘/SSH 读取在后台完成，保留未保存缓冲。
+- Paste review to terminal 只对应同一隔离会话的存活终端，检查进程 generation；程序须启用 bracketed paste，不附加 Enter。不能接受时复制并保留评论。实际 Ghostty VT/内存连接测试不启动 shell 或模型。
+- 此批先接基础流程；行内评论卡片、完整 diff 范围选取和下一条/上一条导航继续迁移。见 [0.18 验证记录](docs/validation-0.18.md)。
+
+![按工作区保存和复制审阅评论](docs/images/prototype-0.18-review.png)
 
 ## 0.17 源文件撤销与 Git 操作状态保护
 

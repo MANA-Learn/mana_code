@@ -308,6 +308,12 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 			}
 			spans = []ui.Span{{Text: text, Color: color}}
 		}
-		ui.RichText(c, spans...).Font(font).FontSize(size).FontWeight(weight).FontFeatures(features...).FixedLineHeight(height).SingleLine().Selectable()
+		ui.RichText(c, spans...).Font(font).FontSize(size).FontWeight(weight).FontFeatures(features...).FixedLineHeight(height).SingleLine().Selectable().ContextMenu(func(m *ui.Menu) {
+			if m.Item("Add Review Comment").Chosen() {
+				a.commentReviewLine(state, file, r, old)
+			}
+			m.Separator()
+			m.EditItems()
+		})
 	})
 }

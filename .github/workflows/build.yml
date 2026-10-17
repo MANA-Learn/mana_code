@@ -30,9 +30,9 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/build.ps1 -TargetOS '${{ matrix.target }}' -Arch '${{ matrix.arch }}'
-          $size = Get-Content 'build/0.17/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
+          $size = Get-Content 'build/0.18/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
           if ($size.bytes -gt 21000000) { throw 'Distribution exceeds 21 MB migration ceiling (target approximately 20 MB)' }
       - uses: actions/upload-artifact@v4
         with:
           name: mana-${{ matrix.target }}-${{ matrix.arch }}
-          path: build/0.17/${{ matrix.target }}-${{ matrix.arch }}/
+          path: build/0.18/${{ matrix.target }}-${{ matrix.arch }}/

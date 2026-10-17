@@ -8,6 +8,8 @@ This directory contains the runtime Go sources, assembly, embedded resources, mo
 
 Local changes:
 
+- `plugins/terminal/paste.go` adds `PasteDraft`, used only by MANA review feedback. It checks program completion and bracketed-paste mode and queues Ghostty's encoded block under the emulator lock, adds no Enter, and refuses raw multiline fallback. Ordinary clipboard paste is unchanged. MANA keeps/copies comments when the program cannot accept the draft; native VT/in-memory connection regressions check bytes, process completion and generation changes without starting a model.
+
 - `internal/text/dwrite_windows.go`, in `dwrite.shape`, retains DirectWrite Tab hit-test width as a non-painted object cluster. DirectWrite does not draw a glyph for Tab; dropping that advance caused leading indentation to disappear and collapsed its caret and selection geometry.
 - `internal/text/pango_linux.go`, in `pangoEngine.shape`, preserves the positive tab-stop advance of Pango's empty Tab glyph and represents it as a non-painted object cluster. The upstream wrapped-whitespace fallback incorrectly replaced it with a zero-width space glyph.
 - `ui/editor_input.go` delivers native committed text and IME composition to the widget's `HandleInput` before editing. The pinned runtime previously bypassed this hook for native text clients, allowing typing after a MANA file/Git operation acquired its lock but before the next frame updated `ReadOnly`. The application guard can now consume those events; unhandled input retains the original path. `TestLockBetweenFramesBlocksQueuedTypingAndDelete` covers this race.

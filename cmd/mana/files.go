@@ -364,6 +364,7 @@ func (a *application) fileView(c *ui.Context) {
 					}
 					ui.Button(c, "Undo").OnClick(func() { d.Undo(); d.Focus() })
 					ui.Button(c, "Find").OnClick(func() { a.openFind(false) })
+					ui.Button(c, "Comment").OnClick(a.addReviewComment)
 					ui.Button(c, "Replace").OnClick(func() { a.openFind(true) })
 					ui.Button(c, "Redo").OnClick(func() { d.Redo(); d.Focus() })
 					ui.Button(c, "Save").Disabled(d.Saving || d.Conflict).OnClick(func() { a.saveFile(f, d) })
