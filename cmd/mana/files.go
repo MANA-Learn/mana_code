@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
 	md "mana/internal/mayoi/markdown"
+	"mana/internal/mayoi/settings"
 	tree "mana/internal/mayoi/workspace"
 	"path/filepath"
 	"runtime"
@@ -39,6 +40,9 @@ type fileWorkspace struct {
 	find            map[*editor.Document]*findState
 	autoSave        map[*editor.Document]*autoSave
 	scm             *scmState
+	panel           *settings.TerminalPanel
+	panelDragging   bool
+	focusTerminal   bool
 }
 
 func (a *application) fileRoot() string {
@@ -195,6 +199,13 @@ func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
 				return
 			}
 			d.Saved(r)
+			// A save owned by the app is a definite change. Explicitly request
+			// its session diff rather than relying only on watcher delivery.
+			for _, s := range a.sessions {
+				if s.data.Dir == f.root {
+					a.refreshSession(s)
+				}
+			}
 			a.status = "Saved " + f.tree.Rel(d.Path())
 			a.checkDisk(f, d, false)
 		})

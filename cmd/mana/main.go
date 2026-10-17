@@ -194,7 +194,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.23", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.24", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.startKeybindingsWatch()
 		a.applyPreferences()
@@ -690,23 +690,7 @@ func (a *application) view(c *ui.Context) {
 						a.diffView(c, s)
 					}
 				}
-				a.agentBar(c, s)
-				box := ui.Column(c.Key(s.data.ID + "-terminal")).Background(a.pal.Panel).Radius(8).MinHeight(100)
-				if a.tabTerminal {
-					box.Grow(1)
-				} else {
-					box.Height(230)
-				}
-				box.Children(func() {
-					if s.term != nil {
-						view := terminal.View(c, s.term).Fill()
-						if view.Focused() {
-							a.keys.focus = placeTerminal
-						}
-					} else {
-						ui.Column(c).Fill().Center().Children(func() { ui.Text(c, "Run your agent here. Background bells light up its session.").TextColor(muted) })
-					}
-				})
+				a.terminalPanelView(c, s)
 			})
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
@@ -716,7 +700,7 @@ func (a *application) view(c *ui.Context) {
 			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.23  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.24  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)

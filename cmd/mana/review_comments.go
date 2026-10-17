@@ -28,6 +28,7 @@ type reviewState struct {
 	draft             *reviewnote.Note
 	text              string
 	gen               int
+	revision          int // User edits only; background relocation changes gen.
 	cleared           []*reviewnote.Note
 	indexGen          int
 	index             map[reviewAnchor][]*reviewnote.Note
@@ -118,6 +119,7 @@ func (a *application) keepReview(root string, next []*reviewnote.Note) error {
 	r := a.reviewSpace(root)
 	r.notes = next
 	r.gen++
+	r.revision++
 	return nil
 }
 
@@ -317,7 +319,7 @@ func (a *application) reviewMessage(root string, send bool) {
 	for i, n := range r.notes {
 		notes[i] = n.Clone()
 	}
-	gen := r.gen
+	revision := r.revision
 	snaps := map[string]ui.TextSnapshot{}
 	for _, f := range a.files {
 		for _, d := range f.docs {
@@ -355,7 +357,7 @@ func (a *application) reviewMessage(root string, send bool) {
 		}
 		text := reviewnote.Format(notes, filepath.ToSlash)
 		return func() {
-			if r.gen != gen {
+			if r.revision != revision {
 				a.status = "Comments changed while preparing; try again."
 				return
 			}

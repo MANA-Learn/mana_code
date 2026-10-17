@@ -101,7 +101,7 @@
 | `review.copy` | Copy Review Comments | 已接入：位置/片段/代码围栏、后台重新定位与 outdated，继续验证 |
 | `review.send` | Send Review Comments to Terminal | 已接入：同会话/generation/bracketed paste，无 Enter；否则复制并保留，继续验证 |
 | `review.clear` | Clear Review Comments | 已接入：清空/删除与恢复，坏状态不覆盖，继续验证 |
-| `view.terminal` | Toggle Terminal | 部分接入，需补齐 |
+| `view.terminal` | Toggle Terminal | 已接入当前会话面板，继续验证 |
 | `view.newTerminal` | New Terminal | 部分接入，需补齐 |
 | `view.terminalTab` | New Terminal in Editor Area | 部分接入，需补齐 |
 | `view.terminalMove` | Move Terminal to Editor Area or Panel | 已接入，继续验证 |

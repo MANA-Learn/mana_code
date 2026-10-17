@@ -190,7 +190,8 @@ func (a *application) commands() []command {
 		{"git.unstageFile", "Unstage File", "", func() { a.indexFileCommand(true) }, a.indexFileCommandAllowed},
 		{"git.stageAll", "Stage All Changes", "", func() { a.indexAllCommand(false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.unstageAll", "Unstage All Changes", "", func() { a.indexAllCommand(true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
-		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", func() { a.scmVisible = false; a.tabTerminal = !a.tabTerminal }, session},
+		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalPanel, session},
+		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, session},
 		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
 		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
@@ -252,7 +253,7 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "git.nextChange", "git.prevChange":
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "git.nextChange", "git.prevChange", "view.terminal":
 			default:
 				continue
 			}

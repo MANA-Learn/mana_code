@@ -1,14 +1,51 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/changes"
 	"mana/internal/workspace"
+	"os"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestEditorSaveRequestsBackgroundDiffWithoutFileWatchEvent(t *testing.T) {
+	a, f, d, _, pump := keyEditor(t)
+	results := make(chan changes.Result, 8)
+	// Deliberately watch a different directory. Saving this document cannot
+	// produce an event there, so only an explicit Request updates the diff.
+	m, e := changes.StartDetailed(context.Background(), t.TempDir(), func() changes.Result {
+		data, err := os.ReadFile(d.Path())
+		return changes.Result{Diff: string(data), Err: err}
+	}, func(r changes.Result) { results <- r })
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer m.Close()
+	select {
+	case <-results:
+	case <-time.After(3 * time.Second):
+		t.Fatal("initial monitor read missing")
+	}
+	s := &sessionView{data: &workspace.Session{ID: "background-save", Dir: f.root, Project: f.root}, monitor: m}
+	a.sessions = append(a.sessions, s)
+	// This session is intentionally not selected.
+	d.SetText("saved without a filesystem event\n")
+	a.saveFile(f, d)
+	pump(func() bool { return !d.Saving && !d.Dirty() })
+	select {
+	case r := <-results:
+		if r.Err != nil || r.Diff != d.Text() {
+			t.Fatal("wrong requested diff", r)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("save relied on watcher delivery")
+	}
+}
 
 func TestRefreshRoutesResultsAndRejectsOldWatcher(t *testing.T) {
 	a := &application{}

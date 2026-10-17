@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.24 终端面板与异步结果保护
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/terminal_panel.go` 改编 `cmd/mayoi/view.go` main/splitter 与 panel.go 的高度约束、顶部拖动、隐藏/最大化。保留 MIT，使用原有会话终端，不另造终端核心。MANA 增加分隔条焦点/键盘微调、按工作区持久化的 manaTerminalPanel 字段，释放拖动后保存，合并已有 Session/Review 状态；旧文件缺字段保持默认。坏 state.json 保留并报告失败。
+
+0.22 CI run 39035966242 macOS/Linux 成功、Windows 应用测试出现评论复制和保存后 diff 等待失败。MANA 修复评论 revision（用户修改）与 gen（含后台定位）混用导致合法复制丢弃；保存完成主动请求匹配会话 diff，不仅依赖文件系统通知。重复三次原失败场景通过，新增隔离监视目录的测试验证保存请求。继续保留真实用户修改时的过期结果保护。
+
+原生 UI 测试覆盖拖动/键盘调整、隐藏/最大化/恢复、原 terminal/generation/未保存缓冲保留、工作区隔离、持久化、评论保留和损坏状态拒绝。完整终端标签/分栏尚未迁移，结果见 docs/validation-0.24.md。
+
 ## 0.23 命令宏与参数动作
 
 固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/key_macro.go` 改编原 `cmd/mayoi/keymap.go` 的 runCommands/chainStep/pumpChain；`key_arguments.go` 改编 vscode.open、Explorer 文件命令参数处理，保留 MIT 头。`key_macro_test.go` 参考原 keymap_test.go 的 runCommands/open 场景，接入现有原生 UI 和真实临时 Git 仓库。

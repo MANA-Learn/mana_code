@@ -135,6 +135,9 @@ func TestReviewEditorSelectionRelocatesAndClearRecentKeepsUnsentNotes(t *testing
 	if e := tt.Click("Copy review comments"); e != nil {
 		t.Fatal(e)
 	}
+	// Relocation may finish before the copy worker. It must not count as
+	// a user editing the comments and discard an otherwise valid copy.
+	r.gen++
 	pump(func() bool { return !a.busy })
 	if !strings.Contains(tt.Clipboard(), "code.txt:3") || !strings.Contains(tt.Clipboard(), "修改这里") {
 		t.Fatal("note did not follow unsaved buffer", tt.Clipboard())

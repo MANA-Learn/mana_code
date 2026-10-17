@@ -156,16 +156,23 @@ type Window struct {
 // the panel, the folders open in the explorer, and its layout.
 type Session struct {
 	Layout
-	Columns      []Column `json:"columns,omitempty"`
-	Column       int      `json:"column,omitempty"`
-	FileColumn   int      `json:"fileColumn,omitempty"`
-	PanelOpen    bool     `json:"panelOpen,omitempty"`
-	TerminalOpen bool     `json:"terminalOpen,omitempty"`
+	// MANA terminal panel state; absent in older state files.
+	TerminalPanel *TerminalPanel `json:"manaTerminalPanel,omitempty"`
+	Columns       []Column       `json:"columns,omitempty"`
+	Column        int            `json:"column,omitempty"`
+	FileColumn    int            `json:"fileColumn,omitempty"`
+	PanelOpen     bool           `json:"panelOpen,omitempty"`
+	TerminalOpen  bool           `json:"terminalOpen,omitempty"`
 	// Expanded are the explorer's folders showing their files, relative to
 	// the window's folder.
 	Expanded []string `json:"expanded,omitempty"`
 	// Review is the review comments not sent yet.
 	Review []ReviewNote `json:"review,omitempty"`
+}
+
+type TerminalPanel struct {
+	Height float32 `json:"height"`
+	Hidden bool    `json:"hidden,omitempty"`
 }
 
 // ReviewNote is a review comment on lines of a file, as the settings keep
