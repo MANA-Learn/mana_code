@@ -1,12 +1,14 @@
 package editor
 
 import (
+	"math"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/settings"
 )
 
 func TestForkSharesBufferHistoryAndIOButKeepsSelectionAndScroll(t *testing.T) {
@@ -80,6 +82,20 @@ func TestForkSharesBufferHistoryAndIOButKeepsSelectionAndScroll(t *testing.T) {
 	a.Close()
 	if !c.ViewClosed() || c.Fork() != nil {
 		t.Fatal("closed file buffer reopened")
+	}
+}
+
+func TestViewStateRestoresBoundedGeometryWithoutChangingText(t *testing.T) {
+	d := fixture(t, "one\n世界\n")
+	d.RestoreViewState(settings.Tab{Sel: [2]int{-50, 99999}, ScrollX: float32(math.NaN()), ScrollY: float32(math.Inf(1))})
+	s := d.ViewState()
+	if s.File != d.Path() || s.Sel != [2]int{0, d.buf.Len()} || s.ScrollX != 0 || s.ScrollY != 0 || d.Dirty() || d.Text() != "one\n世界\n" {
+		t.Fatal("bad persisted geometry was not bounded", s)
+	}
+	d.RestoreViewState(settings.Tab{Sel: [2]int{2, 4}, ScrollX: 12, ScrollY: 40})
+	s = d.ViewState()
+	if s.Sel != [2]int{2, 4} || s.ScrollX != 12 || s.ScrollY != 40 {
+		t.Fatal("view geometry not restored", s)
 	}
 }
 

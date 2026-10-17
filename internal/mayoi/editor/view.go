@@ -242,6 +242,13 @@ func (d *Document) View(c *ui.Context) {
 			}
 		}
 	})
+	if d.onViewChange != nil {
+		state := d.ViewState()
+		if state != d.lastLayout {
+			d.lastLayout = state
+			d.onViewChange()
+		}
+	}
 }
 func (d *Document) key(ev ui.InputEvent) bool {
 	if ev.Kind != ui.InputKeyDown {

@@ -37,7 +37,7 @@ func (a *application) clearRecent() {
 	// Clearing navigation history must not delete unsent review comments.
 	kept := map[string]*settings.Session{}
 	for root, s := range a.settings.Sessions {
-		if s != nil && len(s.Review) > 0 {
+		if s != nil && (len(s.Review) > 0 || a.files[root] != nil && !a.files[root].closed) {
 			kept[root] = s
 		}
 	}

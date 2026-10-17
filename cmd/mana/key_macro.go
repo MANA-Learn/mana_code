@@ -118,6 +118,9 @@ func (a *application) macroIOBusy() bool {
 		return true
 	}
 	if f := a.fileSpace(); f != nil {
+		if f.layout != nil && f.layout.restoring {
+			return true
+		}
 		if f.activeImage != nil && (f.activeImage.loading || f.activeImage.pending) {
 			return true
 		}

@@ -207,6 +207,7 @@ func (a *application) commands() []command {
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
 		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
 			if f, d := a.activeDocument(); d != nil {
+				defer a.scheduleFileLayout(f)
 				if isSVG(d.Path()) {
 					s := a.svgState(f, d)
 					s.enabled = !s.enabled
@@ -317,6 +318,7 @@ func (a *application) cycleFile(by int) {
 	if f == nil || len(f.docs)+len(f.images) == 0 {
 		return
 	}
+	defer a.scheduleFileLayout(f)
 	if col := f.currentColumn(); col != nil && f.activeImage == nil && len(col.tabs) > 0 {
 		i := slices.Index(col.tabs, col.active)
 		col.active = col.tabs[(max(i, 0)+by+len(col.tabs))%len(col.tabs)]

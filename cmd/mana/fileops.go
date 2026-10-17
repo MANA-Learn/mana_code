@@ -228,10 +228,12 @@ func (a *application) runFileAction(p *filePrompt) {
 				a.filePrompt = nil
 			}
 			a.status = action + " complete"
+			a.scheduleFileLayout(f)
 		}, nil
 	})
 }
 func (a *application) filesRenamed(f *fileWorkspace, old, to string) {
+	defer a.scheduleFileLayout(f)
 	for _, v := range f.images {
 		if pathWithin(old, v.path) {
 			f.tree.Unwatch(v.path)

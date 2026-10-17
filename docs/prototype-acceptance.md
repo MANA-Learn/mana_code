@@ -1,8 +1,10 @@
-# MANA Code 0.27 开发构建说明
+# MANA Code 0.28 开发构建说明
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.27.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.28.md。
+
+重启后恢复文本分栏、标签、栏宽、光标/滚动、预览、图片与展开目录。只记路径和视图，不保存未保存正文。恢复在后台进行，可取消或重试；全部文件不可用时保留旧布局。当前不自动重启终端或 agent，完整跨类型布局继续迁移。
 
 ## 快捷键
 
@@ -18,7 +20,7 @@ Settings → Keyboard shortcuts，或命令面板 Open Keyboard Shortcuts 编辑
 
 ## 终端粘贴
 
-PNG/JPEG/GIF/WebP/BMP 在 Files 或 Quick Open 打开为原生图片标签；可 Fit、Zoom、Ctrl/⌘ 滚轮缩放及拖动，Ctrl＋Tab 切换文本/图片，Close Tab 关闭。文件更新/重命名跟随磁盘；坏文件保留最后成功图片并提示。每张最多 32 MiB、每边 8,192 像素且总计 16 百万像素；超限不解码。每工作区最多两个后台任务和 128 MiB CPU 位图缓存，非活动标签可重新加载。SVG/完整图片布局持久化继续迁移。
+PNG/JPEG/GIF/WebP/BMP 在 Files 或 Quick Open 打开为原生图片标签；可 Fit、Zoom、Ctrl/⌘ 滚轮缩放及拖动，Ctrl＋Tab 切换文本/图片，Close Tab 关闭。文件更新/重命名跟随磁盘；坏文件保留最后成功图片并提示。每张最多 32 MiB、每边 8,192 像素且总计 16 百万像素；超限不解码。每工作区最多两个后台任务和 128 MiB CPU 位图缓存，非活动标签可重新加载。图片标签随文件布局恢复；SVG 支持源代码与实时预览。
 
 终端面板上边缘拖动调整高度；聚焦分隔条用上下键微调。Hide / Show 或 Ctrl＋反引号切换显示，Maximize / Restore 在编辑区和底部间切换；高度/隐藏状态按工作区持久化。隐藏不结束进程，恢复时焦点回到终端。完整多终端和分栏仍待迁移。
 

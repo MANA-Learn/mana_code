@@ -76,14 +76,14 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 			ui.Checkbox(c, &a.vimEnabled, "Vim mode").Disabled(a.busy).OnClick(a.saveEditorPreferences)
 			if md.IsMarkdown(d.Path()) {
 				m := a.markdownState(f, d)
-				ui.Checkbox(c, &m.enabled, "Markdown preview").OnClick(func() { m.cancel(); d.Focus() })
+				ui.Checkbox(c, &m.enabled, "Markdown preview").OnClick(func() { m.cancel(); d.Focus(); a.scheduleFileLayout(f) })
 				if m.enabled {
 					ui.Button(c, "Refresh preview").OnClick(func() { m.cancel() })
 				}
 			}
 			if isSVG(d.Path()) {
 				s := a.svgState(f, d)
-				ui.Checkbox(c, &s.enabled, "SVG preview").OnClick(func() { s.cancel(); d.Focus() })
+				ui.Checkbox(c, &s.enabled, "SVG preview").OnClick(func() { s.cancel(); d.Focus(); a.scheduleFileLayout(f) })
 			}
 			ui.Button(c, "Undo").OnClick(func() { d.Undo(); d.Focus() })
 			ui.Button(c, "Find").OnClick(func() { a.openFind(false) })

@@ -50,6 +50,7 @@ type fileWorkspace struct {
 	columns            []*fileColumn
 	column, nextColumn int
 	columnFocus        bool
+	layout             *fileLayout
 }
 
 func (a *application) fileRoot() string {
@@ -92,6 +93,16 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	if s := f.layout; s != nil {
+		s.generation++
+		s.saveVersion++
+		if s.cancel != nil {
+			s.cancel()
+		}
+		if s.timer != nil {
+			s.timer.Stop()
+		}
+	}
 	if f.scm != nil && f.scm.timer != nil {
 		f.scm.timer.Stop()
 	}
@@ -150,10 +161,15 @@ func (a *application) anySaving() bool {
 	return false
 }
 func (a *application) openFile(f *fileWorkspace, path string) {
+	if f == nil || f.closed {
+		a.reportError("Open: workspace closed")
+		return
+	}
 	if a.sourcePathLocked(path) {
 		a.reportError("Wait for the SCM index operation to finish.")
 		return
 	}
+	a.cancelLayoutRestore(f)
 	if imageview.IsImage(path) {
 		a.openImage(f, path)
 		return
@@ -345,12 +361,19 @@ func (a *application) discardFile(f *fileWorkspace, d *editor.Document) {
 		}
 	}
 	f.pendingClose = nil
+	a.scheduleFileLayout(f)
 }
 func (a *application) fileView(c *ui.Context) {
 	f := a.fileSpace()
 	if f == nil {
 		return
 	}
+	defer func() {
+		if s := f.layout; s != nil && s.openDirs != f.outline.Open.Len() {
+			s.openDirs = f.outline.Open.Len()
+			a.scheduleFileLayout(f)
+		}
+	}()
 	ui.Column(c.Key("files:" + f.root)).Grow(1).MinHeight(0).Gap(6).Children(func() {
 		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "FILES · "+f.root).SingleLine().Grow(1).MinWidth(0).FontSize(11).TextColor(muted)

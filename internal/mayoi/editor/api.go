@@ -29,6 +29,8 @@ type Document struct {
 	onAddReview  func()
 	keyRoute     func(*Document, ui.InputEvent) bool
 	keysBlocked  func() bool
+	onViewChange func()
+	lastLayout   settings.Tab
 }
 
 // File identity and IO state belong to the buffer, while cursor/scroll,

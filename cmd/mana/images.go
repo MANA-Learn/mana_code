@@ -30,6 +30,7 @@ func (a *application) selectImage(f *fileWorkspace, v *imageTab) {
 	f.activeImage = v
 	f.imageClock++
 	v.used, v.focus = f.imageClock, true
+	a.scheduleFileLayout(f)
 }
 
 // Keep inactive tabs, but bound their decoded CPU bitmap cache per workspace.
@@ -135,6 +136,8 @@ func (a *application) loadImage(f *fileWorkspace, v *imageTab) {
 			} else {
 				v.err = ""
 				v.image = img
+				a.layoutState(f).failed = false
+				a.scheduleFileLayout(f)
 				f.tree.Watch(path)
 				v.view.Set(img.Bitmap, img.Width, img.Height)
 				trimImageCache(f)
@@ -148,6 +151,7 @@ func (a *application) loadImage(f *fileWorkspace, v *imageTab) {
 }
 
 func (a *application) closeImage(f *fileWorkspace, v *imageTab) {
+	defer a.scheduleFileLayout(f)
 	v.generation++
 	v.loading, v.again = false, false
 	v.pending = false

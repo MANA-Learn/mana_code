@@ -7,6 +7,7 @@ import (
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/markdown"
 	"mana/internal/mayoi/remote"
+	"mana/internal/mayoi/settings"
 	"mana/internal/mayoi/vfs"
 	"mana/internal/sshtest"
 	"mana/internal/workspace"
@@ -129,6 +130,21 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if !strings.Contains(p.Text(), "Saved remote document") {
 		t.Fatal("remote markdown")
 	}
+	// A restart restores metadata over actual system SSH; it does not restart
+	// a terminal or copy unsaved text into the session state.
+	a.splitFileRight()
+	a.scheduleFileLayout(f)
+	a.persistFileLayout(f)
+	a.settings = settings.Load(a.settings.Path())
+	f.close()
+	delete(a.files, root)
+	f = a.fileSpace()
+	a.beginFileLayout(f)
+	pump(func() bool { return f.layout.loaded && !f.layout.restoring })
+	if len(f.columns) != 2 || len(f.docs) != 1 || !f.columns[0].active.SameBuffer(f.columns[1].active) {
+		t.Fatal("SSH shared layout did not restore", len(f.docs), len(f.columns))
+	}
+	d = f.active
 	d.SetText("# Unsaved buffer\n")
 	if _, e = vfs.WriteFile(file, []byte("# Agent wrote this\n"), 0644); e != nil {
 		t.Fatal(e)

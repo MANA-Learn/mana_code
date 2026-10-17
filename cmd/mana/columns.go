@@ -38,10 +38,14 @@ func (a *application) activateColumn(f *fileWorkspace, col *fileColumn, focus bo
 	if i < 0 {
 		return
 	}
+	changed := f.column != i || f.active != col.active || focus
 	if f.column != i {
 		f.activeImage = nil
 	}
 	f.column, f.active = i, col.active
+	if changed {
+		a.scheduleFileLayout(f)
+	}
 	if focus && col.active != nil {
 		f.columnFocus = true
 		for _, c := range f.columns {
@@ -60,16 +64,21 @@ func (a *application) showDocument(f *fileWorkspace, d *editor.Document) *editor
 }
 
 func (a *application) showDocumentIn(f *fileWorkspace, col *fileColumn, d *editor.Document, focus bool) *editor.Document {
+	a.layoutState(f).failed = false
 	if focus {
 		f.activeImage = nil
 	}
 	if col == nil {
 		f.active = d
+		a.bindLayoutView(f, d)
+		a.scheduleFileLayout(f)
 		return d
 	}
 	for _, v := range col.tabs {
 		if v.SameBuffer(d) {
+			a.bindLayoutView(f, v)
 			col.active = v
+			a.scheduleFileLayout(f)
 			if focus {
 				a.activateColumn(f, col, true)
 			}
@@ -90,7 +99,9 @@ func (a *application) showDocumentIn(f *fileWorkspace, col *fileColumn, d *edito
 		return nil
 	}
 	col.tabs = append(col.tabs, shown)
+	a.bindLayoutView(f, shown)
 	col.active = shown
+	a.scheduleFileLayout(f)
 	if focus {
 		a.activateColumn(f, col, true)
 	}
@@ -110,6 +121,9 @@ func (a *application) splitFileRight() {
 		f.nextColumn++
 		f.columns = []*fileColumn{{id: f.nextColumn, tabs: slices.Clone(f.docs), active: d, weight: 1}}
 		f.column = 0
+		for _, view := range f.docs {
+			a.bindLayoutView(f, view)
+		}
 	}
 	from := f.currentColumn()
 	copy := d.Fork()
@@ -117,6 +131,7 @@ func (a *application) splitFileRight() {
 		return
 	}
 	f.nextColumn++
+	a.bindLayoutView(f, copy)
 	from.weight /= 2
 	col := &fileColumn{id: f.nextColumn, tabs: []*editor.Document{copy}, active: copy, weight: from.weight}
 	f.columns = slices.Insert(f.columns, f.column+1, col)
@@ -143,6 +158,7 @@ func (f *fileWorkspace) viewCount(d *editor.Document) int {
 }
 
 func (a *application) releaseColumnView(f *fileWorkspace, col *fileColumn, d *editor.Document) {
+	defer a.scheduleFileLayout(f)
 	previous := f.currentColumn()
 	a.closeViewState(f, d)
 	col.tabs = slices.DeleteFunc(col.tabs, func(v *editor.Document) bool { return v == d })
@@ -227,46 +243,51 @@ func cancelBufferPreviews(f *fileWorkspace, d *editor.Document) {
 }
 
 func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
-	if len(f.columns) == 0 || f.activeImage != nil {
-		a.editorColumnView(c, f, nil)
-		return
-	}
-	if !f.columnFocus {
-		for _, col := range f.columns {
-			if col.body.FocusWithin(c) {
-				a.activateColumn(f, col, false)
-				break
+	a.beginFileLayout(f)
+	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+		a.fileLayoutBanner(c, f)
+		if len(f.columns) == 0 || f.activeImage != nil {
+			a.editorColumnView(c, f, nil)
+			return
+		}
+		if !f.columnFocus {
+			for _, col := range f.columns {
+				if col.body.FocusWithin(c) {
+					a.activateColumn(f, col, false)
+					break
+				}
 			}
 		}
-	}
-	ui.Row(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		for i, col := range f.columns {
-			box := ui.Column(c.Key(col.id)).Bind(&col.body).Basis(0).Grow(col.weight).MinWidth(0).MinHeight(0).Clip().Label(fmt.Sprintf("Editor column %d", col.id))
-			if col == f.currentColumn() {
-				box.BorderWidth(1, 0, 0, 0).BorderColor(accent.Alpha(0.5))
-			}
-			box.Children(func() {
-				a.editorColumnView(c, f, col)
-				if col.active != nil && col.active.Focused(c) {
-					f.columnFocus = false
+		ui.Row(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+			for i, col := range f.columns {
+				box := ui.Column(c.Key(col.id)).Bind(&col.body).Basis(0).Grow(col.weight).MinWidth(0).MinHeight(0).Clip().Label(fmt.Sprintf("Editor column %d", col.id))
+				if col == f.currentColumn() {
+					box.BorderWidth(1, 0, 0, 0).BorderColor(accent.Alpha(0.5))
 				}
-				if i+1 < len(f.columns) {
-					next := f.columns[i+1]
-					h := ui.Box(c).Absolute().Top(0).Bottom(0).Right(0).Width(5).Cursor(ui.CursorResizeEW).Label("Resize editor columns")
-					if h.Hovered() || h.Dragging() {
-						h.Background(accent.Alpha(0.35))
+				box.Children(func() {
+					a.editorColumnView(c, f, col)
+					if col.active != nil && col.active.Focused(c) {
+						f.columnFocus = false
 					}
-					dx, _, held := h.Dragged()
-					if held && dx != 0 {
-						left, right := col.body.Bounds(c).W, next.body.Bounds(c).W
-						if left+right > 160 {
-							sum := col.weight + next.weight
-							col.weight = sum * min(max(left+dx, 80), left+right-80) / (left + right)
-							next.weight = sum - col.weight
+					if i+1 < len(f.columns) {
+						next := f.columns[i+1]
+						h := ui.Box(c).Absolute().Top(0).Bottom(0).Right(0).Width(5).Cursor(ui.CursorResizeEW).Label("Resize editor columns")
+						if h.Hovered() || h.Dragging() {
+							h.Background(accent.Alpha(0.35))
+						}
+						dx, _, held := h.Dragged()
+						if held && dx != 0 {
+							left, right := col.body.Bounds(c).W, next.body.Bounds(c).W
+							if left+right > 160 {
+								sum := col.weight + next.weight
+								col.weight = sum * min(max(left+dx, 80), left+right-80) / (left + right)
+								next.weight = sum - col.weight
+								a.scheduleFileLayout(f)
+							}
 						}
 					}
-				}
-			})
-		}
+				})
+			}
+		})
 	})
 }

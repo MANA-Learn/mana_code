@@ -5,7 +5,11 @@
 // 119343b4458453c0a52f9bce8238fc5903cd9eff. Public IO state is shared.
 package editor
 
-import "slices"
+import (
+	"mana/internal/mayoi/settings"
+	"math"
+	"slices"
+)
 
 func (d *Document) takeTypingView() {
 	d.observe()
@@ -44,6 +48,7 @@ func (d *Document) CloseView() {
 	}
 	d.observe()
 	d.viewClosed = true
+	d.onViewChange = nil
 	d.focusNext = false
 	d.vscroll.CancelFocus()
 	d.views = slices.DeleteFunc(d.views, func(v *editor) bool { return v == d.editor })
@@ -56,6 +61,34 @@ func (d *Document) CloseView() {
 }
 
 func (d *Document) ClearFocus() { d.focusNext = false; d.vscroll.CancelFocus() }
+
+func (d *Document) SetViewChangeListener(changed func()) { d.onViewChange = changed }
+
+// ViewState/RestoreViewState adapt Mayoi rememberTabs/restoreEditor. Only
+// file identity and view geometry are serialized, never unsaved text.
+func (d *Document) ViewState() settings.Tab {
+	sel := d.sel
+	if d.pending != nil {
+		sel = *d.pending
+	}
+	return settings.Tab{File: d.path, Sel: sel, ScrollX: d.hscroll.X, ScrollY: d.vscroll.Y}
+}
+
+func (d *Document) RestoreViewState(s settings.Tab) {
+	n := d.buf.Len()
+	d.sel = [2]int{min(max(s.Sel[0], 0), n), min(max(s.Sel[1], 0), n)}
+	d.pending = nil
+	d.caretSeen = true
+	d.resync = true
+	d.parked = -1
+	finite := func(v float32) float32 {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return 0
+		}
+		return min(max(v, 0), 10_000_000)
+	}
+	d.hscroll.X, d.vscroll.Y = finite(s.ScrollX), finite(s.ScrollY)
+}
 
 // ShowFrame follows Mayoi's shownFrame check when a tab or panel returns
 // after the native TextArea was absent. The application's frame is per window.

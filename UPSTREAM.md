@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.28 文件布局恢复
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/layout.go` 改编原 `cmd/mayoi/columns.go` rememberTabs/restoreExpanded/restoreTab/restoreEditor/restoreTabs，复用已导入 settings.Column/Tab/Session 结构；保留 MIT。editor 的 ViewState/RestoreViewState 提取原选区截断和滚动恢复，应用保存各视图、当前栏、栏宽、图片标签、Markdown/SVG 预览和展开目录。
+
+MANA 将恢复读取改为两个后台 worker，UI 线程一次应用，重复文件只打开一个共享缓冲；旧任务通过 generation/关闭/取消检查丢弃并关闭未发布文档。目录和文件重新经过工作区/VFS 校验；拒绝越界、Git 元数据与逃逸链接。图片恢复缓存上限 128 MiB，淘汰后保留标签并按需重载。最多恢复八栏、256 个唯一文件及 256 个目录。
+
+布局变动 250 ms 去抖，关闭窗口前冲刷已变更状态；只写 state.json 的布局字段，保留 Review/TerminalPanel，不序列化未保存正文。不自动重启 agent。取消或全部文件不可用时保留旧布局，显式打开成功或 Retry 后继续；损坏状态拒绝覆盖。当前恢复文本/图片，不宣称 diff/终端跨类型栏恢复、拖放与锁栏已完成。验证见 docs/validation-0.28.md。
+
 ## 0.27 共享文档与文本分栏
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`internal/mayoi/editor/views.go` 与 api/document/view 的改动复用原 `cmd/mayoi/document.go` newEditor/release/main 及 `columns.go` splitRight 的共享 document / 独立 editor 结构；Root、Saving、Conflict/Missing 提升为共享 API 状态，primary 只做工作区缓冲登记，不因一个视图关闭而关闭 highlighter。复用原 editor.go 的 resync/parked/setSelection/inView/offsetInView 思路，保留非活动栏的逻辑光标和视口，以及重新挂载后的选区。帧检查沿 view.go 的 c.Now/shownFrame；共享状态全部在 UI 线程变更。
