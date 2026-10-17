@@ -9,6 +9,9 @@ import (
 )
 
 func RemoteWithin(root, p string) bool {
+	if !remote.Within(root, p) {
+		return false
+	}
 	host, base, ok := remote.Split(root)
 	peer, rp, yes := remote.Split(p)
 	if !ok || !yes || host != peer {
@@ -28,6 +31,9 @@ func RemoteWithin(root, p string) bool {
 
 // ResolveUnder validates the host's POSIX namespace, never a local Windows path.
 func ResolveUnder(root, p string, missing bool) (string, error) {
+	if !remote.Within(root, p) {
+		return "", errors.New("path leaves remote workspace")
+	}
 	c, base, ok := remote.Lookup(root)
 	if !ok {
 		return "", errors.New("not a remote workspace")

@@ -175,7 +175,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.13", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.14", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -651,7 +651,7 @@ func (a *application) view(c *ui.Context) {
 				})
 				if a.preview != nil {
 					p := a.preview
-					ui.Row(c).Background(a.pal.Modified.Alpha(0.13)).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Background(a.pal.Modified.Alpha(0.14)).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, fmt.Sprintf("%d files · recovery checkpoint will be saved", p.Files)).Grow(1).TextColor(amber)
 						ui.Button(c, "Cancel").OnClick(func() { a.preview = nil })
 						ui.Button(c, "Confirm · no external writers").Disabled(a.busy || s.running).OnClick(a.apply)
@@ -682,7 +682,7 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.13  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.14  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -826,10 +826,10 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			background := ui.Transparent
 			if strings.HasPrefix(line, "+") {
 				color = accent
-				background = a.pal.Added.Alpha(0.13)
+				background = a.pal.Added.Alpha(0.14)
 			} else if strings.HasPrefix(line, "-") {
 				color = a.pal.Removed
-				background = a.pal.Removed.Alpha(0.13)
+				background = a.pal.Removed.Alpha(0.14)
 			} else if strings.HasPrefix(line, "@@") {
 				color = a.pal.Changed
 			}

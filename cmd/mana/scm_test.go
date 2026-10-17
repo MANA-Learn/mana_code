@@ -25,7 +25,7 @@ func scmFixture(t *testing.T, root string) (*git.Repo, git.Entry, string) {
 		}
 		return strings.TrimSpace(string(out))
 	}
-	for _, args := range [][]string{{"init"}, {"config", "user.name", "SCM test"}, {"config", "user.email", "scm@mana.local"}, {"config", "core.autocrlf", "false"}} {
+	for _, args := range [][]string{{"init"}, {"config", "user.name", "SCM test"}, {"config", "user.email", "scm@mana.local"}, {"config", "core.autocrlf", "false"}, {"config", "commit.gpgsign", "false"}, {"config", "core.hooksPath", filepath.Join(t.TempDir(), "no-hooks")}} {
 		run(args...)
 	}
 	path := filepath.Join(root, "code.txt")

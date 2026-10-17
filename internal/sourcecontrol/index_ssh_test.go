@@ -104,6 +104,38 @@ func TestSourceIndexSSHTransactionsRecoveryAndWorktreeIsolation(t *testing.T) {
 	if run(t, root, "rev-parse", "HEAD") != head {
 		t.Fatal("source index operation changed HEAD")
 	}
+	// Real OpenSSH must also preserve the Git index/worktree split when a
+	// commit moves HEAD, and when that commit is undone with a ref CAS.
+	apply(t, m, r, Request{Scope: root, Paths: []string{file}})
+	commit, e := m.PreviewCommit(r, CommitRequest{Scope: root, Message: "SSH commit"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = m.Commit(r, commit); e != nil {
+		t.Fatal(e)
+	}
+	if got := run(t, root, "show", "HEAD:code.txt"); got != "later saved work" {
+		t.Fatal("remote commit did not use index", got)
+	}
+	if _, e = vfs.WriteFile(file, []byte("work after remote commit"), 0644); e != nil {
+		t.Fatal(e)
+	}
+	undo, e := m.PreviewUndoCommit(r)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = m.UndoCommit(r, undo); e != nil {
+		t.Fatal(e)
+	}
+	if run(t, root, "rev-parse", "HEAD") != head {
+		t.Fatal("remote commit undo did not restore parent")
+	}
+	if b, e := vfs.ReadFile(file); e != nil || string(b) != "work after remote commit" {
+		t.Fatal("remote commit undo changed working bytes", e)
+	}
+	if got, e := workspace.Capture(other.Dir); e != nil || !reflect.DeepEqual(otherBefore, got) {
+		t.Fatal("remote commit changed another session", e)
+	}
 	h.Conn.Disconnect()
 	if _, e = m.Undo(r); e == nil {
 		t.Fatal("offline undo accepted")

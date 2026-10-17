@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.13 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件与源码 SCM 暂存、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.14 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.13 状态 |
+| 能力 | 0.14 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -41,6 +41,7 @@
 | Hunk 操作 | 未暂存 hunk 可 Stage / Revert；已暂存 hunk 可 Unstage；行内与左右视图共用 |
 | 会话整文件操作 | Stage / Unstage / Revert file，Stage / Unstage all；新增、删除、二进制、EOF 换行与恢复点 |
 | 源目录 SCM 暂存 | 单文件/当前目录批量 Stage / Unstage；独立 Undo SCM index，保留后续工作文件修改 |
+| Git 提交 | 多行草稿、Commit / Amend / Undo last commit，Ctrl/⌘ Enter；范围提示、索引锁与恢复记录 |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
 | Remote SSH | 系统 OpenSSH、配置别名、远程文件/终端/隔离会话、自动 diff、断线提醒与重连 |
 | 主题与设置 | Mayoi/Claude/Qoder 明暗与 Matrix，实时应用并持久化，JSON 热加载 |
@@ -51,6 +52,14 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.14 提交、amend 与撤销提交
+
+- SCM 提交栏和命令面板接入提交、amend、撤销最近提交；草稿按工作区保留。没有暂存内容时先选择 Stage all & commit，只暂存打开目录；整个 index 中的目录外路径会先披露，可打开仓库审阅、确认或取消。
+- 保留原生 Git hooks/签名配置，使用替代 index、独占锁和提交前恢复记录。撤销提交保留 index 与工作文件；首次提交回到 unborn 分支，浅克隆缺失父提交时拒绝，过期 HEAD/index/分支和外部锁拒绝。
+- 受管会话保持 detached HEAD，原整组回退/恢复仍可用；运行中 agent 的子目录也受操作保护。远端路径边界在 Windows 客户端上严格区分 POSIX 大小写。更多历史、分支、网络同步、源目录 discard 和冲突交互继续迁移。见 [0.14 验证记录](docs/validation-0.14.md)。
+
+![提交暂存区时明确披露目录外范围](docs/images/prototype-0.14-commit.png)
 
 ## 0.13 源目录 SCM 暂存与恢复
 

@@ -164,6 +164,12 @@ func (r *Repo) Abs(rel string) string { return filepath.Join(r.Root, filepath.Fr
 
 // Contains reports whether path is in the work tree.
 func (r *Repo) Contains(path string) bool {
+	if remote.Is(r.Root) {
+		return remote.Within(r.Root, path)
+	}
+	if remote.Is(path) {
+		return false
+	}
 	rel, err := filepath.Rel(r.Root, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }

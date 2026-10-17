@@ -19,3 +19,5 @@ SCM 标题/导航与批量动作分行，窄窗口保持动作可见；暂存/�
 Windows 原生联合 smoke 通过双 Ghostty 终端、bell/OSC、运行中/后台自动 diff、编辑保存/撤销、hunk、整组回退/恢复、Markdown/Vim 和运行中主题设置切换。这里只执行 CLI 的 `codex --version`，不发起模型请求。最终分发尺寸及三平台 CI 在构建/推送后补记；原生 Windows、交叉编译及 headless CI 均不替代外部 SSH、macOS/Linux GUI 或原生 IME 实机验证。
 
 最终界面修正后的三平台构建与 Windows 原生 smoke 再次通过（build/0.13/native-smoke-final.json）。完整分发大小为 Windows x64 20,665,840 字节（20.666 MB）、macOS arm64 19,080,898 字节（19.081 MB）、Linux x64 20,305,823 字节（20.306 MB），含原生库、说明和许可，均在 21 MB 迁移上限内。
+
+提交 `8de1f302619d5838ba6ef10c7ca31843fd710f6b` 的 [三平台 CI](https://github.com/MANA-Learn/mana_code/actions/runs/39014610265) 已全部通过测试、vet、构建与体积检查。

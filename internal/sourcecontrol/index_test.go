@@ -18,6 +18,8 @@ func fixture(t *testing.T, commit bool) (*Manager, *git.Repo) {
 	run(t, root, "config", "user.name", "source control test")
 	run(t, root, "config", "user.email", "source@mana.local")
 	run(t, root, "config", "core.autocrlf", "false")
+	run(t, root, "config", "commit.gpgsign", "false")
+	run(t, root, "config", "core.hooksPath", filepath.Join(t.TempDir(), "no-hooks"))
 	write(t, root, "a.txt", []byte("base\n"))
 	if commit {
 		run(t, root, "add", ".")

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/git"
 	"mana/internal/mayoi/remote"
+	"mana/internal/sourcecontrol"
 	"mana/internal/workspace"
 	"path/filepath"
 	"strings"
@@ -34,27 +35,32 @@ type scmChoice struct {
 	key    string
 }
 type scmState struct {
-	ctx              context.Context
-	cancel           context.CancelFunc
-	repo             *git.Repo
-	status           *git.Status
-	history          []git.Commit
-	graph            []graphRow
-	graphWidth       int
-	rows             []scmRow
-	list             ui.ListState
-	running, stale   bool
-	err              string
-	limit, historyN  int
-	historyHead      string
-	all, historyAll  bool
-	forceHistory     bool
-	timer            *time.Timer
-	choice           scmChoice
-	review           *sessionView
-	reviewGeneration int
-	reviewRunning    bool
-	hasIndexUndo     bool
+	ctx               context.Context
+	cancel            context.CancelFunc
+	repo              *git.Repo
+	status            *git.Status
+	history           []git.Commit
+	graph             []graphRow
+	graphWidth        int
+	rows              []scmRow
+	list              ui.ListState
+	running, stale    bool
+	err               string
+	limit, historyN   int
+	historyHead       string
+	all, historyAll   bool
+	forceHistory      bool
+	timer             *time.Timer
+	choice            scmChoice
+	review            *sessionView
+	reviewGeneration  int
+	reviewRunning     bool
+	hasIndexUndo      bool
+	message           string
+	amend, needsStage bool
+	commitPreview     *sourcecontrol.CommitPlan
+	undoCommitPreview *sourcecontrol.UndoCommitPlan
+	undoCommitDraft   string
 }
 
 func (f *fileWorkspace) sourceControl() *scmState {
@@ -228,6 +234,9 @@ func (a *application) scmView(c *ui.Context) {
 	if f == nil {
 		return
 	}
+	ui.Column(c.Key("scm-workspace:" + f.root)).Grow(1).MinWidth(0).MinHeight(0).Gap(6).Children(func() { a.scmBody(c, f) })
+}
+func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 	g := f.sourceControl()
 	a.followSCM(f)
 	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
@@ -270,6 +279,7 @@ func (a *application) scmView(c *ui.Context) {
 	}
 	ui.Row(c).Grow(1).MinHeight(0).Gap(10).AlignItems(ui.Stretch).Children(func() {
 		ui.Column(c).Width(260).Background(panel).Children(func() {
+			a.scmCommitView(c, f)
 			if g.running {
 				ui.Text(c, "Refreshing…").FontSize(11).TextColor(muted).Padding(6)
 			}

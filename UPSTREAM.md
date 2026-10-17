@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.14 Git 提交与撤销提交
+
+继续固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/scm_commit.go` 的多行草稿、amend、缺少暂存时 stage-all、提交后清空/撤销后恢复草稿流程来自 `cmd/mayoi/scm.go` commit message / commit / undoCommit，保留 MIT 声明；增加打开目录外暂存路径披露、仓库审阅入口、工作区状态隔离和原生缓冲保护。
+
+仍使用已导入的 `internal/mayoi/git/git.go` Commit；新 `internal/mayoi/git/commit.go` 复用原 `internal/git/git.go` UndoCommit 的父提交/浅克隆检查，保留 MIT，增加固定提交元数据、无工作区扫描的暂存路径查询和 expected-old-value ref 更新。`internal/sourcecontrol/commit.go` 为 MANA 新增 index/HEAD 恢复记录与操作适配，复用 0.13 的 index 锁和替代 index。原会话 owned/detached/组回退规则不改写。
+
+`internal/mayoi/remote/path.go`、git.Contains、vfs/resolve.go 增加 MANA 远端 POSIX 范围比较，Windows 上也严格区分路径大小写与主机；新增边界回归。测试覆盖真实 Git hooks（仅自有测试脚本）、首次提交、amend、过期 index/HEAD/分支、外部锁、目录外范围确认、跨工作区草稿、旧会话回退兼容和实际系统 OpenSSH。网络推送、分支和完整冲突 UI 仍未标为完成。
+
 ## 0.13 源仓库 SCM 索引事务
 
 继续固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`（MIT）。既有 `internal/mayoi/git/git.go` 的 Stage/Unstage 是原 `internal/git/git.go` 实现，本批增加字面路径、明确替代 index 与 context 环境；首次提交前的 Unstage 仅 index 强制取消，保留磁盘内容，并仅将 Git 的缺失 HEAD 状态视为空。`internal/mayoi/git/index.go` 是 MANA 新增的流式文件 hash、元数据读取与 index 解析接口。

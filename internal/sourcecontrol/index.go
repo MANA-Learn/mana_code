@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"mana/internal/mayoi/git"
+	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
 	"mana/internal/workspace"
 	"os"
@@ -19,6 +20,8 @@ import (
 )
 
 const maxIndex = 64 << 20
+
+var ErrNoMatchingChanges = errors.New("no matching changes")
 
 type Manager struct {
 	Dir string
@@ -134,13 +137,16 @@ func inspect(r *git.Repo, req Request) (Plan, error) {
 	slices.Sort(paths)
 	paths = slices.Compact(paths)
 	if len(paths) == 0 {
-		return p, errors.New("no matching changes")
+		return p, ErrNoMatchingChanges
 	}
 	if len(paths) > 100000 {
 		return p, errors.New("too many selected paths")
 	}
 	fingerprints := make([]string, 0, len(paths))
 	for _, file := range paths {
+		if !SameScope(req.Scope, file) {
+			return p, errors.New("selected file leaves opened folder")
+		}
 		rel, e := filepath.Rel(req.Scope, file)
 		if e != nil || !filepath.IsLocal(rel) || rel == "." {
 			return p, errors.New("selected file leaves opened folder")
@@ -274,14 +280,17 @@ func (m *Manager) HasUndo(r *git.Repo) bool {
 	return e == nil
 }
 func (m *Manager) save(j indexJournal) (string, error) {
+	return m.saveRecord("source-index", j.Root, j.Dir, j)
+}
+func (m *Manager) saveRecord(kind, root, gitDir string, record any) (string, error) {
 	if !filepath.IsAbs(m.Dir) {
 		return "", errors.New("recovery directory must be absolute")
 	}
-	dir := filepath.Join(m.Dir, "source-index")
+	dir := filepath.Join(m.Dir, kind)
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return "", e
 	}
-	data, e := json.Marshal(j)
+	data, e := json.Marshal(record)
 	if e != nil {
 		return "", e
 	}
@@ -303,7 +312,7 @@ func (m *Manager) save(j indexJournal) (string, error) {
 	if e != nil {
 		return backup, e
 	}
-	pointer := m.journalPath(&git.Repo{Root: j.Root, Dir: j.Dir})
+	pointer := filepath.Join(dir, sum([]byte(root+"\x00"+gitDir))+".json")
 	tmp, e := os.CreateTemp(dir, ".index-*")
 	if e != nil {
 		return backup, e
@@ -410,6 +419,27 @@ func (m *Manager) Undo(r *git.Repo) (checkpoint string, result error) {
 // SameScope is shared with UI selection validation without interpreting a Git
 // pathspec. All command arguments name literal paths.
 func SameScope(root, file string) bool {
+	if remote.Is(root) {
+		if !remote.Within(root, file) {
+			return false
+		}
+		_, base, _ := remote.Split(root)
+		_, target, _ := remote.Split(file)
+		return base != target
+	}
+	if remote.Is(file) {
+		return false
+	}
 	rel, e := filepath.Rel(root, file)
 	return e == nil && filepath.IsLocal(rel) && rel != "." && !strings.ContainsRune(rel, 0)
+}
+func WithinScope(root, p string) bool {
+	if remote.Is(root) {
+		return remote.Within(root, p)
+	}
+	if remote.Is(p) {
+		return false
+	}
+	rel, e := filepath.Rel(root, p)
+	return e == nil && filepath.IsLocal(rel) && !strings.ContainsRune(rel, 0)
 }

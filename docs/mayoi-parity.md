@@ -72,9 +72,9 @@
 | `view.explorer` | Explorer | 部分接入，需补齐 |
 | `view.search` | Search | 已接入，继续验证 |
 | `view.scm` | Source Control | 已接入分组、历史与图；写入操作继续迁移 |
-| `git.commit` | Commit | 待迁移 |
+| `git.commit` | Commit | 已接入：原生 Git、范围披露、hooks/签名、index 锁与恢复记录，继续验证 |
 | `git.commitPush` | Commit & Push | 待迁移 |
-| `git.amend` | Amend Last Commit | 待迁移 |
+| `git.amend` | Amend Last Commit | 已接入：原生 amend、草稿预填、替代 index 与恢复记录，继续验证 |
 | `git.openChanges` | Open Changes | 部分接入，需补齐 |
 | `git.openAllChanges` | Open All Changes | 已接入分区浏览，整文件操作继续迁移 |
 | `git.nextChange` | Next Change | 已接入，继续验证 |
@@ -85,7 +85,7 @@
 | `git.stageFile` | Stage File | 部分接入：会话/源目录文件与原始 index 恢复；symlink/submodule、完整冲突与更多 index 形态继续迁移 |
 | `git.unstageFile` | Unstage File | 部分接入：会话/源目录文件、首次提交前取消暂存；更多 index 形态继续迁移 |
 | `git.stageAll` | Stage All Changes | 部分接入：会话与源目录范围批量操作、单次 index 发布与恢复；symlink/submodule 和完整冲突继续迁移 |
-| `git.undoCommit` | Undo Last Commit | 待迁移 |
+| `git.undoCommit` | Undo Last Commit | 已接入：首父提交/初始分支、浅克隆与过期校验，保留 index/工作文件，继续验证 |
 | `git.continue` | Continue Merge, Rebase or Cherry-Pick | 待迁移 |
 | `git.abort` | Abort Merge, Rebase or Cherry-Pick… | 待迁移 |
 | `git.switchBranch` | Switch Branch… | 待迁移 |

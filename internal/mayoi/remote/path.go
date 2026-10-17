@@ -54,6 +54,14 @@ func Is(p string) bool {
 	return ok
 }
 
+// Within compares the host's case-sensitive POSIX namespace on every client
+// platform. Windows filepath.Rel must not merge /repo/Foo and /repo/foo.
+func Within(root, p string) bool {
+	host, base, ok := Split(root)
+	peer, file, yes := Split(p)
+	return ok && yes && host == peer && (file == base || strings.HasPrefix(file, strings.TrimSuffix(base, "/")+"/"))
+}
+
 // HostOf returns the host of a remote path, "" for a path of this
 // machine.
 func HostOf(p string) string {

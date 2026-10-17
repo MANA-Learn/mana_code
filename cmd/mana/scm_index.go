@@ -18,7 +18,7 @@ func (a *application) sourceIndexAllowed(f *fileWorkspace) bool {
 		return false
 	}
 	for _, s := range a.sessions {
-		if s.data.Dir == f.root && s.running {
+		if s.running && sourcecontrol.WithinScope(s.data.Dir, f.root) {
 			return false
 		}
 	}
