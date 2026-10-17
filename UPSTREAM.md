@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.15 分支与网络同步
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/branchpicker.go` 复用原 `cmd/mayoi/branchpicker.go` 的分支列表、远端同名去重、当前分支优先、模糊选择和输入新名称创建流程；`branchpicker_test.go` 从原 `cmd/mayoi/git_test.go` TestBranchPicker 改编，保留 MIT 声明。MANA 使用已有原生浮层，绑定原工作区，增加仓库范围说明、打开/保存/脏缓冲与受管会话保护。
+
+继续接入已经导入的 `internal/mayoi/git/git.go` BranchList、Switch、Fetch、Pull、Push。Switch/Checkout 保留被忽略文件，创建分支与 tag 使用参数分隔符；新增 branch.go 校验名称及查询 upstream。Pull 沿配置的 upstream fetch 后，固定目标提交做 ff-only merge，并明确 no-overwrite-ignore；Push 明确当前分支 refspec，避免 push.default=matching 推送其他分支。未增加强推或自动 stash。`internal/sourcecontrol/branch.go` 是 MANA 新写的预览复核和操作前 HEAD/index 记录；原生 switch/merge 自己持有 Git 锁，记录不宣称能自动恢复任意后续工作文件。
+
+本批新增临时裸仓库网络测试、被忽略文件保护、过期 index/恢复记录失败拒绝、分支控件键盘与 Escape、受管会话/兄弟目录打开保护。现有系统 OpenSSH 与会话回退回归继续运行。完整历史操作、冲突操作和源目录 discard 尚待迁移。
+
 ## 0.14 Git 提交与撤销提交
 
 继续固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/scm_commit.go` 的多行草稿、amend、缺少暂存时 stage-all、提交后清空/撤销后恢复草稿流程来自 `cmd/mayoi/scm.go` commit message / commit / undoCommit，保留 MIT 声明；增加打开目录外暂存路径披露、仓库审阅入口、工作区状态隔离和原生缓冲保护。

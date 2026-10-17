@@ -1,16 +1,20 @@
-# MANA Code 0.14 开发构建说明
+# MANA Code 0.15 开发构建说明
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.14.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.15.md。
 
 ## 会话整文件与批量操作
 
 停止 agent 并保存缓冲后，在会话 Changes 选择 Unstaged changes，文件标题可 Stage file / Revert file；切换 Staged changes 可 Unstage file。工具栏的 Stage all / Unstage all 一次操作整个受管会话。整文件回退需要 Confirm file revert，取消不写入；Undo Last Operation 恢复上次整文件或批量操作。新增、删除、二进制和 EOF 换行变化均可使用整文件入口，hunk 控件继续处理局部文本。
 
-目前保留 16 MiB/文件、64 MiB 工作区检查点限制，不支持 symlink/submodule 或未合并 index 的事务；超出限制时拒绝变更。源目录 SCM 的写入、提交/分支与冲突交互继续迁移。
+目前会话整文件操作保留 16 MiB/文件、64 MiB 工作区检查点限制，不支持 symlink/submodule 或未合并 index 的事务；超出限制时拒绝变更。源目录 discard、更多历史操作与完整冲突交互继续迁移。
 
 ## SCM 浏览
+
+Branches 打开当前目录所属整个仓库的分支选择器，输入过滤，Enter 切换；输入新名称后选择 Create branch 创建并切换。Escape 关闭。受管 agent 会话必须保持 detached HEAD，请在源目录切换分支；未保存、打开中/保存中缓冲或运行中的同工作区 agent 会阻止工作区写操作，包括已打开的兄弟子目录。
+
+Fetch / Pull / Push 使用系统 Git/SSH 凭据。Fetch 更新远端引用；Pull 只允许快进，拒绝覆盖冲突的本地内容和被忽略文件；Push 只推送当前命名分支，没有 upstream 时优先 origin 并建立跟踪。不会强推或自动 stash。分支/Pull 前的 HEAD/index 记录在 source-branches，用于故障排查，不是任意工作文件的自动撤销快照。
 
 左侧 Commit Message 支持多行草稿，Commit 或 Ctrl/⌘ Enter 提交暂存内容，Amend 预填最近消息并修改上次提交。没有暂存内容时显示 Stage all & commit 选择，只暂存当前打开目录。若整个 index 里还包含目录外路径，先显示范围、文件名与 Review repository 入口，确认后才提交。草稿按项目保留，编辑新草稿会取消旧确认。
 
@@ -20,7 +24,7 @@ SCM 中点击文件后可 Stage SCM file / Unstage SCM file，顶部可 Stage al
 
 Ctrl Shift G 或命令面板 Source Control 打开当前工作区的分组改动与提交图。点击文件查看暂存/未暂存版本，点击提交查看历史；Review all changes 把暂存与未暂存分区放在同一视图。SCM inline diff / SCM side by side 切换布局，Alt F5 / Shift Alt F5 或 Previous/Next change 跳转。
 
-预览读取已保存内容，保留未保存缓冲和当前 HEAD/index。会话 hunk、整文件与整组回退继续从原有会话 Changes 入口操作；源目录 discard、分支、网络同步及完整冲突等继续迁移。隐藏或关闭 SCM 不会重启 agent。
+预览读取已保存内容，保留未保存缓冲和当前 HEAD/index。会话 hunk、整文件与整组回退继续从原有会话 Changes 入口操作；源目录 discard、更多历史操作及完整冲突等继续迁移。隐藏或关闭 SCM 不会重启 agent。
 ## 普通目录、最近项目与端口
 
 - Open folder 打开普通目录，Files、编辑、搜索不要求 Git。New isolated session 仅在仓库已有提交时可用；初始化 Git 后点 Refresh files 重新检查。
@@ -43,7 +47,7 @@ Ctrl Shift G 或命令面板 Source Control 打开当前工作区的分组改动
 
 此版本新增 Remote SSH，复用 Mayoi 的 SSH/VFS；保留 Markdown 原生预览和基础 Vim，保留 hunk stage / unstage / revert、全局搜索和左右 diff，保留文件树、基础编辑与快速打开，保留保存 agent 配置、一键启动与事件驱动的 diff 自动刷新，并保留真实终端、后台提醒和整组回退。它使用 Go 与 MyGo 原生界面，无 WebView。Windows 分发目录中的 MANA.exe 与 ghostty-vt.dll 必须一起保留，双击 MANA.exe 即可启动。需要系统 Git；运行自己的 agent 还需要自行安装对应 CLI。
 
-源码工作区中的程序位于 build/0.14/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.14；新版本沿用原型数据目录，可以打开原有会话。
+源码工作区中的程序位于 build/0.15/windows-amd64/MANA.exe，0.1 程序目录保留。先退出旧版本再启动 0.15；新版本沿用原型数据目录，可以打开原有会话。
 
 ## 五分钟演示
 
@@ -138,7 +142,7 @@ Get-Content $report
 
 原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
 
-此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH 外部主机、截图粘贴的真实 agent 兼容性与正式安装器尚未实机验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.14/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
+此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH 外部主机、截图粘贴的真实 agent 兼容性与正式安装器尚未实机验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.15/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
 
 
 ## 0.6 hunk 操作验收

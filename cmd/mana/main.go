@@ -74,6 +74,7 @@ type application struct {
 	commandShortcutsCache    []commandShortcut
 	quickSymbols             symbolState
 	recents                  recentPicker
+	branches                 *branchPicker
 	store                    *workspace.Store
 	sourceIndex              *sourcecontrol.Manager
 	sourceBusyScope          string
@@ -175,7 +176,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.14", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.15", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -682,13 +683,14 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.14  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.15  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
 	a.filePromptView(c)
 	a.portPromptView(c)
 	a.recentPickerView(c)
+	a.branchPickerView(c)
 }
 func (a *application) sidebar(c *ui.Context) {
 	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {

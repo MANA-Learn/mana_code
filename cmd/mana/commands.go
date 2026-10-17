@@ -156,6 +156,14 @@ func (a *application) commands() []command {
 			}
 		}, func() bool { return a.activeReview() != nil }},
 		{"git.refresh", "Refresh Source Control", "", a.refreshSCM, func() bool { return a.project != "" }},
+		{"git.switchBranch", "Switch Branch…", "", a.openBranchPicker, func() bool { return a.project != "" && !a.busy }},
+		{"git.createBranch", "Create Branch…", "", a.openBranchPicker, func() bool { return a.project != "" && !a.busy }},
+		{"git.fetch", "Fetch", "", func() { a.gitNetwork("Fetch") }, func() bool { return a.project != "" && !a.busy }},
+		{"git.pull", "Pull (Fast Forward Only)", "", func() { a.gitNetwork("Pull") }, func() bool {
+			f := a.fileSpace()
+			return f != nil && a.repositoryWriteAllowed(f, f.sourceControl().repo)
+		}},
+		{"git.push", "Push", "", func() { a.gitNetwork("Push") }, func() bool { return a.project != "" && !a.busy }},
 		{"git.commit", "Commit", "", func() { a.sourceCommitCommand(false, false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.amend", "Amend Last Commit", "", func() { a.sourceCommitCommand(true, false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.undoCommit", "Undo Last Commit", "", func() { a.sourceCommitCommand(false, true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},

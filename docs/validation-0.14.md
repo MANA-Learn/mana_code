@@ -19,3 +19,5 @@ Undo last commit 以最新提交的首个父提交为目标，保留 index 与�
 Windows 原生联合 smoke 全项通过（build/0.14/native-smoke.json）：双 Ghostty 终端、bell/OSC、前台/后台自动 diff、保存/撤销、hunk、整组回退/恢复、Markdown/Vim、运行中的主题/偏好切换；CLI 仅运行 `codex --version`。
 
 三平台构建通过，完整分发为 Windows x64 20,735,604 字节（20.736 MB）、macOS arm64 19,150,662 字节（19.151 MB）、Linux x64 20,373,539 字节（20.374 MB），包含原生库、说明和许可，均低于 21 MB 迁移上限。后两者是交叉构建；CI 结果在推送后另记。
+
+提交 52c05ce7f9098f6ba134d93aeb53de84e735f13e 的 GitHub Actions run 39017808504 三个平台 job 均已成功：Windows 117353391886、Linux 117353391962、macOS 117353391983。它们验证各平台测试、vet、构建与体积门槛，不代表 GUI/IME 实机验收。

@@ -253,6 +253,10 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 		}
 		ui.Text(c, title).Bold().Grow(1).MinWidth(180).SingleLine().Tooltip(title)
 		ui.Button(c, "Refresh source control").OnClick(func() { g.forceHistory = true; g.stale = true })
+		ui.Button(c, "Branches").Disabled(a.busy || g.repo == nil).OnClick(a.openBranchPicker)
+		ui.Button(c, "Fetch").Disabled(a.busy || g.repo == nil).OnClick(func() { a.gitNetwork("Fetch") })
+		ui.Button(c, "Pull").Disabled(!a.repositoryWriteAllowed(f, g.repo)).OnClick(func() { a.gitNetwork("Pull") })
+		ui.Button(c, "Push").Disabled(a.busy || g.repo == nil || g.status == nil || g.status.Branch == "").OnClick(func() { a.gitNetwork("Push") })
 		ui.Button(c, "Back to files").OnClick(func() { a.scmVisible = false; a.showFiles = true })
 		if a.selected != nil {
 			ui.Button(c, "Back to session").OnClick(func() { a.scmVisible = false })

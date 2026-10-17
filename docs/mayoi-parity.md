@@ -88,12 +88,12 @@
 | `git.undoCommit` | Undo Last Commit | 已接入：首父提交/初始分支、浅克隆与过期校验，保留 index/工作文件，继续验证 |
 | `git.continue` | Continue Merge, Rebase or Cherry-Pick | 待迁移 |
 | `git.abort` | Abort Merge, Rebase or Cherry-Pick… | 待迁移 |
-| `git.switchBranch` | Switch Branch… | 待迁移 |
-| `git.createBranch` | Create Branch… | 待迁移 |
+| `git.switchBranch` | Switch Branch… | 已接入：模糊分支列表、仓库范围缓冲保护、受管会话保持 detached，继续验证 |
+| `git.createBranch` | Create Branch… | 已接入：选择器输入新名称创建并切换，原生名称校验，继续验证 |
 | `git.blame` | Inline Blame | 待迁移 |
-| `git.fetch` | Fetch | 待迁移 |
-| `git.pull` | Pull | 待迁移 |
-| `git.push` | Push | 待迁移 |
+| `git.fetch` | Fetch | 已接入：原生 Git fetch --all --prune，继续验证 |
+| `git.pull` | Pull | 已接入：配置 upstream、仅快进、保留被忽略文件和仓库范围缓冲保护；完整冲突 UI 继续迁移 |
+| `git.push` | Push | 已接入：明确当前分支及 upstream，不强推，继续验证 |
 | `git.refresh` | Refresh Source Control | 已接入，继续验证 |
 | `review.comment` | Add Review Comment | 待迁移 |
 | `review.next` | Go to Next Review Comment | 待迁移 |

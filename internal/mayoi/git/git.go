@@ -731,21 +731,24 @@ func (r *Repo) Remotes() ([]string, error) {
 
 // Checkout checks out a commit, detaching HEAD at it.
 func (r *Repo) Checkout(rev string) error {
-	_, err := r.run(nil, "switch", "--detach", rev)
+	_, err := r.run(nil, "switch", "--no-overwrite-ignore", "--detach", "--", rev)
 	return err
 }
 
 // CreateBranch makes a branch at a commit, without checking it out.
 func (r *Repo) CreateBranch(name, at string) error {
-	_, err := r.run(nil, "branch", name, at)
+	if err := r.CheckBranchName(name); err != nil {
+		return err
+	}
+	_, err := r.run(nil, "branch", "--", name, at)
 	return err
 }
 
 // CreateTag tags a commit: annotated with message, lightweight without.
 func (r *Repo) CreateTag(name, at, message string) error {
-	args := []string{"tag", name, at}
+	args := []string{"tag", "--", name, at}
 	if message != "" {
-		args = []string{"tag", "-a", "-m", message, name, at}
+		args = []string{"tag", "-a", "-m", message, "--", name, at}
 	}
 	_, err := r.run(nil, args...)
 	return err
@@ -762,9 +765,12 @@ func (r *Repo) Tags() ([]string, error) {
 
 // Switch checks out a branch, making it first when create is set.
 func (r *Repo) Switch(branch string, create bool) error {
-	args := []string{"switch", branch}
+	if err := r.CheckBranchName(branch); err != nil {
+		return err
+	}
+	args := []string{"switch", "--no-overwrite-ignore", "--", branch}
 	if create {
-		args = []string{"switch", "-c", branch}
+		args = []string{"switch", "--no-overwrite-ignore", "-c", branch}
 	}
 	_, err := r.run(nil, args...)
 	if err != nil && !create {
@@ -1029,15 +1035,64 @@ func (r *Repo) Fetch() error {
 
 // Pull merges the upstream's commits, when that is a fast-forward.
 func (r *Repo) Pull() error {
-	_, err := r.run(nil, "pull", "--ff-only")
+	head, branch, err := r.HeadAndBranch()
+	if err != nil {
+		return err
+	}
+	if branch == "" {
+		return errors.New("Pull requires a named branch")
+	}
+	// Resolve the configured upstream explicitly and retain ignored files when
+	// merging. Git pull does not expose merge's no-overwrite-ignore option.
+	upstream, err := r.run(nil, "rev-parse", "--symbolic-full-name", "@{upstream}")
+	if err != nil {
+		return err
+	}
+	if _, err = r.run(nil, "fetch"); err != nil {
+		return err
+	}
+	nextHead, nextBranch, err := r.HeadAndBranch()
+	if err != nil {
+		return err
+	}
+	if nextHead != head || nextBranch != branch {
+		return errors.New("HEAD or branch changed during fetch; Pull refused")
+	}
+	target, err := r.run(nil, "rev-parse", "--verify", strings.TrimSpace(string(upstream))+"^{commit}")
+	if err != nil {
+		return err
+	}
+	_, err = r.run(nil, "merge", "--ff-only", "--no-overwrite-ignore", "--", strings.TrimSpace(string(target)))
 	return err
 }
 
 // Push pushes the branch to its upstream, or to a remote of the same name
 // that becomes its upstream when it has none.
 func (r *Repo) Push(branch string, hasUpstream bool) error {
+	if err := r.CheckBranchName(branch); err != nil {
+		return err
+	}
+	_, current, err := r.HeadAndBranch()
+	if err != nil {
+		return err
+	}
+	if current != branch {
+		return errors.New("branch changed before push")
+	}
 	if hasUpstream {
-		_, err := r.run(nil, "push")
+		remote, err := r.run(nil, "config", "--get", "branch."+branch+".remote")
+		if err != nil {
+			return err
+		}
+		target, err := r.run(nil, "config", "--get", "branch."+branch+".merge")
+		if err != nil {
+			return err
+		}
+		ref := strings.TrimSpace(string(target))
+		if !strings.HasPrefix(ref, "refs/heads/") {
+			return errors.New("upstream is not a branch")
+		}
+		_, err = r.run(nil, "push", "--", strings.TrimSpace(string(remote)), "refs/heads/"+branch+":"+ref)
 		return err
 	}
 	remotes, err := r.Remotes()
@@ -1053,7 +1108,7 @@ func (r *Repo) Push(branch string, hasUpstream bool) error {
 			remote = rm
 		}
 	}
-	_, err = r.run(nil, "push", "-u", remote, branch)
+	_, err = r.run(nil, "push", "-u", "--", remote, branch)
 	return err
 }
 
