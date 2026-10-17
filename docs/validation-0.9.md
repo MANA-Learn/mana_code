@@ -4,6 +4,8 @@
 
 已执行的验证：
 
+提交 e223dd7674ca283189f78d061e341b96100d2744 的 [GitHub Actions](https://github.com/MANA-Learn/mana_code/actions/runs/38989690898) 已在 Windows、macOS、Linux 全部通过 test、vet、原生分发构建及体积检查；GUI 实机范围仍按下文区分。
+
 - 文档查找替换：实际控件和快捷键、Enter 导航、Replace all 一步撤销、Unicode/CRLF、捕获组、边界正则、非法正则、过期版本、只读保护和工作区隔离；默认不自动写入磁盘。
 - 命令面板：从无仓库欢迎页打开、模糊执行、最近使用、Escape、编辑 `>` 前缀、禁用命令和共享注册表在多帧渲染后保持完整。
 - 符号跳转：保留上游声明识别测试；实际控件选择中文函数名，修改未保存缓冲后刷新，切换工作区，Markdown 标题排除代码围栏。

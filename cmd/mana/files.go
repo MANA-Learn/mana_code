@@ -265,6 +265,7 @@ func (a *application) fileView(c *ui.Context) {
 			ui.Button(c, "New file").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New file", "") })
 			ui.Button(c, "New folder").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New folder", "") })
 			ui.Button(c, "Refresh files").OnClick(func() {
+				a.refreshFolderCapability(a.project)
 				f.tree.Refresh()
 				f.stale = true
 				for _, d := range f.docs {

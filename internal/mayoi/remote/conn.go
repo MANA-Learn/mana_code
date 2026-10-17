@@ -229,13 +229,7 @@ func options(sock string) []string {
 // clientArgs are the arguments of an ssh that goes through the master
 // and runs command, without a terminal unless tty.
 func (c *Conn) clientArgs(sock string, tty bool, command string) []string {
-	args := append(options(sock), "-o", "ControlMaster=no", "-o", "ClearAllForwardings=yes", "-o", "LogLevel=ERROR")
-	if runtime.GOOS == "windows" {
-		args = []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", "-o", "ClearAllForwardings=yes", "-o", "LogLevel=ERROR"}
-	}
-	if c.ConfigFile != "" {
-		args = append(args, "-F", c.ConfigFile)
-	}
+	args := c.clientOptions(sock)
 	if tty {
 		args = append(args, "-t")
 	} else {
@@ -243,6 +237,19 @@ func (c *Conn) clientArgs(sock string, tty bool, command string) []string {
 	}
 	args = append(args, hostArgs(c.Host)...)
 	return append(args, command)
+}
+
+// clientOptions also applies the Windows and explicit-config behavior to
+// forwarding clients, which run no remote shell command.
+func (c *Conn) clientOptions(sock string) []string {
+	args := append(options(sock), "-o", "ControlMaster=no", "-o", "ClearAllForwardings=yes", "-o", "LogLevel=ERROR")
+	if runtime.GOOS == "windows" {
+		args = []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", "-o", "ClearAllForwardings=yes", "-o", "LogLevel=ERROR"}
+	}
+	if c.ConfigFile != "" {
+		args = append(args, "-F", c.ConfigFile)
+	}
+	return args
 }
 
 // Connect connects to the host in the background, unless it is or is

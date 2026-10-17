@@ -75,6 +75,8 @@ func (a *application) commands() []command {
 			}
 		}, doc},
 		{"file.openFolder", "Open Folder…", "CmdOrCtrl+O", a.openProject, func() bool { return !a.busy }},
+		{"file.openRecent", "Open Recent…", "", a.openRecentPicker, func() bool { return !a.busy }},
+		{"file.clearRecent", "Clear Recently Opened", "", a.clearRecent, nil},
 		{"file.save", "Save", "CmdOrCtrl+S", func() {
 			if f, d := a.activeDocument(); d != nil {
 				a.saveFile(f, d)
@@ -161,9 +163,11 @@ func (a *application) commands() []command {
 		{"view.zoomOut", "Zoom Out", "CmdOrCtrl+-", func() { a.zoomFont(-1) }, nil},
 		{"view.zoomReset", "Reset Zoom", "CmdOrCtrl+0", func() { a.zoomFont(0) }, nil},
 		{"remote.connect", "Connect to Host…", "", a.openSSH, func() bool { return !a.busy }},
+		{"remote.forwardPort", "Forward a Port…", "", a.askForwardPort, func() bool { return remote.Is(a.fileRoot()) }},
 		{"remote.reconnect", "Reconnect to Host", "", func() { a.reconnectSSH(remote.HostOf(a.project)) }, func() bool { return remote.Is(a.project) && !a.busy }},
 		{"remote.disconnect", "Disconnect from Host", "", func() { a.disconnectSSH(remote.HostOf(a.project)) }, func() bool { return remote.Is(a.project) && !a.busy }},
 		{"session.nextAttention", "Next Attention", "", a.nextAttention, nil},
+		{"session.demo", "Create Demo Sessions", "", a.demo, func() bool { return a.store != nil && !a.busy }},
 		{"session.revert", "Preview Group Revert", "", func() { a.prepare(false) }, func() bool { return a.selected != nil && !a.selected.running && !a.busy }},
 		{"session.undo", "Undo Last Operation", "", func() { a.prepare(true) }, func() bool { return a.selected != nil && a.selected.hasBackup && !a.selected.running && !a.busy }},
 	}

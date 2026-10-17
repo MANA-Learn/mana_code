@@ -6,6 +6,7 @@
 package remote
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -30,8 +31,10 @@ type Forward struct {
 	c  *Conn
 	ln net.Listener
 	// open are the connections it carries, which Close ends.
-	mu   sync.Mutex
-	open map[net.Conn]bool
+	mu     sync.Mutex
+	open   map[net.Conn]bool
+	closed bool
+	done   chan struct{}
 }
 
 // URL is the address of the forward in a browser.
@@ -50,15 +53,14 @@ func (c *Conn) Forward(port int) (*Forward, error) {
 			return f, nil
 		}
 	}
-	c.mu.Unlock()
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		if ln, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+			c.mu.Unlock()
 			return nil, err
 		}
 	}
-	f := &Forward{Port: port, Local: ln.Addr().(*net.TCPAddr).Port, c: c, ln: ln, open: map[net.Conn]bool{}}
-	c.mu.Lock()
+	f := &Forward{Port: port, Local: ln.Addr().(*net.TCPAddr).Port, c: c, ln: ln, open: map[net.Conn]bool{}, done: make(chan struct{})}
 	c.forwards = append(c.forwards, f)
 	c.mu.Unlock()
 	go f.serve()
@@ -98,6 +100,10 @@ func (f *Forward) Close() {
 	c.mu.Unlock()
 	f.ln.Close()
 	f.mu.Lock()
+	if !f.closed {
+		f.closed = true
+		close(f.done)
+	}
 	for conn := range f.open {
 		conn.Close()
 	}
@@ -124,6 +130,11 @@ func (f *Forward) serve() {
 			return
 		}
 		f.mu.Lock()
+		if f.closed {
+			f.mu.Unlock()
+			conn.Close()
+			continue
+		}
 		f.open[conn] = true
 		f.mu.Unlock()
 		wg.Add(1)
@@ -145,14 +156,26 @@ func (f *Forward) pipe(conn net.Conn) {
 	if err != nil {
 		return
 	}
-	args := append(options(sock), "-o", "ControlMaster=no", "-o", "LogLevel=ERROR",
-		"-W", net.JoinHostPort("localhost", strconv.Itoa(f.Port)))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	finished := make(chan struct{})
+	defer close(finished)
+	go func() {
+		select {
+		case <-f.done:
+			cancel()
+		case <-finished:
+		}
+	}()
+	args := append(c.clientOptions(sock), "-T", "-W", net.JoinHostPort("localhost", strconv.Itoa(f.Port)))
 	cmd := exec.CommandContext(ctx, "ssh", append(args, hostArgs(c.Host)...)...)
+	hideSSH(cmd)
 	cmd.Stdout = conn
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return
 	}
+	defer stdin.Close()
 	if err := cmd.Start(); err != nil {
 		return
 	}

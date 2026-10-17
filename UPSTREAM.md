@@ -4,6 +4,20 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.10 普通目录、最近项目与 SSH 端口转发
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`，MIT 声明继续保留。
+
+| MANA 路径 | 原始路径 | 适配与状态 |
+| --- | --- | --- |
+| cmd/mana/ports.go | cmd/mayoi/ports.go | 端口提示、localhost 链接重写、端口菜单；明确绑定原主机，切换项目不改变目标；转发失败不打开本机同端口 |
+| internal/mayoi/remote/forward.go、conn.go | internal/remote/forward.go、conn.go | 共用 Windows 无 ControlMaster / ConfigFile / keepalive 参数，隐藏 SSH 进程；并发转发去重、关闭竞态处理、停止时取消 SSH 子进程 |
+| cmd/mana/folders.go、recentpicker.go | cmd/mayoi/app.go openFolder；recentpicker.go | 保留当前工作区并切换目录；沿用最近目录模糊匹配和选择；普通目录无需 Git，隔离 agent 会话仍须初始提交；目录边界保护和最近状态独立保存 |
+| internal/mayoi/settings/persiststate.go | MANA 新增，复用 0.8 显式保存的原子写实现 | 状态不写入 preferences 文件；损坏设置不隐藏有效状态，损坏状态拒绝自动覆盖 |
+| internal/mayoi/git/ | internal/git/ 全部 Go 源码及测试 | 为后续完整 SCM 准备的后端，尚未接入产品操作入口；命名空间适配，Windows worktree 路径归一；测试固定 core.autocrlf=false，Windows 非法路径夹具改为空格/Unicode，另保留特殊路径 NUL 解析测试 |
+
+临时 SSH 测试服务增加 direct-tcpip 通道，仅允许回环目标，用于通过实际系统 OpenSSH 核对 HTTP 传输、重连和停止；该服务与凭据只用于测试，不链接到程序。没有新增代理协议或线上服务。普通目录不会绕开会话 worktree 与回滚的所有权检查。
+
 ## 0.9 编辑与导航迁移批次
 
 来源继续固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`，保留原始 MIT 版权和许可证。

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/remote"
-	"mana/internal/workspace"
 	"strings"
 	"time"
 )
@@ -125,9 +124,6 @@ func (a *application) connectProject() {
 		e := connectSSH(ctx, v.conn)
 		if e == nil {
 			info := v.conn.Info()
-			if !info.Git {
-				e = errors.New("remote host needs Git")
-			}
 			if info.OS != "Linux" && info.OS != "Darwin" {
 				e = errors.New("remote hosts must use Linux or macOS")
 			}
@@ -136,8 +132,9 @@ func (a *application) connectProject() {
 			target = remote.Path(host, v.conn.Info().Home)
 		}
 		var root string
+		var sessions bool
 		if e == nil {
-			root, e = workspace.Root(target)
+			root, sessions, e = resolveFolder(target)
 		}
 		if e == nil {
 			e = ctx.Err()
@@ -152,14 +149,10 @@ func (a *application) connectProject() {
 				a.status = "SSH: " + e.Error()
 				return
 			}
-			a.addProject(root)
-			a.selected = nil
-			a.showFiles = true
-			a.showSearch = false
-			a.tabTerminal = false
+			a.activateFolder(root, sessions)
 			a.sshDialog = false
 			a.fileSpace()
-			a.status = "SSH connected · " + remote.Display(root)
+			a.status = "SSH connected · " + a.status
 		}, nil
 	})
 }
@@ -218,13 +211,14 @@ func (a *application) sshStatus(c *ui.Context) {
 		return
 	}
 	v := a.watchSSH(host)
-	ui.Row(c).Gap(8).Children(func() {
+	ui.Row(c).Wrap().Gap(8).Children(func() {
 		ui.Text(c, fmt.Sprintf("SSH · %s · %s", host, v.state)).TextColor(accent).Grow(1)
 		if v.err != "" {
 			ui.Text(c, v.err).TextColor(amber).SingleLine().Grow(1)
 		}
 		ui.Button(c, "Reconnect SSH").Disabled(a.busy || v.state == remote.Connecting).OnClick(func() { a.reconnectSSH(host) })
 		ui.Button(c, "Disconnect SSH").Disabled(a.busy || v.state == remote.Offline).OnClick(func() { a.disconnectSSH(host) })
+		ui.Button(c, fmt.Sprintf("Ports · %d", len(v.conn.Forwards()))).Menu(func(m *ui.Menu) { a.portsMenu(m, host) })
 	})
 }
 func (a *application) sshDialogView(c *ui.Context) {

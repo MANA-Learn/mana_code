@@ -42,6 +42,9 @@ func (a *application) ensureSettings() {
 			a.status = "Settings: " + e.Error()
 		}
 	}
+	if e := s.ReadState(); e != nil {
+		a.status = "Project state: " + e.Error()
+	}
 	a.settings = s
 	a.vimEnabled = s.Vim
 }

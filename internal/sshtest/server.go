@@ -116,6 +116,10 @@ func Start(t *testing.T) *Host {
 				defer childCancel()
 				go func() { conn.Wait(); childCancel() }()
 				for newChannel := range channels {
+					if newChannel.ChannelType() == "direct-tcpip" {
+						forwardTestChannel(childCtx, newChannel, &wg)
+						continue
+					}
 					if newChannel.ChannelType() != "session" {
 						newChannel.Reject(ssh.UnknownChannelType, "test sessions only")
 						continue
@@ -214,6 +218,59 @@ func Start(t *testing.T) *Host {
 	}
 	h.Dir = remote.Path(c.Host, strings.TrimSpace(string(out)))
 	return h
+}
+
+// Support ssh -W in forwarding tests. Only loopback destinations are accepted;
+// this helper is test-only and the authenticated identity is ephemeral.
+func forwardTestChannel(ctx context.Context, incoming ssh.NewChannel, wg *sync.WaitGroup) {
+	var address struct {
+		Host       string
+		Port       uint32
+		Origin     string
+		OriginPort uint32
+	}
+	if ssh.Unmarshal(incoming.ExtraData(), &address) != nil || (address.Host != "localhost" && address.Host != "127.0.0.1" && address.Host != "::1") || address.Port < 1 || address.Port > 65535 {
+		incoming.Reject(ssh.Prohibited, "test loopback destinations only")
+		return
+	}
+	wg.Go(func() {
+		dialer := net.Dialer{Timeout: 3 * time.Second}
+		target, err := dialer.DialContext(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", address.Port))
+		if err != nil {
+			incoming.Reject(ssh.ConnectionFailed, "test target unavailable")
+			return
+		}
+		defer target.Close()
+		channel, requests, err := incoming.Accept()
+		if err != nil {
+			return
+		}
+		defer channel.Close()
+		go ssh.DiscardRequests(requests)
+		done := make(chan struct{})
+		go func() {
+			select {
+			case <-ctx.Done():
+				target.Close()
+				channel.Close()
+			case <-done:
+			}
+		}()
+		defer close(done)
+		copied := make(chan struct{})
+		go func() {
+			io.Copy(target, channel)
+			if tcp, ok := target.(*net.TCPConn); ok {
+				tcp.CloseWrite()
+			}
+			close(copied)
+		}()
+		io.Copy(channel, target)
+		channel.CloseWrite()
+		channel.Close()
+		target.Close()
+		<-copied
+	})
 }
 
 func posix(p string) string {

@@ -69,9 +69,11 @@ type application struct {
 	commandCache             []command
 	commandShortcutsCache    []commandShortcut
 	quickSymbols             symbolState
+	recents                  recentPicker
 	store                    *workspace.Store
 	win                      *mygo.Window
 	projects                 []string
+	folderSessions           map[string]bool
 	sessions                 []*sessionView
 	project                  string
 	selected                 *sessionView
@@ -86,6 +88,7 @@ type application struct {
 	sshHosts                 map[string]*sshView
 	sshDialog                bool
 	sshURL                   string
+	portPrompt               *portPrompt
 	sshAliases               []string
 	sshCancel                context.CancelFunc
 	vimEnabled               bool
@@ -165,7 +168,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.9", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.10", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
@@ -309,18 +312,22 @@ func (a *application) nextAttention() {
 	a.status = "No sessions need attention."
 }
 func (a *application) openProject() {
-	a.job("Choose a repository…", func() (func(), error) {
-		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "Open Git repository", Directory: true})
+	a.job("Choose a folder…", func() (func(), error) {
+		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "Open folder", Directory: true})
 		if e != nil || len(paths) == 0 {
 			return func() { a.status = "Ready" }, e
 		}
-		root, e := workspace.Root(paths[0])
-		return func() { a.addProject(root); a.selected = nil; a.status = "Opened " + root }, e
+		root, sessions, e := resolveFolder(paths[0])
+		return func() { a.activateFolder(root, sessions) }, e
 	})
 }
 func (a *application) create() {
 	root, name := a.project, strings.TrimSpace(a.name)
 	if root == "" || name == "" {
+		return
+	}
+	if !a.sessionFolderAvailable() {
+		a.status = "Isolated sessions need a Git repository with an initial commit."
 		return
 	}
 	a.job("Creating isolated worktree…", func() (func(), error) {
@@ -369,6 +376,9 @@ func (a *application) launch(s *sessionView, command []string) {
 					return true
 				}
 				return false
+			},
+			OpenLink: func(link string) bool {
+				return a.remoteTerminalLink(s.data.Dir, link)
 			},
 			OnBell: func() {
 				a.post(func() {
@@ -560,16 +570,16 @@ func (a *application) view(c *ui.Context) {
 		a.openSettings()
 	}
 	frame.Children(func() {
-		ui.Row(c).Wrap().MinHeight(66).Padding(18, 22).Gap(18).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Wrap().MinHeight(66).Padding(18, 22).Gap(12).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
-			ui.Text(c, "CODE  /  SESSION WORKSPACE").FontSize(11).TextColor(muted).Grow(1)
+			ui.Text(c, "CODE  /  SESSION WORKSPACE").SingleLine().FontSize(11).TextColor(muted).Grow(1).MinWidth(0)
 			ui.Button(c, "Quick open").OnClick(a.openQuick)
 			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() { a.selected = nil; a.preview = nil; a.showFiles = true })
 			ui.Button(c, "Next attention").OnClick(a.nextAttention)
-			ui.Button(c, "Open repository").Disabled(a.busy).OnClick(a.openProject)
+			ui.Button(c, "Open folder").Disabled(a.busy).OnClick(a.openProject)
+			ui.Button(c, "Recent").Disabled(a.busy).OnClick(a.openRecentPicker)
 			ui.Button(c, "Remote SSH").Disabled(a.busy).OnClick(a.openSSH)
 			ui.Button(c, "Settings").OnClick(a.openSettings)
-			ui.PrimaryButton(c, "Create demo").Disabled(a.busy).OnClick(a.demo)
 		})
 		if a.quitPrompt {
 			ui.Row(c).Padding(12).Gap(12).Background(panel).Children(func() {
@@ -601,8 +611,9 @@ func (a *application) view(c *ui.Context) {
 					}
 					welcome.Children(func() {
 						ui.Text(c, "Your attention, in the right place.").FontSize(29).Bold()
-						ui.Text(c, "Open a repository or create the two-agent demo.").TextColor(muted)
+						ui.Text(c, "Open a folder or create the two-agent demo.").TextColor(muted)
 						ui.Text(c, "Isolated changes · real Ghostty terminals · reversible checkpoints").TextColor(accent)
+						ui.PrimaryButton(c, "Create demo").Disabled(a.busy || a.store == nil).OnClick(a.demo)
 					})
 					return
 				}
@@ -658,11 +669,13 @@ func (a *application) view(c *ui.Context) {
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1)
-			ui.Text(c, "PROTOTYPE 0.9  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.10  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
 	a.filePromptView(c)
+	a.portPromptView(c)
+	a.recentPickerView(c)
 }
 func (a *application) sidebar(c *ui.Context) {
 	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {
@@ -725,8 +738,12 @@ func (a *application) sidebar(c *ui.Context) {
 			})
 		})
 		ui.TextInput(c, &a.name).Placeholder("Task name")
-		ui.PrimaryButton(c, "New isolated session").Disabled(a.busy || a.project == "").OnClick(a.create)
-		ui.Text(c, "Each session starts from HEAD.\nSource changes stay untouched.").FontSize(11).TextColor(muted)
+		ui.PrimaryButton(c, "New isolated session").Disabled(a.busy || !a.sessionFolderAvailable()).OnClick(a.create)
+		if a.project != "" && !a.sessionFolderAvailable() {
+			ui.Text(c, "Files and search are available.\nIsolated sessions need a Git repository with an initial commit.").FontSize(11).TextColor(muted)
+		} else {
+			ui.Text(c, "Each session starts from HEAD.\nSource changes stay untouched.").FontSize(11).TextColor(muted)
+		}
 	})
 }
 func (a *application) diffView(c *ui.Context, s *sessionView) {

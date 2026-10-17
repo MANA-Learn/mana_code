@@ -9,15 +9,15 @@
 | 命令 | 基线能力 | 当前状态 |
 | --- | --- | --- |
 | `file.new` | New File | 部分接入：工作区内新路径；untitled/任意路径继续迁移 |
-| `file.openFolder` | Open Folder… | 部分接入，需补齐 |
+| `file.openFolder` | Open Folder… | 已接入，继续验证 |
 | `file.openFolderWindow` | Open Folder in New Window… | 待迁移 |
-| `file.openRecent` | Open Recent… | 部分接入，需补齐 |
-| `file.clearRecent` | Clear Recently Opened | 待迁移 |
+| `file.openRecent` | Open Recent… | 已接入，继续验证 |
+| `file.clearRecent` | Clear Recently Opened | 已接入，继续验证 |
 | `remote.connect` | Connect to Host… | 已接入，继续验证 |
-| `remote.openFolder` | Open Remote Folder… | 部分接入，需补齐 |
+| `remote.openFolder` | Open Remote Folder… | 已接入，继续验证 |
 | `remote.reconnect` | Reconnect to Host | 已接入，继续验证 |
 | `remote.disconnect` | Disconnect from Host | 已接入，继续验证 |
-| `remote.forwardPort` | Forward a Port… | 待迁移 |
+| `remote.forwardPort` | Forward a Port… | 已接入，继续验证 |
 | `file.save` | Save | 已接入，继续验证 |
 | `file.saveAs` | Save As… | 部分接入：工作区内新路径；untitled/任意路径继续迁移 |
 | `file.saveAll` | Save All | 已接入，继续验证 |

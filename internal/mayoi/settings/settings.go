@@ -283,7 +283,9 @@ func Load(path string) *Settings {
 	data, err := os.ReadFile(path)
 	if err == nil {
 		if json.Unmarshal(data, &s.Prefs) != nil {
-			return New(path, Default().Prefs)
+			s = New(path, Default().Prefs)
+			s.ReadState()
+			return s
 		}
 		json.Unmarshal(data, &old)
 	}
@@ -403,26 +405,7 @@ func (s *Settings) PersistPrefs(p Prefs) error {
 		return e
 	}
 	if s.path != "" {
-		if e = os.MkdirAll(filepath.Dir(s.path), 0700); e != nil {
-			return e
-		}
-		f, e := os.CreateTemp(filepath.Dir(s.path), ".mana-settings-*")
-		if e != nil {
-			return e
-		}
-		name := f.Name()
-		defer os.Remove(name)
-		if _, e = f.Write(data); e == nil {
-			e = f.Sync()
-		}
-		closeErr := f.Close()
-		if e == nil {
-			e = closeErr
-		}
-		if e != nil {
-			return e
-		}
-		if e = os.Rename(name, s.path); e != nil {
+		if e = persistJSON(s.path, data); e != nil {
 			return e
 		}
 	}
