@@ -118,7 +118,7 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 			editing, _ := a.agents.Profile(a.editProfile)
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, editing.Name).FontSize(11)
-				ui.TextInput(c.Key("agent-command"), &a.editCommand).Placeholder("CLI command, including optional arguments").Grow(1).Disabled(a.busy)
+				a.textInput(c.Key("agent-command"), &a.editCommand).Placeholder("CLI command, including optional arguments").Grow(1).Disabled(a.busy)
 				ui.Button(c, "Save command").Disabled(a.busy).OnClick(a.saveAgent)
 				ui.Button(c, "Cancel config").Disabled(a.busy).OnClick(func() { a.editingAgent = false })
 			})

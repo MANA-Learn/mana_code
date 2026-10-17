@@ -20,7 +20,8 @@ MyGo provides native UI and terminal integration:
 - Repository: https://github.com/sorrycc/mygo
 - Fixed source revision: `f58e5a0d8ba9`
 - License: MIT; complete text in `licenses/mygo-LICENSE.txt`.
-- Local patches cover editor/IME state locks, guarded terminal draft paste and
+- Local patches cover editor/IME state locks, optional explicit-keymap priority,
+  guarded terminal draft paste and
   the `mana_bundled` profile, which uses the included native library and reports
   missing files instead of linking the development downloader.
   Patch details: https://github.com/MANA-Learn/mana_code/blob/main/third_party/mygo/MANA_PATCHES.md

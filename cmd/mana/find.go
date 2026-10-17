@@ -176,14 +176,14 @@ func (a *application) findView(c *ui.Context, f *fileWorkspace, d *editor.Docume
 	a.followFind(f, d, s)
 	ui.Column(c.Key(d.Path() + ":find")).Gap(6).Padding(8).Background(panel).Children(func() {
 		row := ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center)
-		if row.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(row) {
 			s.open = false
 			s.generation++
 			d.SetFindMatches(nil, -1, d.Version())
 			d.Focus()
 		}
 		row.Children(func() {
-			input := ui.TextInput(c, &s.query).Label("Find in document").Bind(&s.input).MinWidth(160).Grow(1)
+			input := a.textInput(c, &s.query).Label("Find in document").Bind(&s.input).MinWidth(160).Grow(1)
 			if input.Changed() {
 				s.stale = true
 			}
@@ -200,7 +200,7 @@ func (a *application) findView(c *ui.Context, f *fileWorkspace, d *editor.Docume
 		})
 		if s.replacing {
 			ui.Row(c).Wrap().Gap(6).Children(func() {
-				ui.TextInput(c, &s.with).Label("Replace with").MinWidth(160).Grow(1)
+				a.textInput(c, &s.with).Label("Replace with").MinWidth(160).Grow(1)
 				disabled := a.busy || s.running || s.version != d.Version() || len(s.matches) == 0 || a.hunkBusyRoot == f.root
 				ui.Button(c, "Replace match").Disabled(disabled).OnClick(func() { a.replaceFind(f, d, s, false) })
 				ui.Button(c, "Replace all in document").Disabled(disabled).OnClick(func() { a.replaceFind(f, d, s, true) })

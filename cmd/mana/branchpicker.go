@@ -179,19 +179,19 @@ func (a *application) branchPickerView(c *ui.Context) {
 	}
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
-		if back.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(back) {
 			b.open = false
 		}
 		back.Children(func() {
 			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Branch Picker").Children(func() {
-				in := ui.TextInput(c, &b.query).Label("Switch Branch").Placeholder("Find a branch, or type a name to create").AutoFocus()
+				in := a.textInput(c, &b.query).Label("Switch Branch").Placeholder("Find a branch, or type a name to create").AutoFocus()
 				if in.Changed() {
 					b.sel = 0
 				}
-				if in.Shortcut(0, ui.KeyDown) {
+				if a.defaultShortcut(in, "picker.next", 0, ui.KeyDown) {
 					b.sel = min(b.sel+1, n-1)
 				}
-				if in.Shortcut(0, ui.KeyUp) {
+				if a.defaultShortcut(in, "picker.previous", 0, ui.KeyUp) {
 					b.sel = max(b.sel-1, 0)
 				}
 				if in.Submitted() {

@@ -230,7 +230,7 @@ func (a *application) sshDialogView(c *ui.Context) {
 		ui.Text(c, "REMOTE SSH · Linux / macOS host").Bold()
 		ui.Text(c, "Use a trusted SSH config alias or ssh://user@host:port/path. Keys and ssh-agent are managed by OpenSSH.").FontSize(11).TextColor(muted)
 		ui.Row(c).Gap(8).Children(func() {
-			ui.TextInput(c, &a.sshURL).Label("SSH URL").Grow(1).Disabled(a.busy)
+			a.textInput(c, &a.sshURL).Label("SSH URL").Grow(1).Disabled(a.busy)
 			ui.Button(c, "Connect SSH project").Disabled(a.busy).OnClick(a.connectProject)
 			ui.Button(c, "Cancel SSH").OnClick(func() {
 				if a.sshCancel != nil {

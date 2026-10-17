@@ -8,6 +8,16 @@ This directory contains the runtime Go sources, assembly, embedded resources, mo
 
 Local changes:
 
+- `ui/handler.go` adds opt-in `HandleKeyFirst`, stored with the focused
+  element and invoked only for key presses before shortcut routing. False
+  preserves normal dispatch; disabled/inert elements are skipped, transition
+  snapshots drop the callback, and text/IME
+  and key releases still use `HandleInput`. MANA uses it for explicit
+  user keymaps so native list arrows cannot preempt a configured binding.
+  The app's document lock remains checked first. A regression first
+  reproduced native Right preempting an Explorer binding; tests cover
+  custom/native fallthrough, chord text suppression and locked buffers.
+
 - `plugins/terminal/internal/library` extracts its original download helper into
   `download.go` (`!mana_bundled`). The opt-in `mana_bundled` distribution profile
   reports a missing bundled library instead of linking the development HTTP

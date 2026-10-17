@@ -50,7 +50,7 @@ func (a *application) commands() []command {
 	}
 	doc := func() bool {
 		_, d := a.activeDocument()
-		return d != nil && !a.scmVisible && !a.settingsOpen && !a.tabTerminal && (a.selected == nil || a.showFiles)
+		return d != nil && !a.scmVisible && !a.settingsOpen && (a.keys == nil || !a.keys.open) && !a.tabTerminal && (a.selected == nil || a.showFiles)
 	}
 	session := func() bool { return a.selected != nil }
 	edited := func(id string) func() {
@@ -93,6 +93,7 @@ func (a *application) commands() []command {
 		}, nil},
 		{"file.autoSave", "Auto Save", "", func() { a.changePreference(func(p *settings.Prefs) { p.AutoSave = !p.AutoSave }) }, nil},
 		{"file.settings", "Open Settings", "CmdOrCtrl+,", a.openSettings, nil},
+		{"file.keybindings", "Open Keyboard Shortcuts", "", a.openKeybindings, nil},
 		{"file.close", "Close Tab", "CmdOrCtrl+W", func() {
 			if f, d := a.activeDocument(); d != nil {
 				a.closeFile(f, d)
@@ -138,8 +139,11 @@ func (a *application) commands() []command {
 			a.showFiles = true
 			a.showSearch = false
 			a.tabTerminal = false
-			a.settingsOpen = false
+			a.closePreferences()
 			a.scmVisible = false
+			if f := a.fileSpace(); f != nil {
+				f.focusTree = true
+			}
 		}, func() bool { return a.project != "" }},
 		{"view.search", "Search", "", a.openSearch, func() bool { return a.project != "" }},
 		{"view.scm", "Source Control", "Ctrl+Shift+G", a.openSCM, func() bool { return a.project != "" }},
@@ -259,6 +263,9 @@ func (a *application) commandShortcuts(frame ui.Element) {
 	}
 	for _, binding := range a.commandShortcutsCache {
 		cmd, stroke := binding.command, binding.stroke
+		if a.defaultKeyDisabled(cmd.id, stroke.Mods, stroke.Key) {
+			continue
+		}
 		if cmd.available != nil && !cmd.available() {
 			continue
 		}

@@ -91,6 +91,7 @@ type application struct {
 	reviews                  map[string]*reviewState
 	reviewRoot               string
 	terminalTransfers        []*terminalTransfer
+	keys                     *keyboardState
 	store                    *workspace.Store
 	sourceIndex              *sourcecontrol.Manager
 	sourceBusyScope          string
@@ -192,11 +193,12 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.21", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.22", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
+		a.startKeybindingsWatch()
 		a.applyPreferences()
 		a.win.OnFocus(func() { a.blurred = false })
-		a.win.OnBlur(func() { a.blurred = true; a.autoSaveAll() })
+		a.win.OnBlur(func() { a.blurred = true; a.resetKeys(); a.autoSaveAll() })
 		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 		for _, s := range a.sessions {
 			a.startMonitor(s)
@@ -215,6 +217,9 @@ func main() {
 		a.win.OnClosed(func() {
 			if a.stopSettings != nil {
 				a.stopSettings()
+			}
+			if a.keys != nil && a.keys.stop != nil {
+				a.keys.stop()
 			}
 			for _, f := range a.files {
 				f.close()
@@ -394,15 +399,7 @@ func (a *application) launch(s *sessionView, command []string) {
 		opts := terminal.Options{Dir: dir, Command: command, Scrollback: 2 << 20,
 			Font: terminalFont(prefs), Theme: theme.For(prefs.Theme, false).Terminal(), DarkTheme: theme.For(prefs.Theme, true).Terminal(), CopyOnSelect: copyOnSelect,
 			OnKey: func(mods ui.Modifiers, key ui.Key) bool {
-				if key == ui.KeyF && mods == ui.Cmd|ui.Shift {
-					a.post(a.openSearch)
-					return true
-				}
-				if key == ui.KeyP && (mods == ui.Cmd || mods == ui.Ctrl) {
-					a.post(a.openQuick)
-					return true
-				}
-				return false
+				return a.terminalKey(s, gen, mods, key)
 			},
 			OpenLink: func(link string) bool {
 				return a.remoteTerminalLink(s.data.Dir, link)
@@ -585,19 +582,20 @@ func demoAgent(args []string) error {
 func (a *application) view(c *ui.Context) {
 	a.services = c.Services()
 	a.applyPalette(c)
+	a.ensureKeys().focus = placeNone
 	a.autoSaveTick()
 	frame := ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13)
 	a.commandShortcuts(frame)
-	if frame.OverlayShortcut(ui.Cmd, ui.KeyP) || frame.OverlayShortcut(ui.Ctrl, ui.KeyP) {
+	if a.defaultOverlay(frame, "go.quickOpen", ui.Cmd, ui.KeyP) || a.defaultOverlay(frame, "go.quickOpen", ui.Ctrl, ui.KeyP) {
 		a.openQuick()
 	}
-	if frame.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyF) {
+	if !a.defaultKeyDisabled("edit.findInFiles", ui.Cmd|ui.Shift, ui.KeyF) && frame.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyF) {
 		a.openSearch()
 	}
-	if frame.OverlayShortcut(ui.Cmd|ui.Shift, ui.KeyP) || frame.OverlayShortcut(ui.Ctrl|ui.Shift, ui.KeyP) {
+	if a.defaultOverlay(frame, "go.commands", ui.Cmd|ui.Shift, ui.KeyP) || a.defaultOverlay(frame, "go.commands", ui.Ctrl|ui.Shift, ui.KeyP) {
 		a.openCommands()
 	}
-	if frame.OverlayShortcut(ui.Cmd, ui.KeyComma) {
+	if !a.defaultKeyDisabled("file.settings", ui.Cmd, ui.KeyComma) && frame.OverlayShortcut(ui.Cmd, ui.KeyComma) {
 		a.openSettings()
 	}
 	frame.Children(func() {
@@ -624,6 +622,10 @@ func (a *application) view(c *ui.Context) {
 			ui.Column(c).Grow(1).MinWidth(0).Padding(18).Gap(12).Children(func() {
 				if a.settingsOpen {
 					a.settingsView(c)
+					return
+				}
+				if a.keys.open {
+					a.keybindingsView(c)
 					return
 				}
 				a.sshDialogView(c)
@@ -695,7 +697,10 @@ func (a *application) view(c *ui.Context) {
 				}
 				box.Children(func() {
 					if s.term != nil {
-						terminal.View(c, s.term).Fill()
+						view := terminal.View(c, s.term).Fill()
+						if view.Focused() {
+							a.keys.focus = placeTerminal
+						}
 					} else {
 						ui.Column(c).Fill().Center().Children(func() { ui.Text(c, "Run your agent here. Background bells light up its session.").TextColor(muted) })
 					}
@@ -703,9 +708,12 @@ func (a *application) view(c *ui.Context) {
 			})
 		})
 		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
+			if len(a.keys.chord) > 0 {
+				ui.Text(c, "Waiting for next shortcut key…").FontSize(11).TextColor(accent)
+			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.21  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.22  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -714,6 +722,7 @@ func (a *application) view(c *ui.Context) {
 	a.recentPickerView(c)
 	a.branchPickerView(c)
 	a.reviewCommentsView(c)
+	a.windowKeys(c)
 }
 func (a *application) sidebar(c *ui.Context) {
 	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {
@@ -775,7 +784,7 @@ func (a *application) sidebar(c *ui.Context) {
 				}
 			})
 		})
-		ui.TextInput(c, &a.name).Placeholder("Task name")
+		a.textInput(c, &a.name).Placeholder("Task name")
 		ui.PrimaryButton(c, "New isolated session").Disabled(a.busy || !a.sessionFolderAvailable()).OnClick(a.create)
 		if a.project != "" && !a.sessionFolderAvailable() {
 			ui.Text(c, "Files and search are available.\nIsolated sessions need a Git repository with an initial commit.").FontSize(11).TextColor(muted)

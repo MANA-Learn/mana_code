@@ -84,7 +84,7 @@ func (a *application) openSCM() {
 		return
 	}
 	a.scmVisible = true
-	a.settingsOpen = false
+	a.closePreferences()
 	a.tabTerminal = false
 	a.showSearch = false
 	f.sourceControl().stale = true

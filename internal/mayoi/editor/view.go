@@ -61,7 +61,10 @@ func (d *Document) View(c *ui.Context) {
 		} else {
 			area.NoWrap()
 		}
-		area.ReadOnly(d.locked() || d.vimEnabled && d.vim.mode != vimInsert)
+		area.ReadOnly(d.locked() || d.vimEnabled && d.vim.mode != vimInsert || d.keysBlocked != nil && d.keysBlocked())
+		if d.keyRoute != nil {
+			area.HandleKeyFirst(func(ev ui.InputEvent) bool { return !d.locked() && d.keyRoute(d, ev) })
+		}
 		area.HandleInput(func(ev ui.InputEvent) bool {
 			if d.locked() {
 				// The lock can change between frames. Consume editing events before
@@ -73,6 +76,9 @@ func (d *Document) View(c *ui.Context) {
 					return ev.Text != "copy" && ev.Text != "selectAll"
 				}
 				return false
+			}
+			if d.keyRoute != nil && d.keyRoute(d, ev) {
+				return true
 			}
 			if d.vimEnabled && d.vimEngine.vimKey(d.editor, ev) {
 				return true

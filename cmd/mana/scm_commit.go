@@ -25,8 +25,8 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 		g.undoCommitPreview = nil
 	}
 	ui.Column(c).Padding(8).Gap(6).Children(func() {
-		box := ui.TextArea(c.Key(f.root+":scm-commit-message"), &g.message).Label("Commit Message").Placeholder("Commit staged changes…").MinHeight(52).MaxHeight(120).FontSize(12).Disabled(a.busy)
-		if allowed && strings.TrimSpace(g.message) != "" && box.Shortcut(ui.Cmd, ui.KeyEnter) {
+		box := a.textArea(c.Key(f.root+":scm-commit-message"), &g.message).Label("Commit Message").Placeholder("Commit staged changes…").MinHeight(52).MaxHeight(120).FontSize(12).Disabled(a.busy)
+		if allowed && strings.TrimSpace(g.message) != "" && a.defaultShortcut(box, "git.commit", ui.Cmd, ui.KeyEnter) {
 			a.prepareSourceCommit(f, false)
 		}
 		ui.Row(c).Wrap().Gap(6).Children(func() {

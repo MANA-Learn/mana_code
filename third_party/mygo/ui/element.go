@@ -297,6 +297,7 @@ type node struct {
 	// Input the element takes itself (HandleInput), and where the caret of
 	// the text it takes is (TextCaret).
 	inputFn    func(InputEvent) bool
+	keyFirstFn func(InputEvent) bool // MANA: explicit custom keymap before registered shortcuts.
 	textClient TextInputClient
 	caret      Rect
 	takesText  bool

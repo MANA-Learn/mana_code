@@ -292,7 +292,7 @@ func (a *application) filePromptView(c *ui.Context) {
 	}
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(0.9))
-		if !a.busy && back.OverlayShortcut(0, ui.KeyEscape) {
+		if !a.busy && a.escapeOverlay(back) {
 			a.filePrompt = nil
 		}
 		back.Children(func() {
@@ -307,7 +307,7 @@ func (a *application) filePromptView(c *ui.Context) {
 					ui.Text(c, text).TextColor(amber)
 					ui.Text(c, "Affected buffers must be saved or discarded; stop all external writers before confirming.").FontSize(11)
 				} else {
-					input := ui.TextInput(c, &p.value).Label("Workspace-relative path").AutoFocus().Disabled(a.busy)
+					input := a.textInput(c, &p.value).Label("Workspace-relative path").AutoFocus().Disabled(a.busy)
 					if input.Submitted() {
 						a.runFileAction(p)
 					}

@@ -23,7 +23,7 @@
 | `file.saveAll` | Save All | 已接入，继续验证 |
 | `file.autoSave` | Auto Save | 已接入，继续验证 |
 | `file.settings` | Open Settings | 已接入，继续验证 |
-| `file.keybindings` | Open Keyboard Shortcuts | 待迁移 |
+| `file.keybindings` | Open Keyboard Shortcuts | 已接入：原生 JSONC 面板、组合键/布尔 when/覆盖/移除、热加载与焦点路由；完整宏/参数动作继续迁移 |
 | `file.copyPath` | Copy Path of Active File | 已接入，继续验证 |
 | `file.copyRelativePath` | Copy Relative Path of Active File | 已接入，继续验证 |
 | `file.close` | Close Tab | 已接入，继续验证 |

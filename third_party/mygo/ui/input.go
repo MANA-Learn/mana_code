@@ -611,6 +611,13 @@ func (rt *engine) keyDownPhysical(mods Modifiers, key, physical Key, repeat bool
 	if key == KeyEscape && mods == 0 && rt.dragCancel() {
 		return true
 	}
+	if s := rt.states[rt.focused]; s != nil && s.keyFirst != nil && s.flags&(flagDisabled|flagInert) == 0 && rt.windowFocus() {
+		if s.keyFirst(InputEvent{Kind: InputKeyDown, Key: key, PhysicalKey: physical, Mods: mods, Repeat: repeat, Time: rt.now()}) {
+			rt.blinkStart = rt.now()
+			rt.requestFrame()
+			return true
+		}
+	}
 	if h := rt.focusHandler(); h != nil && !rt.claimed(k) && rt.deliver(h, InputEvent{Kind: InputKeyDown, Key: key, PhysicalKey: physical, Mods: mods, Repeat: repeat}) {
 		rt.blinkStart = rt.now()
 		return true

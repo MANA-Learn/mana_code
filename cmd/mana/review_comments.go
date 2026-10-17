@@ -43,7 +43,7 @@ type reviewAnchor struct {
 }
 
 func (a *application) commentReviewView() *sessionView {
-	if a.settingsOpen || a.tabTerminal || a.showSearch {
+	if a.settingsOpen || a.keys != nil && a.keys.open || a.tabTerminal || a.showSearch {
 		return nil
 	}
 	if a.scmVisible {

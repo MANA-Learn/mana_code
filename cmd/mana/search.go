@@ -32,6 +32,7 @@ type searchState struct {
 }
 
 func (a *application) openSearch() {
+	a.closePreferences()
 	a.scmVisible = false
 	f := a.fileSpace()
 	if f == nil {
@@ -162,7 +163,7 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 	ui.Column(c.Key("search:" + f.root)).Width(320).Background(panel).Padding(8).Gap(8).Children(func() {
 		ui.Text(c, "SEARCH").Bold()
 		ui.Text(c, "Current workspace · includes unsaved buffers").FontSize(10).TextColor(muted)
-		in := ui.TextInput(c, &s.options.Query).Label("Search workspace").Placeholder("Search text").Bind(&s.input)
+		in := a.textInput(c, &s.options.Query).Label("Search workspace").Placeholder("Search text").Bind(&s.input)
 		if in.Submitted() {
 			a.scheduleSearch(f)
 		}
@@ -171,8 +172,8 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 			ui.Checkbox(c, &s.options.WholeWord, "Word")
 			ui.Checkbox(c, &s.options.Regex, "Regex")
 		})
-		ui.TextInput(c, &s.options.Include).Label("Include files").Placeholder("Include: *.go, src/**")
-		ui.TextInput(c, &s.options.Exclude).Label("Exclude files").Placeholder("Exclude: *_test.go")
+		a.textInput(c, &s.options.Include).Label("Include files").Placeholder("Include: *.go, src/**")
+		a.textInput(c, &s.options.Exclude).Label("Exclude files").Placeholder("Exclude: *_test.go")
 		ui.Button(c, "Refresh search").OnClick(func() { a.scheduleSearch(f) })
 		var versions strings.Builder
 		for _, d := range f.docs {

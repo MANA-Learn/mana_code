@@ -727,6 +727,7 @@ func ghostOf(e *node) *node {
 	*g = *e
 	st := *e.st
 	st.trec = nil
+	st.keyFirst = nil
 	g.st = &st
 	g.parent, g.first, g.last, g.next, g.nchild = nil, nil, nil, nil, 0
 	g.shadows, g.cols, g.rows, g.frags = slices.Clone(e.shadows), slices.Clone(e.cols), slices.Clone(e.rows), slices.Clone(e.frags)
@@ -734,6 +735,7 @@ func ghostOf(e *node) *node {
 	g.activeDescendant, g.nameFrom, g.field, g.form = nil, nil, nil, nil
 	g.followX, g.colFit, g.gridFit = nil, nil, nil
 	g.inputFn, g.ghosts = nil, false
+	g.keyFirstFn = nil
 	g.poseSet = false // it keeps the pose it had
 	g.tl, g.nmeasure, g.leafOK = nil, 0, false
 	g.flags = g.flags&^(flagModal|flagPage|flagFocusTarget) | flagInert

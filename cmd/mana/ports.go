@@ -122,7 +122,7 @@ func (a *application) portPromptView(c *ui.Context) {
 	}
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
-		if back.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(back) {
 			a.portPrompt = nil
 		}
 		back.Children(func() {
@@ -130,7 +130,7 @@ func (a *application) portPromptView(c *ui.Context) {
 				ui.Text(c, "Forward a Port").FontSize(20).Bold()
 				ui.Text(c, "Remote host: "+p.host).TextColor(muted).SingleLine()
 				ui.Text(c, "Local access listens on 127.0.0.1. If that port is occupied, a free port is chosen.").FontSize(11).TextColor(muted)
-				in := ui.TextInput(c, &p.value).Label("Remote port").Placeholder("3000").AutoFocus()
+				in := a.textInput(c, &p.value).Label("Remote port").Placeholder("3000").AutoFocus()
 				if in.Submitted() {
 					confirm()
 				}

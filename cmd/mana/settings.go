@@ -113,6 +113,9 @@ func terminalFont(p settings.Prefs) terminal.Font {
 
 func (a *application) openSettings() {
 	a.ensureSettings()
+	if a.keys != nil {
+		a.keys.open = false
+	}
 	a.settingsDraft = a.settings.Prefs
 	a.settingsOpen = true
 }
@@ -137,6 +140,7 @@ func (a *application) settingsView(c *ui.Context) {
 	ui.Column(c).Fill().Gap(14).Children(func() {
 		ui.Row(c).Gap(10).Children(func() {
 			ui.Text(c, "Settings").FontSize(23).Bold().Grow(1)
+			ui.Button(c, "Keyboard shortcuts").OnClick(a.openKeybindings)
 			ui.Button(c, "Apply settings").OnClick(a.saveSettings)
 			ui.Button(c, "Close settings").OnClick(func() { a.settingsOpen = false })
 		})
@@ -155,21 +159,21 @@ func (a *application) settingsView(c *ui.Context) {
 				})
 				ui.Checkbox(c, &p.ReduceMotion, "Reduce motion (pause Matrix rain)")
 				ui.Text(c, "EDITOR").Bold()
-				ui.TextInput(c, &p.FontFamily).Label("Editor font family")
+				a.textInput(c, &p.FontFamily).Label("Editor font family")
 				numberSetting(c, "Editor font size", &p.FontSize, 9, 28, 1)
 				numberSetting(c, "Line height", &p.LineHeight, 1, 3, 0.1)
 				weight := float32(p.FontWeight)
 				numberSetting(c, "Font weight", &weight, 100, 900, 100)
 				p.FontWeight = int(weight)
 				features := strings.Join(p.FontFeatures, ",")
-				if ui.TextInput(c, &features).Label("Font features (e.g. calt=0,ss01)").Changed() {
+				if a.textInput(c, &features).Label("Font features (e.g. calt=0,ss01)").Changed() {
 					p.FontFeatures = strings.Split(features, ",")
 				}
 				ui.Checkbox(c, &p.WordWrap, "Word wrap")
 				ui.Checkbox(c, &p.AutoSave, "Auto save (only conflict-free buffers)")
 				ui.Checkbox(c, &p.Vim, "Vim mode")
 				ui.Text(c, "TERMINAL").Bold()
-				ui.TextInput(c, &p.TerminalFontFamily).Label("Terminal font family (empty follows editor)")
+				a.textInput(c, &p.TerminalFontFamily).Label("Terminal font family (empty follows editor)")
 				numberSetting(c, "Terminal font size (0 follows editor)", &p.TerminalFontSize, 0, 28, 1)
 				ui.Checkbox(c, &p.TerminalCopyOnSelect, "Copy terminal selection to clipboard")
 				ui.Text(c, "Review layout").Bold()

@@ -4002,6 +4002,17 @@ func (_handle Element) HandleInput(fn func(ev InputEvent) bool) Element {
 	return wrapElement(_node.HandleInput(fn))
 }
 
+// HandleKeyFirst gives the focused element's explicit keymap priority over
+// registered shortcuts. It sees only key presses; false preserves routing.
+// MANA extension; text and releases continue through HandleInput.
+func (_handle Element) HandleKeyFirst(fn func(ev InputEvent) bool) Element {
+	_node := _handle.node()
+	if _node == nil {
+		return Element{}
+	}
+	return wrapElement(_node.HandleKeyFirst(fn))
+}
+
 // HandleTextInput connects an element to the system's text-input services.
 // Pair it with HandleInput for keys, pointer selection and Edit-menu commands,
 // and Draw for rendering. It adds focus and the text cursor without creating

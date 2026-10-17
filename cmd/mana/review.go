@@ -161,7 +161,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 		headerWidth := max(float32(200), frame.Bounds().W)
 		half := (width - 16) / 2
 		frame.Children(func() {
-			ui.List(c, &s.reviewList, len(rows), func(i int) {
+			list := ui.List(c, &s.reviewList, len(rows), func(i int) {
 				r := rows[i]
 				file := model.Files[r.File]
 				if r.Kind == "file" {
@@ -214,20 +214,21 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 					a.inlineReviewNotes(c, s, file, r)
 				})
 			}).Width(width).FillHeight().Focusable()
+			a.takeKeys(list, placeDiff)
 		})
 		if s.reviewList.Focused(c) {
 			for _, m := range []ui.Modifiers{0, ui.Shift} {
-				if pane.Shortcut(m, ui.KeyDown) {
+				if !a.defaultKeyDisabled("review.selectNext", m, ui.KeyDown) && pane.Shortcut(m, ui.KeyDown) {
 					moveReviewSelection(s, 1, m == ui.Shift)
 				}
-				if pane.Shortcut(m, ui.KeyUp) {
+				if !a.defaultKeyDisabled("review.selectPrevious", m, ui.KeyUp) && pane.Shortcut(m, ui.KeyUp) {
 					moveReviewSelection(s, -1, m == ui.Shift)
 				}
 			}
-			if pane.Shortcut(0, ui.KeyC) {
+			if !a.defaultKeyDisabled("review.comment", 0, ui.KeyC) && pane.Shortcut(0, ui.KeyC) {
 				a.addReviewComment()
 			}
-			if pane.Shortcut(ui.Cmd, ui.KeyC) || pane.Shortcut(ui.Ctrl, ui.KeyC) {
+			if a.defaultShortcut(pane, "review.copyExcerpt", ui.Cmd, ui.KeyC) || a.defaultShortcut(pane, "review.copyExcerpt", ui.Ctrl, ui.KeyC) {
 				a.copyReviewExcerpt()
 			}
 		}

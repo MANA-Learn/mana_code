@@ -75,19 +75,19 @@ func (a *application) commandView(c *ui.Context) {
 	}
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(0.9))
-		if back.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(back) {
 			a.closeQuick()
 		}
 		back.Children(func() {
 			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Background(panel).Border(1, a.pal.Border).Radius(10).Padding(12).Gap(8).Role(ui.RoleDialog).Label("Command Palette").Children(func() {
-				input := ui.TextInput(c, &a.quickQuery).Label("Command Palette").Placeholder("> Run a command by name").AutoFocus()
+				input := a.textInput(c, &a.quickQuery).Label("Command Palette").Placeholder("> Run a command by name").AutoFocus()
 				if input.Changed() {
 					a.quickSelection = 0
 				}
-				if input.Shortcut(0, ui.KeyDown) {
+				if a.defaultShortcut(input, "picker.next", 0, ui.KeyDown) {
 					a.quickSelection = min(a.quickSelection+1, len(results)-1)
 				}
-				if input.Shortcut(0, ui.KeyUp) {
+				if a.defaultShortcut(input, "picker.previous", 0, ui.KeyUp) {
 					a.quickSelection = max(a.quickSelection-1, 0)
 				}
 				if input.Submitted() {
@@ -107,7 +107,7 @@ func (a *application) commandView(c *ui.Context) {
 							}
 							row.Children(func() {
 								ui.Text(c, title).SingleLine().Grow(1)
-								ui.Text(c, strings.Join(accelCaps(cmd.accel, runtime.GOOS == "darwin"), " ")).FontSize(11).TextColor(muted)
+								ui.Text(c, strings.Join(accelCaps(a.shortcutLabel(cmd), runtime.GOOS == "darwin"), " ")).FontSize(11).TextColor(muted)
 							})
 						}
 						if len(results) == 0 {

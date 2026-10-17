@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Document exposes the extracted Mayoi editing core to the MANA shell.
@@ -26,6 +27,8 @@ type Document struct {
 	reviewHints               []ReviewHint
 	onReviewHint              func(string)
 	onAddReview               func()
+	keyRoute                  func(*Document, ui.InputEvent) bool
+	keysBlocked               func() bool
 }
 
 // ReviewHint is supplied by the application; rendering never scans files.
@@ -47,6 +50,21 @@ type SaveRequest struct {
 }
 
 func (d *Document) SetReadOnly(value bool) { d.readOnly = value }
+
+func (d *Document) SetKeyRouting(route func(*Document, ui.InputEvent) bool, blocked func() bool) {
+	d.keyRoute, d.keysBlocked = route, blocked
+}
+func (d *Document) Focused(c *ui.Context) bool { return d.vscroll.Focused(c) }
+func (d *Document) ReadOnly() bool             { return d.locked() }
+func (d *Document) InsertText(text string) bool {
+	if d.locked() || text == "" {
+		return false
+	}
+	lo, hi := min(d.sel[0], d.sel[1]), max(d.sel[0], d.sel[1])
+	at := lo + utf8.RuneCountInString(text)
+	d.edit([2]int{at, at}, textEdit{lo, hi, text})
+	return true
+}
 
 func DefaultFont() string { return codeFont() }
 func (d *Document) Configure(p settings.Prefs, pal *theme.Palette) {

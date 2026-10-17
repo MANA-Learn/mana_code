@@ -1,3 +1,8 @@
+// Copyright (c) 2026 chencheng <sorrycc@gmail.com>
+// SPDX-License-Identifier: MIT
+// File-tree name selection, directory toggle and Enter flow adapted from
+// Mayoi cmd/mayoi/sidebar.go at 119343b4458453c0a52f9bce8238fc5903cd9eff.
+// MANA retains per-workspace buffers, async IO and guarded saves.
 package main
 
 import (
@@ -17,6 +22,8 @@ type fileWorkspace struct {
 	root            string
 	tree            *tree.Tree
 	outline         ui.OutlineState[string]
+	treeRow         int
+	focusTree       bool
 	docs            []*editor.Document
 	active          *editor.Document
 	pendingClose    *editor.Document
@@ -51,7 +58,7 @@ func (a *application) fileSpace() *fileWorkspace {
 	if f := a.files[root]; f != nil {
 		return f
 	}
-	f := &fileWorkspace{root: root, opening: map[string]bool{}, checking: map[*editor.Document]bool{}, checkAgain: map[*editor.Document]bool{}, stale: true}
+	f := &fileWorkspace{root: root, treeRow: -1, opening: map[string]bool{}, checking: map[*editor.Document]bool{}, checkAgain: map[*editor.Document]bool{}, stale: true}
 	f.tree = tree.NewTree(root, a.post)
 	f.tree.OnChange = func(changed, removed []string) {
 		if f.scm != nil {
@@ -128,6 +135,7 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 		a.status = "Wait for the SCM index operation to finish."
 		return
 	}
+	a.closePreferences()
 	a.scmVisible = false
 	for _, d := range f.docs {
 		if d.Path() == path {
@@ -305,16 +313,42 @@ func (a *application) fileView(c *ui.Context) {
 						return kids
 					}
 					clicked := ""
-					ui.Outline(c, &f.outline, f.tree.Children(f.root), children, func(path string) {
+					f.outline.List.Selected = &f.treeRow
+					outline := ui.Outline(c, &f.outline, f.tree.Children(f.root), children, func(path string) {
 						row := ui.Row(c).Height(24).Grow(1).AlignItems(ui.Center)
-						if row.Clicked() && !f.tree.IsDir(path) {
+						if row.Clicked() {
 							clicked = path
 						}
 						row.Children(func() { ui.Text(c, filepath.Base(path)).SingleLine().FontSize(12) })
 						row.ContextMenu(func(m *ui.Menu) { a.fileMenu(m, f, path) })
-					}).Grow(1)
+					}).Grow(1).Label("Files tree")
+					a.takeKeys(outline, placeExplorer)
+					if f.focusTree && f.outline.List.Focus(c) {
+						f.focusTree = false
+					}
+					if outline.Submitted() && f.treeRow >= 0 && f.treeRow < f.outline.Rows() {
+						path := f.outline.Item(f.treeRow)
+						if !f.tree.IsDir(path) {
+							clicked = path
+						}
+					}
 					if clicked != "" {
-						a.openFile(f, clicked)
+						for i := range f.outline.Rows() {
+							if f.outline.Item(i) == clicked {
+								f.treeRow = i
+								break
+							}
+						}
+						if f.tree.IsDir(clicked) {
+							if f.outline.Open.Has(clicked) {
+								f.outline.Open.Remove(clicked)
+							} else {
+								f.outline.Open.Add(clicked)
+								f.tree.Load(clicked)
+							}
+						} else {
+							a.openFile(f, clicked)
+						}
 					}
 				})
 			}
@@ -349,7 +383,7 @@ func (a *application) fileView(c *ui.Context) {
 					return
 				}
 				tools := ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center)
-				if tools.OverlayShortcut(ui.Cmd, ui.KeyS) || tools.OverlayShortcut(ui.Ctrl, ui.KeyS) {
+				if a.defaultOverlay(tools, "file.save", ui.Cmd, ui.KeyS) || a.defaultOverlay(tools, "file.save", ui.Ctrl, ui.KeyS) {
 					a.saveFile(f, d)
 				}
 				tools.Children(func() {
@@ -379,22 +413,27 @@ func (a *application) fileView(c *ui.Context) {
 				d.SetVim(a.vimEnabled)
 				d.Configure(a.settings.Prefs, a.pal)
 				a.editorReviewHints(f, d)
-				if (runtime.GOOS == "darwin" || !d.VimOwnsControlKeys()) && editorPane.Shortcut(ui.Cmd, ui.KeyF) {
+				if len(a.keys.mapping.Bindings) > 0 {
+					d.SetKeyRouting(a.keys.documentInput, a.keys.blocked)
+				} else {
+					d.SetKeyRouting(nil, nil)
+				}
+				if !a.defaultKeyDisabled("edit.find", ui.Cmd, ui.KeyF) && (runtime.GOOS == "darwin" || !d.VimOwnsControlKeys()) && editorPane.Shortcut(ui.Cmd, ui.KeyF) {
 					a.openFind(false)
 				}
-				if runtime.GOOS != "darwin" && editorPane.Shortcut(ui.Cmd, ui.KeyH) || runtime.GOOS == "darwin" && editorPane.Shortcut(ui.Cmd|ui.Alt, ui.KeyF) {
+				if runtime.GOOS != "darwin" && !a.defaultKeyDisabled("edit.replace", ui.Cmd, ui.KeyH) && editorPane.Shortcut(ui.Cmd, ui.KeyH) || runtime.GOOS == "darwin" && !a.defaultKeyDisabled("edit.replace", ui.Cmd|ui.Alt, ui.KeyF) && editorPane.Shortcut(ui.Cmd|ui.Alt, ui.KeyF) {
 					a.openFind(true)
 				}
-				if editorPane.Shortcut(0, ui.KeyF3) {
+				if !a.defaultKeyDisabled("edit.findNext", 0, ui.KeyF3) && editorPane.Shortcut(0, ui.KeyF3) {
 					a.stepFind(f, d, f.finder(d), 1)
 				}
-				if editorPane.Shortcut(ui.Shift, ui.KeyF3) {
+				if !a.defaultKeyDisabled("edit.findPrev", ui.Shift, ui.KeyF3) && editorPane.Shortcut(ui.Shift, ui.KeyF3) {
 					a.stepFind(f, d, f.finder(d), -1)
 				}
-				if runtime.GOOS == "darwin" && editorPane.Shortcut(ui.Cmd, ui.KeyG) {
+				if runtime.GOOS == "darwin" && !a.defaultKeyDisabled("edit.findNext", ui.Cmd, ui.KeyG) && editorPane.Shortcut(ui.Cmd, ui.KeyG) {
 					a.stepFind(f, d, f.finder(d), 1)
 				}
-				if runtime.GOOS == "darwin" && editorPane.Shortcut(ui.Cmd|ui.Shift, ui.KeyG) {
+				if runtime.GOOS == "darwin" && !a.defaultKeyDisabled("edit.findPrev", ui.Cmd|ui.Shift, ui.KeyG) && editorPane.Shortcut(ui.Cmd|ui.Shift, ui.KeyG) {
 					a.stepFind(f, d, f.finder(d), -1)
 				}
 				a.findView(c, f, d)
@@ -406,6 +445,9 @@ func (a *application) fileView(c *ui.Context) {
 					})
 				} else {
 					d.View(c)
+				}
+				if d.Focused(c) {
+					a.keys.focus = placeEditor
 				}
 				ui.Text(c, d.Status()+"  "+d.VimLabel()).FontSize(10).TextColor(muted)
 			})
@@ -467,20 +509,20 @@ func (a *application) quickView(c *ui.Context) {
 	}
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(0.9))
-		if back.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(back) {
 			a.closeQuick()
 		}
 		back.Children(func() {
 			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Quick Open").Children(func() {
 				ui.Text(c, "QUICK OPEN · "+filepath.Base(f.root)).Bold()
-				in := ui.TextInput(c, &a.quickQuery).Label("Quick Open").Placeholder("File name · :line:column").AutoFocus()
+				in := a.textInput(c, &a.quickQuery).Label("Quick Open").Placeholder("File name · :line:column").AutoFocus()
 				if in.Changed() {
 					a.quickSelection = 0
 				}
-				if in.Shortcut(0, ui.KeyDown) {
+				if a.defaultShortcut(in, "picker.next", 0, ui.KeyDown) {
 					a.quickSelection = min(a.quickSelection+1, len(results)-1)
 				}
-				if in.Shortcut(0, ui.KeyUp) {
+				if a.defaultShortcut(in, "picker.previous", 0, ui.KeyUp) {
 					a.quickSelection = max(a.quickSelection-1, 0)
 				}
 				if in.Submitted() {

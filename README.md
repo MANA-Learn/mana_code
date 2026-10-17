@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.21 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim 和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.22 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,12 +22,13 @@
 
 ## 当前已实现
 
-| 能力 | 0.21 状态 |
+| 能力 | 0.22 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
 | Ghostty 终端 | 运行 CLI 或 shell，支持展开与收起 |
 | 终端剪贴板 | 原生截图粘贴协议、读取允许/拒绝、粘贴状态；SSH 本地文件/PNG 上传后粘贴远端路径，可取消 |
+| 快捷键配置 | JSONC、多段组合键、布尔 when、覆盖/移除默认键、已接入命令及 VS Code 别名、type 参数与外部热加载 |
 | 一键启动 agent | Claude Code、Codex、自定义命令；保存配置和会话选择 |
 | 后台提醒 | bell / OSC 通知点亮项目和会话，手动标记已处理 |
 | 会话 diff | 行内与左右对照只读视图，展示相对会话起点的改动 |
@@ -56,6 +57,23 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.22 快捷键配置与焦点路由
+
+- Settings → Keyboard shortcuts，或命令面板 Open Keyboard Shortcuts 打开 JSONC 面板；Apply keybindings 原子保存到设置旁的 keybindings.json。注释和尾逗号保留，配置面板使用原生编辑键，避免自定义字符键妨碍修改规则。
+- 支持多段组合键和 `when` 布尔条件，如 `editorTextFocus`、`textInputFocus`、`terminalFocus`、`filesExplorerFocus`、`editorHasSelection`、`editorReadonly`、`isMac/isWindows/isLinux`。未完成的组合键显示等待提示，错误续键丢弃后正常输入恢复。
+- 命令使用当前已接入的 MANA/Mayoi ID 或支持的 VS Code 别名；`-command` 移除默认快捷键，后面的规则优先。`type` 的 `args.text` 可插入编辑器选区或发送给当前终端。完整 runCommands 宏、通用 vscode.open/文件参数动作继续迁移。
+- 编辑器、搜索/快速打开等输入框、文件树、diff 和 Ghostty 终端分别路由；组合键不会输入正文、查询或 PTY。排队的编辑不跨文档/项目，终端命令不跨进程 generation，文件/Git 锁仍优先。
+- 外部保存自动热加载；坏规则保留上一份有效配置，Apply 前发现外部修改时要求先 Reload。见 [0.22 验证记录](docs/validation-0.22.md)。
+
+```jsonc
+[
+  { "key": "ctrl+k s", "command": "file.save", "when": "editorTextFocus" },
+  { "key": "ctrl+. r", "command": "review.open" },
+]
+```
+
+![快捷键 JSONC 配置面板](docs/images/prototype-0.22-keybindings.png)
 
 ## 0.21 终端剪贴板与远程截图
 
@@ -187,13 +205,13 @@
 
 ## 平台与体积
 
-0.21 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.22 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.183 MB | 原生 smoke、完整回归与 VT/SSH 针对性测试通过 |
-| macOS | Apple Silicon | 约 17.695 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 18.868 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 19.262 MB | 原生 smoke、完整应用回归与 VT/SSH 测试通过 |
+| macOS | Apple Silicon | 约 17.781 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 18.946 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 

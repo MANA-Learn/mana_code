@@ -93,6 +93,15 @@ func (e *node) HandleInput(fn func(ev InputEvent) bool) *node {
 	return e
 }
 
+// HandleKeyFirst gives the focused element's explicit keymap the first
+// chance at key presses, before registered shortcuts. Only InputKeyDown
+// is delivered; returning false preserves the normal routing order.
+// MANA addition. HandleInput remains responsible for text and key releases.
+func (e *node) HandleKeyFirst(fn func(ev InputEvent) bool) *node {
+	e.keyFirstFn = fn
+	return e
+}
+
 // TextCaret has the element take text from the system's input methods
 // while it has the keyboard focus, with their composition at r, the caret,
 // relative to the element's box: candidate windows show there. Its

@@ -21,7 +21,7 @@ func (a *application) reviewCommentsView(c *ui.Context) {
 	r := a.reviewSpace(root)
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
-		if back.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(back) {
 			a.closeReviewComments()
 		}
 		back.Children(func() {
@@ -58,8 +58,8 @@ func (a *application) reviewCommentsView(c *ui.Context) {
 				if n := r.draft; n != nil {
 					ui.Text(c, n.Path+" · "+n.Where()).Bold().SingleLine()
 					ui.Scroll(c).MaxHeight(70).Children(func() { ui.Text(c, strings.Join(n.Snippet, "\n")).Font(reviewFont()).FontSize(11).Selectable() })
-					field := ui.TextArea(c.Key(n.ID+":draft"), &r.text).Label("Review comment text").Placeholder("Describe what the agent should change…").MinHeight(76).MaxHeight(180).AutoFocus().Disabled(a.busy)
-					if field.Shortcut(ui.Cmd, ui.KeyEnter) || field.Shortcut(ui.Ctrl, ui.KeyEnter) {
+					field := a.textArea(c.Key(n.ID+":draft"), &r.text).Label("Review comment text").Placeholder("Describe what the agent should change…").MinHeight(76).MaxHeight(180).AutoFocus().Disabled(a.busy)
+					if a.defaultShortcut(field, "review.save", ui.Cmd, ui.KeyEnter) || a.defaultShortcut(field, "review.save", ui.Ctrl, ui.KeyEnter) {
 						a.saveReviewDraft(root)
 					}
 					ui.Row(c).Wrap().Gap(8).Children(func() {

@@ -75,19 +75,19 @@ func (a *application) recentPickerView(c *ui.Context) {
 	}
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
-		if back.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(back) {
 			r.open = false
 		}
 		back.Children(func() {
 			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Open Recent").Children(func() {
-				in := ui.TextInput(c, &r.query).Label("Open Recent").Placeholder("Find a recent folder").AutoFocus()
+				in := a.textInput(c, &r.query).Label("Open Recent").Placeholder("Find a recent folder").AutoFocus()
 				if in.Changed() {
 					r.sel = 0
 				}
-				if in.Shortcut(0, ui.KeyDown) {
+				if a.defaultShortcut(in, "picker.next", 0, ui.KeyDown) {
 					r.sel = min(r.sel+1, len(results)-1)
 				}
-				if in.Shortcut(0, ui.KeyUp) {
+				if a.defaultShortcut(in, "picker.previous", 0, ui.KeyUp) {
 					r.sel = max(r.sel-1, 0)
 				}
 				if in.Submitted() {

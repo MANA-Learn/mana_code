@@ -4,6 +4,18 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.22 快捷键配置与焦点路由
+
+固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。继续复用已导入 `internal/keymap` 的 JSONC、按键/组合键、when、Lookup/Removal/Last/Watch。新 `cmd/mana/keybindings.go` / `keybindings_settings.go` 改编原 `cmd/mayoi/keymap.go` keyPlace、takeKeys/keyInput/keyStroke/windowKeys、whenContext、commandNames 与 load/open 流程；`key_aliases.go` 原样提取 vscodeCommands 映射，保留 MIT。只有已接入的 guarded registry 命令实际运行，未实现的参数动作不会伪装为成功。
+
+MANA 使用原生配置面板编辑 JSONC，复用 settings.persistJSON 原子写入，保存前复核外部修改；坏解析/规则保留上一份有效 map。面板自身不运行自定义字符键，模板注释改 MANA 名称。编辑器 API 接入路由、暂时文本阻止、只读查询与按选区插入；先保留文件/Git 输入锁，再处理自定义键，随后原有 Vim/编辑逻辑。所有应用输入框、树、diff、终端和窗口路由分别标记焦点。别名表按命令预索引，默认编辑键只解析一次，空 map 跳过额外输入回调。
+
+排队动作绑定原项目/文档与 terminal pointer/generation，切换工作区取消旧组合键；窗口失焦清除 held/chord。测试改编原 `cmd/mayoi/keymap_test.go` 的编辑器组合键、输入框、不泄漏字符、覆盖/移除场景；MANA 补充实际 VT、锁、外部保存冲突与热加载、跨文档/项目/进程保护。完整 runCommands 宏、vscode.open 与文件参数动作仍待迁移。
+
+补测先复现提交消息框抢先处理已重绑的 Ctrl/⌘ Enter、原生 Outline 抢先处理已重绑的 Right。MANA 默认提交/保存/选择器快捷键逐个让位，并为文件树接入原生选择/焦点与 Enter 打开。固定 MyGo 的 ui/handler、element、context、runtime、input、api_gen 增加显式 opt-in HandleKeyFirst，仅在聚焦且非 disabled/inert 元素上先试用户 keymap；返回 false 保留原先顺序，文本/IME/keyup 继续 HandleInput，过渡快照不保留该回调。编辑器仍先检查活跃文件锁。实际 UI 回归覆盖方向键覆盖及原生回退、Escape 仅取消组合键、覆盖提交键不提交；详见 third_party/mygo/MANA_PATCHES.md。
+
+文件树名称点击同步行选择、目录展开/收起与 Enter 打开改编原 `cmd/mayoi/sidebar.go` 对应流程，补齐原 MANA 只处理文件名点击的接入。原生列表保持未映射方向键；Explorer 命令请求焦点。打开文件/搜索/SCM 关闭偏好面板，隐藏 diff 不参与评论选区。
+
 ## 0.21 终端剪贴板与远程上传
 
 固定 `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/terminal_clipboard.go` 改编原 `cmd/mayoi/transfer.go` terminalPaste/uploadPaths/quotePaths/transferStatus 与 `filedrop.go` shellQuote，保留 MIT；复用已导入 `internal/remote/transfer.go` Conn.Upload、临时目录、tar 流、进度和取消。支持本机文件/文件夹及纯 PNG 向 SSH 终端上传；跨主机复制与通用文件传输 UI 仍待接入。

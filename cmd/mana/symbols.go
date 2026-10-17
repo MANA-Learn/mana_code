@@ -83,19 +83,19 @@ func (a *application) symbolView(c *ui.Context, f *fileWorkspace) {
 	}
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(.9))
-		if back.OverlayShortcut(0, ui.KeyEscape) {
+		if a.escapeOverlay(back) {
 			a.closeQuick()
 		}
 		back.Children(func() {
 			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Go to Symbol").Children(func() {
-				in := ui.TextInput(c, &a.quickQuery).Label("Go to Symbol").Placeholder("@ Declaration or Markdown heading").AutoFocus()
+				in := a.textInput(c, &a.quickQuery).Label("Go to Symbol").Placeholder("@ Declaration or Markdown heading").AutoFocus()
 				if in.Changed() {
 					a.quickSelection = 0
 				}
-				if in.Shortcut(0, ui.KeyDown) {
+				if a.defaultShortcut(in, "picker.next", 0, ui.KeyDown) {
 					a.quickSelection = min(a.quickSelection+1, len(results)-1)
 				}
-				if in.Shortcut(0, ui.KeyUp) {
+				if a.defaultShortcut(in, "picker.previous", 0, ui.KeyUp) {
 					a.quickSelection = max(a.quickSelection-1, 0)
 				}
 				if in.Submitted() {
