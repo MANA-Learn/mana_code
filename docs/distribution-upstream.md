@@ -13,7 +13,9 @@ Imported components include editor/Vim/highlighting, workspace tree/index/search
 diff alignment and hunks, Markdown, image viewing, settings/themes, SSH/VFS, Git helpers,
 keymap parsing and review-note formatting/relocation. Application adapters preserve
 MANA's isolated agent sessions, automatic diff and guarded recovery transactions.
-Branding and artwork are not imported.
+Mayoi branding and application illustrations are not imported.
+Seven small functional UI icons follow pinned Mayoi icons.go; their Lucide ISC /
+Feather MIT notices are included in licenses/Lucide-Feather-LICENSE.txt.
 
 MyGo provides native UI and terminal integration:
 

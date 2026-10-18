@@ -71,6 +71,39 @@ func TestMultipleTerminalColumnsFocusOnlyRequestedVT(t *testing.T) {
 	}
 }
 
+func TestAgentColumnExpandKeepsVTAndReturnsToDock(t *testing.T) {
+	a, f, d, tt, _ := keyEditor(t)
+	s := a.addSession(&workspace.Session{ID: "expand-agent", Name: "Review API", Dir: f.root, Project: f.root})
+	term, wire := reviewNativeTerminal(t)
+	s.term, s.running, s.generation = term, true, 4
+	d.SetText("unsaved expand test\n")
+	a.moveTerminalToLockedRight()
+	tt.Frame()
+	if err := tt.Click("Expand"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.tabTerminal || terminalColumn(f, s) != nil || s.term != term || s.generation != 4 || !s.running || !d.Dirty() {
+		t.Fatal("column expand lost terminal or buffer")
+	}
+	tt.Type("q")
+	select {
+	case data := <-wire.input:
+		if string(data) != "q" {
+			t.Fatal(string(data))
+		}
+	case <-time.After(time.Second):
+		t.Fatal("expanded terminal lost keyboard focus")
+	}
+	if err := tt.Click("Dock"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.tabTerminal || s.term != term || s.generation != 4 || !d.Dirty() {
+		t.Fatal("dock changed process or unsaved text")
+	}
+}
+
 func TestTerminalLockedColumnMoveKeepsVTSessionAndDirtyBuffers(t *testing.T) {
 	a, f, d, tt, _ := keyEditor(t)
 	s := &sessionView{data: &workspace.Session{ID: "column-terminal", Name: "Column agent", Dir: f.root, Project: f.root}, running: true, generation: 4}

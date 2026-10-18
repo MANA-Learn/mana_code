@@ -11,6 +11,39 @@ import (
 	"mana/internal/workspace"
 )
 
+func TestSourceShellMaximizeAndCloseReturnToDirtyEditor(t *testing.T) {
+	term, _ := reviewNativeTerminal(t)
+	a, f, d, tt, _ := keyEditor(t)
+	shell := &sessionView{standalone: true, data: &workspace.Session{ID: "source-panel", Name: "Shell", Dir: f.root, Project: f.root}, term: term, running: true, generation: 1}
+	f.terminals = []*sessionView{shell}
+	f.panelTerminal = shell
+	d.SetText("unsaved source panel\n")
+	tt.Frame()
+	before, ok := tt.Find("Terminal")
+	if !ok {
+		t.Fatal("source shell panel missing")
+	}
+	a.moveTerminalPanel()
+	tt.Frame()
+	after, _ := tt.Find("Terminal")
+	if !a.tabTerminal || after.H <= before.H+100 {
+		t.Fatal("source maximize did not release editor space", before, after)
+	}
+	if _, ok := tt.Find("Files sidebar"); ok {
+		t.Fatal("maximized source shell left file pane visible")
+	}
+	a.closeShell(shell)
+	tt.Frame()
+	if a.tabTerminal || !d.Dirty() || len(f.terminals) != 0 {
+		t.Fatal("closing last maximized shell lost editor")
+	}
+	tt.Type("z")
+	tt.Frame()
+	if d.Text() == "unsaved source panel\n" {
+		t.Fatal("closing source shell did not return editor keyboard focus")
+	}
+}
+
 func TestTerminalPanelResizeHideRestoreAndPersistence(t *testing.T) {
 	term, _ := reviewNativeTerminal(t)
 	a, f, d, tt, pump := keyEditor(t)

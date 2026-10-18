@@ -26,12 +26,16 @@ func (a *application) terminalFocused(c *ui.Context) bool {
 }
 
 func terminalCommandKey(cmd command, st keymap.Stroke) bool {
-	if runtime.GOOS == "darwin" && st.Mods&ui.Super == 0 && cmd.id != "go.nextTab" && cmd.id != "go.prevTab" && cmd.id != "view.newTerminal" {
+	return terminalCommandKeyForOS(runtime.GOOS, cmd, st)
+}
+
+func terminalCommandKeyForOS(hostOS string, cmd command, st keymap.Stroke) bool {
+	if hostOS == "darwin" && st.Mods&ui.Super == 0 && cmd.id != "go.nextTab" && cmd.id != "go.prevTab" && cmd.id != "view.newTerminal" && cmd.id != "view.terminal" {
 		return false
 	}
 	ctrlShift := st.Mods&(ui.Ctrl|ui.Shift) == ui.Ctrl|ui.Shift && st.Key != ui.KeyC && st.Key != ui.KeyV
 	fkey := st.Key >= ui.KeyF1 && st.Key <= ui.KeyF12
-	return shellSkips[cmd.id] || ctrlShift || fkey || runtime.GOOS == "darwin" && st.Mods&ui.Super != 0
+	return shellSkips[cmd.id] || ctrlShift || fkey || hostOS == "darwin" && st.Mods&ui.Super != 0
 }
 
 func (a *application) shellSkip(st keymap.Stroke) (string, bool) {

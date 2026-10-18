@@ -21,6 +21,7 @@ func (a *application) ensureSettings() {
 	s := settings.Default()
 	s.FontFamily = editor.DefaultFont()
 	s.Appearance = "dark"
+	s.ProjectTabs = true
 	// Preserve manual saves and selection behavior of existing MANA sessions.
 	s.AutoSave, s.TerminalCopyOnSelect = false, false
 	s.Vim = a.vimEnabled
@@ -46,6 +47,7 @@ func (a *application) ensureSettings() {
 		a.reportError("Project state: " + e.Error())
 	}
 	a.settings = s
+	a.restoreProjectOrder()
 	a.vimEnabled = s.Vim
 }
 
@@ -161,6 +163,7 @@ func (a *application) settingsView(c *ui.Context) {
 					}
 				})
 				ui.Checkbox(c, &p.ReduceMotion, "Reduce motion (pause Matrix rain)")
+				ui.Checkbox(c, &p.ProjectTabs, "Compact project tabs (one window)")
 				ui.Text(c, "EDITOR").Bold()
 				a.textInput(c, &p.FontFamily).Label("Editor font family")
 				numberSetting(c, "Editor font size", &p.FontSize, 9, 28, 1)

@@ -1,10 +1,51 @@
 package main
 
 import (
+	"github.com/egoist/mygo/plugins/terminal"
+	"io"
 	"mana/internal/workspace"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 )
+
+type exitGateConn struct {
+	done chan struct{}
+	once sync.Once
+}
+
+func (c *exitGateConn) Read([]byte) (int, error)    { <-c.done; return 0, io.EOF }
+func (c *exitGateConn) Write(p []byte) (int, error) { return len(p), nil }
+func (c *exitGateConn) Close() error                { return nil }
+func (c *exitGateConn) finish()                     { c.once.Do(func() { close(c.done) }) }
+
+func TestClosingTerminalKeepsIndexAndParentScopeGuardUntilExit(t *testing.T) {
+	reviewNativeTerminal(t)
+	a, f, _, _, _ := keyEditor(t)
+	gate := &exitGateConn{done: make(chan struct{})}
+	term, err := terminal.New(terminal.Options{Conn: gate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { gate.finish(); term.Close() })
+	shell := a.shellPlaceholder(f)
+	shell.term, shell.running = term, true
+	f.panelTerminal = shell
+	a.closeShell(shell)
+	if a.knownTerminal(shell) || !a.runningTerminalIn(f.root) || !a.runningTerminalIn(filepath.Dir(f.root)) || a.sourceIndexAllowed(f) {
+		t.Fatal("closing PTY released Git guard before exit")
+	}
+	gate.finish()
+	select {
+	case <-term.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("delayed terminal exit timed out")
+	}
+	if a.runningTerminalIn(f.root) || !a.sourceIndexAllowed(f) {
+		t.Fatal("completed terminal retained Git guard")
+	}
+}
 
 func TestTerminalIdentityIncludesOwnedShellsAndRejectsClosedOrForeignRoot(t *testing.T) {
 	root := t.TempDir()

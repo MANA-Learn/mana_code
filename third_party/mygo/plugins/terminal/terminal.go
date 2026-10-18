@@ -504,6 +504,10 @@ func (t *Terminal) run() {
 // start starts the program of launch, which the caller took, in a
 // pseudo-terminal of the screen's size.
 func (t *Terminal) start(o *pty.Options) {
+	t.startPTY(o, pty.Start)
+}
+
+func (t *Terminal) startPTY(o *pty.Options, spawn func(pty.Options) (*pty.PTY, error)) {
 	if o == nil {
 		return
 	}
@@ -511,7 +515,7 @@ func (t *Terminal) start(o *pty.Options) {
 	s := t.size
 	t.mu.Unlock()
 	o.Cols, o.Rows, o.Width, o.Height = s.cols, s.rows, s.cols*s.cellW, s.rows*s.cellH
-	proc, err := pty.Start(*o)
+	proc, err := spawn(*o)
 	if err != nil {
 		t.write([]byte("\x1b[31m" + err.Error() + "\x1b[0m"))
 		t.code.Store(-1)
@@ -522,6 +526,19 @@ func (t *Terminal) start(o *pty.Options) {
 	if t.closed {
 		t.mu.Unlock()
 		proc.Close()
+		// Close may race with deferred PTY startup. Done must mean the
+		// process released its working directory, just as in ended().
+		// Drain output while ConPTY closes on Windows before 11 24H2.
+		go io.Copy(io.Discard, proc)
+		timer := time.NewTimer(2 * time.Second)
+		select {
+		case <-proc.Exited():
+		case <-timer.C:
+			proc.Kill()
+		}
+		timer.Stop()
+		code, _ := proc.Wait()
+		t.code.Store(int64(code))
 		t.finish()
 		return
 	}

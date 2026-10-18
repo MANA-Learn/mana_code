@@ -74,6 +74,18 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 	if !ok {
 		return
 	}
+	if s.running && !a.editingAgent {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, p.Name+" · Running").FontSize(11).TextColor(muted).Grow(1).MinWidth(0).SingleLine()
+			ui.Button(c, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
+			label := "Expand"
+			if a.tabTerminal {
+				label = "Dock"
+			}
+			ui.Button(c, label).OnClick(func() { a.toggleSessionFullscreen(s) })
+		})
+		return
+	}
 	ui.Column(c).Gap(6).Children(func() {
 		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "AGENT").Bold().TextColor(accent)
@@ -107,7 +119,7 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 			if a.tabTerminal {
 				label = "Dock"
 			}
-			ui.Button(c, label).OnClick(func() { a.tabTerminal = !a.tabTerminal })
+			ui.Button(c, label).OnClick(func() { a.toggleSessionFullscreen(s) })
 		})
 		cmd := p.Command
 		if cmd == "" {

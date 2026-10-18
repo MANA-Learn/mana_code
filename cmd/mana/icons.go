@@ -1,0 +1,35 @@
+// Copyright (c) 2026 chencheng <sorrycc@gmail.com>
+// Copyright (c) 2026 Lucide Icons and Contributors
+// Copyright (c) 2013-present Cole Bemis (Feather-derived icons)
+// SPDX-License-Identifier: MIT AND ISC
+// Mayoi icons.go/view.go at 119343b4458453c0a52f9bce8238fc5903cd9eff.
+// Icon paths are Lucide ISC / Feather MIT; see licenses/Lucide-Feather-LICENSE.txt.
+package main
+
+import "github.com/egoist/mygo/ui"
+
+func lucide(body string) *ui.SVG {
+	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` + body + `</svg>`))
+}
+
+var (
+	iconSearch     = lucide(`<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>`)
+	iconRefresh    = lucide(`<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>`)
+	iconFilePlus   = lucide(`<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>`)
+	iconFolderPlus = lucide(`<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>`)
+	iconReplace    = lucide(`<path d="M14 4a2 2 0 0 1 2-2"/><path d="M16 10a2 2 0 0 1-2-2"/><path d="M20 2a2 2 0 0 1 2 2"/><path d="M22 8a2 2 0 0 1-2 2"/><path d="m3 7 3 3 3-3"/><path d="M6 10V5a3 3 0 0 1 3-3h1"/><rect x="2" y="14" width="8" height="8" rx="2"/>`)
+	iconUndo       = lucide(`<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>`)
+	iconComment    = lucide(`<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>`)
+)
+
+func (a *application) iconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
+	p := a.pal
+	b := ui.ButtonBase(c).Size(26, 24).Radius(5).Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
+	col := p.Muted
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+		col = p.Text
+	}
+	b.Children(func() { ui.Icon(c, icon).FontSize(15).TextColor(col) })
+	return b
+}

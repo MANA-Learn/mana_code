@@ -38,3 +38,5 @@ The buffer, rune offsets, clipboard and file bytes stay unchanged. Both patches 
 Validation: MANA editor tests assert that moving across Tab moves the visible caret and copying the selection still returns a literal Tab. The Windows native smoke verifies real layout width, terminal launch/notifications and editor save/undo driving live diff. macOS retains its original Core Text backend; Linux CI runs the regression against Pango.
 
 Original sources are otherwise unchanged. Future upgrades should compare this patch against the original pinned file and rerun these checks.
+
+- plugins/terminal/terminal.go: if Close races with deferred PTY startup before the process is published, drain and close the unpublished PTY, keep the existing two-second hangup/kill policy, wait for actual process exit, then publish Done and exit code. Previously Done could precede exit and a Windows child could still hold its cwd. Private startPTY injection lets the native self-helper regression deterministically pause between spawn and publication; no model or Ghostty library is needed for that backend test. CI runs this package and vet on all three hosts.

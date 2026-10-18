@@ -22,3 +22,5 @@ Prototype 0.7 exposes the imported Mayoi SSH/VFS with Windows transport, guarded
 - Ghostty: https://github.com/ghostty-org/ghostty/tree/befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028
 
 Prototype 0.8 additionally reuses Mayoi's palettes, settings storage/watching, font and wrap geometry, Matrix rain, autosave lifecycle and contrast tests. Original MIT notices and the exact pinned sources remain in UPSTREAM.md. No branding artwork was imported.
+
+Prototype 0.35 additionally imports seven functional UI icon paths from pinned Mayoi icons.go. These paths originate in Lucide (ISC), with Feather-derived icons under MIT. Copyright (c) 2026 Lucide Icons and Contributors; Copyright (c) 2013-present Cole Bemis. The complete official combined notice, including the Feather icon list, is retained in licenses/Lucide-Feather-LICENSE.txt and copied into every distribution. License source: lucide-icons/lucide e715245d62667c800e7f54c94b1b023692e900a3, LICENSE. Mayoi branding and application illustrations remain unimported.

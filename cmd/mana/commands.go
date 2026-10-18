@@ -164,6 +164,10 @@ func (a *application) commands() []command {
 				f.focusTree = true
 			}
 		}, func() bool { return a.project != "" }},
+		{"view.projectTabs", "Compact Project Tabs", "", func() {
+			a.changePreference(func(p *settings.Prefs) { p.ProjectTabs = !p.ProjectTabs })
+			a.projectNavExpanded = false
+		}, nil},
 		{"view.sidebar", "Toggle Sidebar", "CmdOrCtrl+B", a.toggleFileSidebar, func() bool { return a.fileRoot() != "" && !a.settingsOpen && (a.keys == nil || !a.keys.open) }},
 		{"view.sidebarRight", "Sidebar on Right", "", func() { a.changePreference(func(p *settings.Prefs) { p.SidebarRight = !p.SidebarRight }) }, nil},
 		{"view.search", "Search", "", a.openSearch, func() bool { return a.project != "" }},
@@ -416,8 +420,13 @@ func (a *application) cycleProject(by int) {
 	}
 	for i, p := range a.projects {
 		if p == a.project {
+			next := a.projects[(i+by+len(a.projects))%len(a.projects)]
+			if a.restoredProjects[next] {
+				a.showProject(next)
+				return
+			}
 			a.scmVisible = false
-			a.project = a.projects[(i+by+len(a.projects))%len(a.projects)]
+			a.project = next
 			a.selected = nil
 			a.preview = nil
 			a.hunkPreview = nil

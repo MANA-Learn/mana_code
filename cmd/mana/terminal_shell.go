@@ -18,7 +18,7 @@ func (a *application) newShell() {
 
 func (a *application) activeTerminalTab() *sessionView {
 	f := a.fileSpace()
-	if f == nil || a.scmVisible || a.settingsOpen || a.tabTerminal || a.selected != nil && !a.showFiles {
+	if f == nil || a.scmVisible || a.settingsOpen || a.keys != nil && a.keys.open || a.tabTerminal || a.selected != nil && !a.showFiles {
 		return nil
 	}
 	col := f.currentColumn()
@@ -135,25 +135,49 @@ func (a *application) closeShell(s *sessionView) {
 		return
 	}
 	f := a.files[s.data.Dir]
+	col := terminalColumn(f, s)
+	activeColumn := col != nil && f.currentColumn() == col && col.terminalActive && col.terminal == s
+	activePanel := col == nil && (f.panelTerminal == s || a.keyTerm == s)
 	a.cancelTerminalTransfers(s)
 	s.generation++
 	s.running = false
 	if s.term != nil {
+		a.trackTerminal(s.data.Dir, s.term)
 		s.term.Close()
 		s.term = nil
 	}
-	if col := terminalColumn(f, s); col != nil {
+	if col != nil {
 		detachColumnTerminal(col, s)
 	}
 	f.terminals = slices.DeleteFunc(f.terminals, func(v *sessionView) bool { return v == s })
 	if f.panelTerminal == s {
 		f.panelTerminal = nil
-		if len(f.terminals) > 0 {
-			f.panelTerminal = f.terminals[len(f.terminals)-1]
-		}
+		f.panelTerminal = a.panelSession(f, a.selected)
 	}
 	if a.keyTerm == s {
 		a.keyTerm = nil
+	}
+	if f.focusTerminalTarget == s {
+		f.focusTerminal = false
+		f.focusTerminalTarget = nil
+	}
+	if a.fileRoot() == f.root {
+		if activeColumn {
+			a.activateColumn(f, col, true)
+		} else if activePanel {
+			if f.panelTerminal == nil {
+				a.tabTerminal = false
+			}
+			if next := f.panelTerminal; next != nil {
+				a.keyTerm = next
+				f.focusTerminal = true
+				f.focusTerminalTarget = next
+			} else if current := f.currentColumn(); current != nil {
+				a.activateColumn(f, current, true)
+			} else if f.active != nil {
+				f.active.Focus()
+			}
+		}
 	}
 	a.scheduleFileLayout(f)
 }

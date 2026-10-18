@@ -59,6 +59,7 @@ type fileWorkspace struct {
 	terminals           []*sessionView
 	panelTerminal       *sessionView
 	nextTerminal        int
+	terminalClosing     func(*sessionView)
 	sidebar             *settings.Layout
 	sidebarDragging     bool
 }
@@ -82,6 +83,7 @@ func (a *application) fileSpace() *fileWorkspace {
 	}
 	f := &fileWorkspace{root: root, treeRow: -1, opening: map[string]bool{}, checking: map[*editor.Document]bool{}, checkAgain: map[*editor.Document]bool{}, stale: true}
 	f.tree = tree.NewTree(root, a.post)
+	f.terminalClosing = func(s *sessionView) { a.trackTerminal(s.data.Dir, s.term) }
 	f.tree.OnChange = func(changed, removed []string) {
 		if f.scm != nil {
 			f.scm.stale = true
@@ -107,6 +109,9 @@ func (f *fileWorkspace) close() {
 		s.generation++
 		s.running = false
 		if s.term != nil {
+			if f.terminalClosing != nil {
+				f.terminalClosing(s)
+			}
 			s.term.Close()
 			s.term = nil
 		}
@@ -400,7 +405,7 @@ func (a *application) fileView(c *ui.Context) {
 	}()
 	ui.Column(c.Key("files:" + f.root)).Grow(1).MinHeight(0).Gap(6).Children(func() {
 		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "FILES · "+f.root).SingleLine().Grow(1).MinWidth(0).FontSize(11).TextColor(muted)
+			ui.Text(c, "FILES · "+filepath.Base(a.project)).SingleLine().MaxWidth(180).Tooltip(f.root).Grow(1).MinWidth(0).FontSize(11).TextColor(muted)
 			ui.Button(c, "Quick open").OnClick(a.openQuick)
 			ui.Button(c, "Files").OnClick(func() { a.showSearch = false; a.showFileSidebar(f) })
 			ui.Button(c, "Search").OnClick(a.openSearch)
@@ -409,9 +414,9 @@ func (a *application) fileView(c *ui.Context) {
 				label = "Show sidebar"
 			}
 			ui.Button(c, label).OnClick(a.toggleFileSidebar)
-			ui.Button(c, "New file").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New file", "") })
-			ui.Button(c, "New folder").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New folder", "") })
-			ui.Button(c, "Refresh files").OnClick(func() {
+			a.iconButton(c, iconFilePlus, "New file").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New file", "") })
+			a.iconButton(c, iconFolderPlus, "New folder").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New folder", "") })
+			a.iconButton(c, iconRefresh, "Refresh files").OnClick(func() {
 				a.refreshFolderCapability(a.project)
 				f.tree.Refresh()
 				f.stale = true

@@ -74,7 +74,11 @@ type sessionView struct {
 	reviewBuild, reviewCursor int
 }
 type application struct {
+	projectNavExpanded       bool
+	restoredProjects         map[string]bool
+	projectRestorePending    string
 	keyTerm                  *sessionView
+	terminalLifetimes        map[*terminal.Terminal]string
 	settings                 *settings.Settings
 	settingsDraft            settings.Prefs
 	settingsOpen             bool
@@ -197,10 +201,12 @@ func main() {
 			log.Fatal(e)
 		}
 		a.addProject(root)
+		a.selected = nil
+		a.showFiles = true
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.34", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.35", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.startKeybindingsWatch()
 		a.applyPreferences()
@@ -296,6 +302,7 @@ func (a *application) job(label string, work func() (func(), error)) {
 	}()
 }
 func (a *application) addProject(root string) {
+	delete(a.restoredProjects, root)
 	for _, p := range a.projects {
 		if p == root {
 			a.project = p
@@ -304,6 +311,9 @@ func (a *application) addProject(root string) {
 	}
 	a.projects = append(a.projects, root)
 	a.project = root
+	if a.settings != nil {
+		a.keepProjectOrder()
+	}
 }
 func (a *application) addSession(s *workspace.Session) *sessionView {
 	a.addProject(s.Project)
@@ -478,10 +488,12 @@ func (a *application) launch(s *sessionView, command []string) {
 		}
 		return func() {
 			if s.generation != gen || !a.knownTerminal(s) {
+				a.trackTerminal(s.data.Dir, term)
 				term.Close()
 				return
 			}
 			s.term = term
+			a.trackTerminal(s.data.Dir, term)
 			a.applyPreferences()
 			a.status = "Terminal started · " + s.data.Name
 			if !s.standalone {
@@ -605,6 +617,12 @@ func demoAgent(args []string) error {
 	if e != nil || strings.TrimSpace(string(b)) != "Demo baseline" {
 		return fmt.Errorf("not a demo repository")
 	}
+	if variant == "notify-only" {
+		time.Sleep(2 * time.Second)
+		fmt.Print("\a\x1b]9;MANA background project needs review\a")
+		time.Sleep(3 * time.Second)
+		return nil
+	}
 	fmt.Println("MANA demo agent", variant, "is working in", dir)
 	time.Sleep(2 * time.Second)
 	text := "package demo\n\nfunc Greeting() string {\n\treturn \"Hello from agent " + variant + "\"\n}\n"
@@ -626,6 +644,12 @@ func (a *application) view(c *ui.Context) {
 	}
 	a.services = c.Services()
 	a.applyPalette(c)
+	a.pruneTerminals()
+	if a.projectRestorePending != "" && a.project == "" && !a.busy {
+		root := a.projectRestorePending
+		a.projectRestorePending = ""
+		a.showProject(root)
+	}
 	a.ensureKeys().focus = placeNone
 	a.autoSaveTick()
 	a.pumpCommandMacro(c)
@@ -682,7 +706,9 @@ func (a *application) view(c *ui.Context) {
 				s := a.selected
 				if s == nil {
 					if a.project != "" {
-						a.fileView(c)
+						if !a.tabTerminal {
+							a.fileView(c)
+						}
 						if f := a.fileSpace(); f != nil && len(f.terminals) > 0 {
 							a.terminalPanelView(c, nil)
 						}
@@ -746,7 +772,7 @@ func (a *application) view(c *ui.Context) {
 			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.34  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.35  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -758,7 +784,14 @@ func (a *application) view(c *ui.Context) {
 	a.windowKeys(c)
 }
 func (a *application) sidebar(c *ui.Context) {
+	if a.settings.ProjectTabs && a.project != "" && !a.projectNavExpanded {
+		a.projectRail(c)
+		return
+	}
 	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {
+		if a.settings.ProjectTabs && a.project != "" {
+			ui.Button(c, "Collapse project navigation").OnClick(func() { a.projectNavExpanded = false })
+		}
 		ui.Text(c, "PROJECTS").FontSize(10).Bold().TextColor(muted)
 		for _, p := range a.projects {
 			count := 0
@@ -775,17 +808,7 @@ func (a *application) sidebar(c *ui.Context) {
 			if count > 0 {
 				b.TextColor(amber)
 			}
-			b.OnClick(func() {
-				a.project = p
-				a.selected = nil
-				a.preview = nil
-				for _, s := range a.sessions {
-					if s.data.Project == p {
-						a.selectSession(s)
-						break
-					}
-				}
-			})
+			b.OnClick(func() { a.showProject(p) })
 		}
 		ui.Text(c, "SESSIONS").FontSize(10).Bold().TextColor(muted)
 		ui.Scroll(c).Grow(1).MinHeight(60).Children(func() {

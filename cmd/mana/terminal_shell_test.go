@@ -140,6 +140,11 @@ func TestShellEditorTabsCloseReopenAndPanelKeepSiblingProcess(t *testing.T) {
 	if !a.runCommand("view.moveTabPrev") || f.currentColumn() != col || terminalColumn(f, reopened) != col || reopened.term != vt {
 		t.Fatal("terminal did not return to original column")
 	}
+	a.openKeybindings()
+	tt.Frame()
+	if a.activeTerminalTab() != nil || a.runCommand("file.close") || !reopened.running || reopened.term != vt {
+		t.Fatal("keyboard settings allowed closing a hidden terminal")
+	}
 }
 
 func TestStandaloneShellProcessesStaySeparateAndBlockIndex(t *testing.T) {
@@ -152,6 +157,7 @@ func TestStandaloneShellProcessesStaySeparateAndBlockIndex(t *testing.T) {
 		t.Fatal("first shell failed", a.status)
 	}
 	first := f.terminals[0]
+	firstVT := first.term
 	cleanupShellProcess(t, first.term)
 	first.term.Send([]byte("echo MANA_FIRST_SHELL\r"))
 	waitShellText(t, tt, first.term, "MANA_FIRST_SHELL")
@@ -177,6 +183,11 @@ func TestStandaloneShellProcessesStaySeparateAndBlockIndex(t *testing.T) {
 		t.Fatal("close damaged sibling or buffer")
 	}
 	a.closeShell(first)
+	select {
+	case <-firstVT.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("closed shell did not exit")
+	}
 	if a.runningTerminalIn(f.root) {
 		t.Fatal("closed processes retain running guard")
 	}

@@ -5,6 +5,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/plugins/terminal"
 	"mana/internal/sourcecontrol"
 	"slices"
 )
@@ -37,13 +38,39 @@ func (a *application) eachTerminal(fn func(*sessionView)) {
 }
 
 func (a *application) runningTerminalIn(root string) bool {
+	a.pruneTerminals()
 	running := false
+	for _, dir := range a.terminalLifetimes {
+		if sourcecontrol.WithinScope(dir, root) || sourcecontrol.WithinScope(root, dir) {
+			running = true
+		}
+	}
 	a.eachTerminal(func(s *sessionView) {
 		if s.running && s.data != nil && (sourcecontrol.WithinScope(s.data.Dir, root) || sourcecontrol.WithinScope(root, s.data.Dir)) {
 			running = true
 		}
 	})
 	return running
+}
+
+func (a *application) trackTerminal(root string, term *terminal.Terminal) {
+	if term == nil {
+		return
+	}
+	if a.terminalLifetimes == nil {
+		a.terminalLifetimes = map[*terminal.Terminal]string{}
+	}
+	a.terminalLifetimes[term] = root
+}
+
+func (a *application) pruneTerminals() {
+	for term := range a.terminalLifetimes {
+		select {
+		case <-term.Done():
+			delete(a.terminalLifetimes, term)
+		default:
+		}
+	}
 }
 
 func (a *application) sessionAttention(owner *sessionView) int {

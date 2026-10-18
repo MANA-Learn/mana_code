@@ -114,7 +114,7 @@
 | `view.moveTabPrev` | Move Tab to Previous Column | 已接入文本和终端标签 |
 | `view.wordWrap` | Word Wrap | 已接入，继续验证 |
 | `view.vim` | Vim Mode | 已接入，继续验证 |
-| `view.projectTabs` | Project Tabs | 部分接入，需补齐 |
+| `view.projectTabs` | Project Tabs | 接入单窗口紧凑项目/会话栏、背景提醒、拖动排序和路径恢复；跨窗口合并继续迁移 |
 | `view.projectIcons` | Project Icons | 待迁移 |
 | `view.wordWrapTab` | Toggle Word Wrap in Tab | 已接入文本视图；diff 独立换行继续迁移 |
 | `view.togglePreview` | Toggle Preview | 已接入，继续验证 |

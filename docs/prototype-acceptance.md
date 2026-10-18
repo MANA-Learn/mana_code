@@ -1,8 +1,8 @@
-# MANA Code 0.34 开发构建说明
+# MANA Code 0.35 开发构建说明
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.34.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.35.md。
 
 重启后恢复文本分栏、标签、栏宽、光标/滚动、预览、图片与展开目录。只记路径和视图，不保存未保存正文。恢复在后台进行，可取消或重试；全部文件不可用时保留旧布局。当前不自动重启终端或 agent；编辑区 shell 显示 Start shell。完整跨类型布局继续迁移。
 
@@ -15,6 +15,8 @@ Ctrl/⌘ B 或 Hide/Show sidebar 隐藏/显示文件与搜索侧栏；拖动边�
 面板 Move to locked right 或命令 Move Terminal to Locked Right Column 把当前会话终端放到右侧锁栏，Move terminal to panel 返回。移动不重启终端/agent，位置随布局保存；恢复不自动启动模型。原 Maximize/Restore 与面板隐藏继续保留。
 
 普通仓库可通过命令面板 New Terminal 或 Ctrl＋反引号创建 shell，已有面板也有 New terminal。每个工作区最多 16 个 shell，可切换、移到锁栏、关闭；保留 agent 会话终端。关闭一个不会结束其他终端或丢弃未保存文件。New Terminal in Editor Area 在当前栏创建 shell 标签，同栏可放多个终端，Ctrl＋Tab 切换。Close shell 或标签 × 关闭，Ctrl/⌘ Shift T 在原栏重开新的默认 shell，旧进程/命令/输出不恢复。编辑区 shell 布局重启后保留，点 Start shell 启动；面板 shell 恢复仍继续迁移。运行中的 shell 与 agent 一样阻止重叠目录的回滚、暂存和删除/重命名。
+
+Compact Project Tabs（设置或命令面板）显示 48px 项目/会话栏；＋ 展开原导航和创建会话，折叠按钮返回。项目头像可拖动排序，数字表示提醒、白点表示未保存。已有配置保持原偏好，新配置默认紧凑；保存路径顺序，不保存命令或正文。恢复的本地目录经后台校验，远程标签等主动连接。工具图标悬停有名称，键盘和原操作继续可用。
 
 ## 快捷键
 

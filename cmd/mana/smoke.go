@@ -31,6 +31,8 @@ func (a *application) smoke(report string) {
 		var liveTheme bool
 		var liveColumn, liveColumnReturned bool
 		var liveShellTabs bool
+		var liveProjectAttention bool
+		var backgroundShell *sessionView
 		var firstShellTab, closedShellTab *sessionView
 		var beforeA, beforeB, probe string
 		finish := func(result map[string]any) {
@@ -48,11 +50,11 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			if !liveColumn || !liveColumnReturned || !liveShellTabs {
+			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention {
 				fail(fmt.Errorf("live terminal column round trip was not verified"))
 				return
 			}
-			finish(map[string]any{"editor_terminal_tabs_close_reopen": liveShellTabs, "standalone_shell_isolation": true, "terminal_locked_column_live_move": liveColumn && liveColumnReturned, "theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
+			finish(map[string]any{"project_rail_background_attention": liveProjectAttention, "editor_terminal_tabs_close_reopen": liveShellTabs, "standalone_shell_isolation": true, "terminal_locked_column_live_move": liveColumn && liveColumnReturned, "theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -587,6 +589,59 @@ func (a *application) smoke(report string) {
 					liveShellTabs = true
 					a.closeShell(col.terminal)
 					a.closeShell(firstShellTab)
+					a.job("Preparing background project…", func() (func(), error) {
+						data, err := a.store.Create(x.data.Project, "Background attention")
+						if err != nil {
+							return nil, err
+						}
+						command, err := a.demoVariantCommand(data.Dir, "notify-only")
+						if err != nil {
+							return nil, err
+						}
+						return func() {
+							a.selected = nil
+							a.addProject(data.Dir)
+							f := a.fileSpace()
+							shell := a.shellPlaceholder(f)
+							if shell == nil {
+								fail(fmt.Errorf("background terminal limit reached"))
+								return
+							}
+							f.panelTerminal = shell
+							a.terminalPanel(f).Hidden = false
+							a.launch(shell, command)
+						}, nil
+					})
+					stage = 37
+				case 37:
+					f := a.fileSpace()
+					if len(f.terminals) != 1 || f.terminals[0].term == nil {
+						fail(fmt.Errorf("background project shell failed"))
+						return
+					}
+					backgroundShell = f.terminals[0]
+					a.selected, a.project = x, x.data.Project
+					stage = 38
+				case 38:
+					if backgroundShell.attention == 0 {
+						return
+					}
+					root := backgroundShell.data.Dir
+					if !a.settings.ProjectTabs || !backgroundShell.running || a.projectAttention(root) == 0 || a.fileRoot() == root {
+						text := backgroundShell.term.Text()
+						if len(text) > 2000 {
+							text = text[len(text)-2000:]
+						}
+						fail(fmt.Errorf("background project rail did not retain bell: tabs=%v running=%v count=%d foreground=%v message=%q output=%q", a.settings.ProjectTabs, backgroundShell.running, a.projectAttention(root), a.fileRoot() == root, backgroundShell.message, text))
+						return
+					}
+					a.nextAttention()
+					if a.fileRoot() != root || a.currentTerminal() != backgroundShell || a.projectAttention(root) != 0 {
+						fail(fmt.Errorf("project rail attention did not select its terminal"))
+						return
+					}
+					liveProjectAttention = true
+					a.closeShell(backgroundShell)
 					complete()
 				}
 			})

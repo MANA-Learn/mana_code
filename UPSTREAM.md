@@ -4,6 +4,16 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.35 紧凑项目栏与界面收敛
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。project_rail.go 改编 projects.go railView/railTab/railDrop/move/projectWords；测试扩展 projects_test.go 的 rail、后台任务、保持编辑器与排序场景。MANA 保留单窗口和独立 worktree，会话头像沿用同一栏，白点表示未保存、数字表示待处理提醒；既有展开导航和创建会话入口保留。ProjectTabs 偏好控制紧凑/展开布局，新配置默认紧凑，已有偏好保持。
+
+State.manaProjectOrder 保存路径顺序，最多从保存项恢复 64 个、不保存命令/正文。新增目录先作为元数据，首次选择/本地自动恢复仍走异步 resolveFolder 校验，拒绝 .git/逃逸入口；远程元数据不自动连接，CLI/已选会话优先。坏 state.json 拒绝覆盖并恢复排序，保持 Sessions/Review/Columns/TerminalPanel。完整跨窗口合并与自定义项目图标继续迁移。
+
+icons.go 提取原 icons.go 的七个 Lucide 小图标以及 view.go iconButton，路径未修改；只把调色板字段适配到 MANA。Go helper 为 Mayoi MIT，图标为 Lucide ISC / Feather MIT，完整官方许可证另行保留并随分发复制。许可证固定来源 lucide-icons/lucide `e715245d62667c800e7f54c94b1b023692e900a3:LICENSE`，SHA-256 `b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57`。不导入 Mayoi 品牌或应用插画。
+
+文件工具栏使用项目短名和完整路径 tooltip，保留所有按钮/快捷键/可访问标签，减少长路径溢出。运行中 agent 收敛禁用的启动控件，Configure/Expand 继续可用。补具体终端关闭后的焦点恢复、普通仓库最大化、栏内 agent Expand 保留 VT、键设置中禁止关闭隐藏终端，以及显式 --repo 优先于旧会话选择。另修复 0.34 CI 暴露的 macOS Ctrl 反引号路由遗漏与 MyGo deferred PTY 启动取消过早 Done。third_party/mygo/plugins/terminal/terminal.go 在未发布进程被关闭时排空输出，沿用两秒 hangup/kill 并等待真实退出；私有 startPTY 测试注入在 spawn/发布间确定性暂停。原行为通过 Go overlay 复现 Done 早于退出，修复后三轮通过。应用对已启动和关闭中的 VT 保留运行期目录登记，退出前继续索引/hunk/回退保护，结束后清理；不把运行期句柄写入会话数据。测试/原生 smoke/体积和性能见 docs/validation-0.35.md。
+
 ## 0.34 编辑区多终端与关闭重开
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。继续改编 panel.go newTerminalTab/terminalToColumn/removeTerminal、reopen.go 的 termDir 元数据与恢复、columns.go 标签选择/相邻栏移动、platform.go shellSkips/shellSkip；terminal_keys.go 保留 MIT。测试扩展原 app_test.go TestReopenClosedTerminal / columns_test.go TestTerminalInAColumn 与已导入的终端/审阅测试夹具。

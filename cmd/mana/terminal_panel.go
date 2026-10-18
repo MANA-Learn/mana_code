@@ -99,6 +99,25 @@ func (a *application) moveTerminalPanel() {
 	}
 }
 
+func (a *application) toggleSessionFullscreen(s *sessionView) {
+	f := a.fileSpace()
+	if f == nil || s == nil || s.data.Dir != f.root {
+		return
+	}
+	if terminalColumn(f, s) != nil {
+		a.terminalToPanel(f, s)
+		a.tabTerminal = true
+	} else {
+		f.panelTerminal = s
+		a.tabTerminal = !a.tabTerminal
+	}
+	a.terminalPanel(f).Hidden = false
+	f.focusTerminal = true
+	f.focusTerminalTarget = s
+	a.keyTerm = s
+	a.keepTerminalPanel(f)
+}
+
 func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 	f := a.fileSpace()
 	if f == nil {

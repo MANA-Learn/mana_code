@@ -26,6 +26,10 @@ func benchmarkEditor(b *testing.B) (*application, *editor.Document, *ui.Tester) 
 	q := make(chan func(), 4096)
 	a := &application{project: root, dispatch: func(fn func()) { q <- fn }}
 	a.addProject(root)
+	if mode := os.Getenv("MANA_BENCH_PROJECT_TABS"); mode != "" {
+		a.ensureSettings()
+		a.settings.ProjectTabs = mode == "compact"
+	}
 	f := a.fileSpace()
 	b.Cleanup(f.close)
 	d, e := editor.Open(root, file, func() { a.post(func() {}) })
