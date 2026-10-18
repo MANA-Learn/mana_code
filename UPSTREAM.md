@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.34 编辑区多终端与关闭重开
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。继续改编 panel.go newTerminalTab/terminalToColumn/removeTerminal、reopen.go 的 termDir 元数据与恢复、columns.go 标签选择/相邻栏移动、platform.go shellSkips/shellSkip；terminal_keys.go 保留 MIT。测试扩展原 app_test.go TestReopenClosedTerminal / columns_test.go TestTerminalInAColumn 与已导入的终端/审阅测试夹具。
+
+MANA 按工作区保存终端身份与上限，多终端同栏共享布局、各自保留 VT/进程；构造仍异步，焦点绑定具体目标。关闭编辑区 shell 只保存目录和位置，重开默认 shell；关闭受管理 agent 标签返回面板并保留进程。布局恢复 shell 为独立就绪入口，不自动执行命令；保留旧 Terminal 标记的 agent 行为。
+
+Windows Ctrl W 原生回归复现外层全局关闭快捷键截走 shell 输入，现按实际终端焦点过滤外层快捷键，复用 Mayoi shellSkips，缓存解析。macOS 在无原生菜单路径下补 Command 与 Ctrl Tab 的 UI 路由，Ctrl 行编辑键继续给 shell。输入、评论发送和 SSH 粘贴保留目标/目录/generation 保护；提醒按真实事件计数，清除 owner 与子终端一致。完整拖放/任意混合排序、面板恢复及自动恢复进程继续迁移。验证见 docs/validation-0.34.md。
+
 ## 0.33 独立工作区终端
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。terminal_shell.go 改编 panel.go 的 startTerminal/spawnTerminal/newTerminal；terminal_scope.go 与输入路由改编 panel.go/keymap.go 的 keyTerm 身份。保留 MIT 声明。复用已有 Ghostty 启动、字体/主题、SSH TerminalCommand 和原生剪贴板；不创建伪 checkpoint 或替换 agent 会话。MANA 加入工作区最多 16 个 shell、owner/目录/generation 校验、晚到构造结果关闭、独立关闭及重叠目录的进程保护。

@@ -21,6 +21,7 @@ type fileColumn struct {
 	body           ui.Handle
 	locked         bool
 	terminal       *sessionView
+	terminals      []*sessionView
 	terminalActive bool
 	terminalView   ui.Handle
 }
@@ -47,6 +48,9 @@ func (a *application) activateColumn(f *fileWorkspace, col *fileColumn, focus bo
 		f.activeImage = nil
 	}
 	f.column, f.active = i, col.active
+	if col.terminalActive {
+		a.keyTerm = col.terminal
+	}
 	if !col.locked {
 		f.fileColumn = col
 	}
@@ -54,6 +58,10 @@ func (a *application) activateColumn(f *fileWorkspace, col *fileColumn, focus bo
 		a.scheduleFileLayout(f)
 	}
 	if focus {
+		if !col.terminalActive {
+			f.focusTerminal = false
+			f.focusTerminalTarget = nil
+		}
 		f.columnFocus = true
 		for _, c := range f.columns {
 			c.terminalView.CancelFocus()
@@ -202,6 +210,21 @@ func (a *application) releaseColumnView(f *fileWorkspace, col *fileColumn, d *ed
 }
 
 func (a *application) moveFileTab(by int) {
+	if s := a.activeTerminalTab(); s != nil {
+		f := a.fileSpace()
+		at := f.column + by
+		if at < 0 || at > len(f.columns) || at == len(f.columns) && len(f.columns) >= 8 {
+			return
+		}
+		if at == len(f.columns) {
+			from := f.currentColumn()
+			from.weight /= 2
+			f.nextColumn++
+			f.columns = append(f.columns, &fileColumn{id: f.nextColumn, weight: from.weight})
+		}
+		a.terminalToColumn(f, s, f.columns[at])
+		return
+	}
 	f, d := a.activeDocument()
 	if f == nil || d == nil {
 		return

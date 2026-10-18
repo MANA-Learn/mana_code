@@ -143,3 +143,32 @@ func TestReviewSendNativeTerminalKeepsSessionAndGeneration(t *testing.T) {
 		t.Fatal("unsupported paste mode dropped comments")
 	}
 }
+
+func TestReviewSendTargetsSelectedStandaloneShell(t *testing.T) {
+	term, c := reviewNativeTerminal(t)
+	root := t.TempDir()
+	scmFixture(t, root)
+	a, f, _, pump := commitHarness(t, root)
+	note := &reviewnote.Note{ReviewNote: settings.ReviewNote{ID: "shell-review", Path: "code.txt", Layer: workspace.UnstagedView, From: 0, To: 1, Diff: true, Lines: []string{"disk"}, Text: "Review selected shell"}}
+	if err := a.keepReview(root, []*reviewnote.Note{note}); err != nil {
+		t.Fatal(err)
+	}
+	shell := &sessionView{standalone: true, data: &workspace.Session{ID: "shell-review-target", Name: "Shell", Dir: root, Project: root}, term: term, running: true, generation: 3}
+	f.terminals = []*sessionView{shell}
+	f.panelTerminal = shell
+	a.keyTerm = shell
+	term.Feed([]byte("\x1b[?2004h"))
+	a.reviewMessage(root, true)
+	pump(func() bool { return !a.busy })
+	if a.selected != nil || a.currentTerminal() != shell || len(a.reviewSpace(root).notes) != 0 {
+		t.Fatal("review converted shell to managed agent or lost target")
+	}
+	select {
+	case data := <-c.input:
+		if !bytes.HasPrefix(data, []byte("\x1b[200~")) || !bytes.HasSuffix(data, []byte("\x1b[201~")) || !bytes.Contains(data, []byte(note.Text)) {
+			t.Fatalf("wrong shell review input %q", data)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("shell review not pasted")
+	}
+}

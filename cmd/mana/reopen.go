@@ -107,6 +107,21 @@ func (a *application) reopenClosed() {
 		return
 	}
 	c := f.closedTabs[len(f.closedTabs)-1]
+	if c.tab.Terminal {
+		if c.tab.TerminalKind != "shell" || c.tab.File != f.root || !sshOnline(f.root) {
+			return
+		}
+		if s := a.createShell(); s != nil {
+			f.closedTabs = f.closedTabs[:len(f.closedTabs)-1]
+			a.cancelLayoutRestore(f)
+			col := a.reopenedColumn(f, c)
+			a.terminalToColumn(f, s, col)
+			terms := slices.DeleteFunc(columnTerminals(col), func(v *sessionView) bool { return v == s })
+			at := min(max(c.at-len(col.tabs), 0), len(terms))
+			col.terminals = slices.Insert(terms, at, s)
+		}
+		return
+	}
 	if a.sourcePathLocked(c.tab.File) || f.opening[c.tab.File] {
 		a.reportError("Reopen: wait for the file operation to finish")
 		return

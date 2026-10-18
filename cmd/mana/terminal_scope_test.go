@@ -30,3 +30,27 @@ func TestTerminalIdentityIncludesOwnedShellsAndRejectsClosedOrForeignRoot(t *tes
 		t.Fatal("old shell captured another root's input")
 	}
 }
+
+func TestShellAttentionCountsOnceAndClearsWithOwner(t *testing.T) {
+	a, f, _, tt, _ := keyEditor(t)
+	owner := &sessionView{data: &workspace.Session{ID: "owner", Name: "Attention owner", Dir: f.root, Project: f.root}}
+	a.sessions = append(a.sessions, owner)
+	a.selected = owner
+	shell := a.shellPlaceholder(f)
+	a.alert(shell, "background bell")
+	tt.Frame()
+	if owner.attention != 0 || shell.attention != 1 || a.sessionAttention(owner) != 1 {
+		t.Fatal("shell bell duplicated or lost")
+	}
+	a.nextAttention()
+	tt.Frame()
+	if a.currentTerminal() != shell || a.sessionAttention(owner) != 0 || a.selected != owner {
+		t.Fatal("handling shell left ghost owner notification")
+	}
+	owner.attention = 2
+	shell.attention = 3
+	a.clearSessionAttention(owner)
+	if a.sessionAttention(owner) != 0 {
+		t.Fatal("mark handled retained owned shell attention")
+	}
+}

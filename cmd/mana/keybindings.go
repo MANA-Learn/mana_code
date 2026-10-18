@@ -133,6 +133,15 @@ func (a *application) terminalKey(s *sessionView, gen int, mods ui.Modifiers, ke
 	if a.keyStroke(keymap.Stroke{Mods: mods, Key: key}, placeTerminal) {
 		return true
 	}
+	if id, ok := a.shellSkip(keymap.Stroke{Mods: mods, Key: key}); ok {
+		root := a.fileRoot()
+		a.post(func() {
+			if a.fileRoot() == root && a.currentTerminal() == s && s.generation == gen {
+				a.runCommand(id)
+			}
+		})
+		return true
+	}
 	if key == ui.KeyF && mods == ui.Cmd|ui.Shift && !a.defaultKeyDisabled("edit.findInFiles", mods, key) {
 		a.post(a.openSearch)
 		return true

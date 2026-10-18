@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.33 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.34 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 0.12 会话审阅](docs/images/prototype-0.12-file-actions.png)
 
@@ -22,11 +22,11 @@
 
 ## 当前已实现
 
-| 能力 | 0.33 状态 |
+| 能力 | 0.34 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
-| Ghostty 终端 | 会话 agent 与工作区多 shell、面板切换、锁栏移动、独立关闭、展开/收起；重启恢复 shell 继续迁移 |
+| Ghostty 终端 | 会话 agent 与工作区多 shell、面板切换、锁栏移动、独立关闭、展开/收起；编辑区多终端标签和关闭重开；启动位置恢复，手动重启 shell |
 | 终端剪贴板 | 原生截图粘贴协议、读取允许/拒绝、粘贴状态；SSH 本地文件/PNG 上传后粘贴远端路径，可取消 |
 | 快捷键配置 | JSONC、多段组合键、布尔 when、覆盖/移除默认键、已接入命令及 VS Code 别名、type 参数与外部热加载 |
 | 一键启动 agent | Claude Code、Codex、自定义命令；保存配置和会话选择 |
@@ -59,6 +59,12 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.34 编辑区多终端与关闭重开
+
+New Terminal in Editor Area 在当前栏创建独立 shell 标签，同栏可切换多个终端；Ctrl＋Tab 在文本和终端之间切换。Move Terminal to Editor Area or Panel 和相邻栏移动保留原进程，关闭单个 shell 保留其他终端。Ctrl/⌘ Shift T 重开关闭的编辑区 shell，启动新的默认 shell，不复活旧进程/命令/输出。重启恢复编辑区 shell 的位置和选择，点 Start shell 启动。
+
+审阅评论可发送到当前选中的同目录 shell，仍是无 Enter 的 bracketed draft；目标退出或换代时复制并保留评论。后台 shell 提醒只计算一次，处理后所属会话不会留下重复亮点。完整拖放、任意跨类型标签排序、面板 shell 恢复和自动恢复进程仍在迁移。见 [0.34 验证记录](docs/validation-0.34.md)。
 
 ## 0.33 独立工作区终端
 
@@ -282,13 +288,13 @@ PNG/JPEG/GIF/WebP/BMP 打开为图片标签，支持透明背景、拟合、分�
 
 ## 平台与体积
 
-0.33 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.34 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.543 MB | 完整应用、原生 smoke 与 VT/SSH 回归通过 |
-| macOS | Apple Silicon | 约 18.037 MB | 交叉编译通过，待实机验收 |
-| Linux | x64 | 约 19.216 MB | 交叉编译通过，待实机验收 |
+| Windows | x64 | 约 19.582 MB | 完整应用、原生 smoke 与 VT/SSH 回归通过 |
+| macOS | Apple Silicon | 约 18.071 MB | 交叉编译通过，待实机验收 |
+| Linux | x64 | 约 19.254 MB | 交叉编译通过，待实机验收 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 

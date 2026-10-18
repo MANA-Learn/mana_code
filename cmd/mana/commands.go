@@ -59,7 +59,7 @@ func (a *application) commands() []command {
 		_, d := a.activeDocument()
 		return d != nil && !a.scmVisible && !a.settingsOpen && (a.keys == nil || !a.keys.open) && !a.tabTerminal && (a.selected == nil || a.showFiles)
 	}
-	tab := func() bool { return doc() || a.activeImage() != nil }
+	tab := func() bool { return doc() || a.activeImage() != nil || a.activeTerminalTab() != nil }
 	columns := func() bool {
 		f := a.fileSpace()
 		return f != nil && len(f.columns) > 1 && !a.busy && !a.scmVisible && !a.tabTerminal && !a.settingsOpen && (a.keys == nil || !a.keys.open)
@@ -106,7 +106,9 @@ func (a *application) commands() []command {
 		{"file.settings", "Open Settings", "CmdOrCtrl+,", a.openSettings, nil},
 		{"file.keybindings", "Open Keyboard Shortcuts", "", a.openKeybindings, nil},
 		{"file.close", "Close Tab", "CmdOrCtrl+W", func() {
-			if v := a.activeImage(); v != nil {
+			if s := a.activeTerminalTab(); s != nil {
+				a.closeShellTab(a.fileSpace(), s)
+			} else if v := a.activeImage(); v != nil {
 				a.closeImageTab(a.fileSpace(), v)
 			} else if f, d := a.activeDocument(); d != nil {
 				a.closeFile(f, d)
@@ -209,8 +211,9 @@ func (a *application) commands() []command {
 		{"git.unstageFile", "Unstage File", "", func() { a.indexFileCommand(true) }, a.indexFileCommandAllowed},
 		{"git.stageAll", "Stage All Changes", "", func() { a.indexAllCommand(false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.unstageAll", "Unstage All Changes", "", func() { a.indexAllCommand(true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
-		{"terminal.new", "New Terminal", "", a.newShell, func() bool { return a.fileRoot() != "" && !a.busy }},
-		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalPanel, func() bool { return a.currentTerminal() != nil }},
+		{"view.terminalTab", "New Terminal in Editor Area", "", a.newShellTab, func() bool { return a.fileRoot() != "" && !a.busy }},
+		{"view.newTerminal", "New Terminal", "Ctrl+Shift+`", a.newShell, func() bool { return a.fileRoot() != "" && !a.busy }},
+		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalEditor, func() bool { return a.currentTerminal() != nil && !a.busy }},
 		{"view.terminalLockRight", "Move Terminal to Locked Right Column", "", a.moveTerminalToLockedRight, func() bool { return a.currentTerminal() != nil && !a.busy }},
 		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, func() bool { return a.fileRoot() != "" }},
 		{"view.splitRight", "Split Right", "CmdOrCtrl+\\", a.splitFileRight, doc},
@@ -220,8 +223,14 @@ func (a *application) commands() []command {
 		}},
 		{"view.nextColumn", "Focus Next Column", "Alt+CmdOrCtrl+Right", func() { a.focusFileColumn(1) }, columns},
 		{"view.prevColumn", "Focus Previous Column", "Alt+CmdOrCtrl+Left", func() { a.focusFileColumn(-1) }, columns},
-		{"view.moveTabNext", "Move Editor to Next Column", "", func() { a.moveFileTab(1) }, func() bool { f := a.fileSpace(); return doc() && f != nil && f.column+1 < len(f.columns) }},
-		{"view.moveTabPrev", "Move Editor to Previous Column", "", func() { a.moveFileTab(-1) }, func() bool { f := a.fileSpace(); return doc() && f != nil && f.column > 0 }},
+		{"view.moveTabNext", "Move Editor to Next Column", "", func() { a.moveFileTab(1) }, func() bool {
+			f := a.fileSpace()
+			return f != nil && ((doc() && f.column+1 < len(f.columns)) || (a.activeTerminalTab() != nil && (f.column+1 < len(f.columns) || len(f.columns) < 8)))
+		}},
+		{"view.moveTabPrev", "Move Editor to Previous Column", "", func() { a.moveFileTab(-1) }, func() bool {
+			f := a.fileSpace()
+			return f != nil && (doc() || a.activeTerminalTab() != nil) && f.column > 0
+		}},
 		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
 		{"view.wordWrapTab", "Toggle Word Wrap in Tab", "Alt+Z", func() {
 			if f, d := a.activeDocument(); d != nil {
@@ -301,7 +310,7 @@ func (a *application) commandShortcuts(c *ui.Context, frame ui.Element) {
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.sidebar", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
+			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.sidebar", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.newTerminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
 			default:
 				continue
 			}
@@ -310,8 +319,12 @@ func (a *application) commandShortcuts(c *ui.Context, frame ui.Element) {
 			}
 		}
 	}
+	terminalFocus := a.terminalFocused(c)
 	for _, binding := range a.commandShortcutsCache {
 		cmd, stroke := binding.command, binding.stroke
+		if terminalFocus && !terminalCommandKey(cmd, stroke) {
+			continue
+		}
 		if a.defaultKeyDisabled(cmd.id, stroke.Mods, stroke.Key) {
 			continue
 		}
@@ -353,14 +366,28 @@ func (a *application) zoomFont(by float32) {
 }
 func (a *application) cycleFile(by int) {
 	f := a.fileSpace()
-	if f == nil || len(f.docs)+len(f.images) == 0 {
+	if f == nil {
 		return
 	}
 	defer a.scheduleFileLayout(f)
-	if col := f.currentColumn(); col != nil && f.activeImage == nil && len(col.tabs) > 0 {
+	if col := f.currentColumn(); col != nil && f.activeImage == nil && len(col.tabs)+len(columnTerminals(col)) > 0 {
 		i := slices.Index(col.tabs, col.active)
-		col.active = col.tabs[(max(i, 0)+by+len(col.tabs))%len(col.tabs)]
+		terms := columnTerminals(col)
+		if col.terminalActive {
+			i = len(col.tabs) + slices.Index(terms, col.terminal)
+		}
+		n := len(col.tabs) + len(terms)
+		next := (max(i, 0) + by + n) % n
+		col.terminalActive = next >= len(col.tabs)
+		if col.terminalActive {
+			col.terminal = terms[next-len(col.tabs)]
+		} else {
+			col.active = col.tabs[next]
+		}
 		a.activateColumn(f, col, true)
+		return
+	}
+	if len(f.docs)+len(f.images) == 0 {
 		return
 	}
 	n, current := len(f.docs)+len(f.images), 0

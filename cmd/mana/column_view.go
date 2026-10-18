@@ -45,17 +45,20 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 					})
 					ui.Button(c.Key(d.Path()+":close"), "×").OnClick(func() { a.closeFile(f, d) })
 				}
-				if col != nil && col.terminal != nil {
-					label := "Terminal · " + col.terminal.data.Name
-					if col.terminal.attention > 0 {
+				for _, s := range columnTerminals(col) {
+					label := "Terminal · " + s.data.Name
+					if s.attention > 0 {
 						label = "● " + label
 					}
-					if col.terminalActive {
+					if col.terminalActive && col.terminal == s {
 						label = "▸ " + label
 					}
-					button := ui.Button(c.Key("terminal:"+col.terminal.data.ID), label).OnClick(func() { col.terminalActive = true; a.activateColumn(f, col, true) })
-					if col.terminal.attention > 0 {
+					button := ui.Button(c.Key("terminal:"+s.data.ID), label).OnClick(func() { col.terminal = s; col.terminalActive = true; a.activateColumn(f, col, true) })
+					if s.attention > 0 {
 						button.TextColor(amber).Background(amber.Alpha(.12))
+					}
+					if s.standalone {
+						ui.Button(c.Key("terminal-close:"+s.data.ID), "×").Label("Close terminal " + s.data.Name).OnClick(func() { a.closeShellTab(f, s) })
 					}
 				}
 				if col == nil {

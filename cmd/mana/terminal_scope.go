@@ -46,6 +46,25 @@ func (a *application) runningTerminalIn(root string) bool {
 	return running
 }
 
+func (a *application) sessionAttention(owner *sessionView) int {
+	count := owner.attention
+	a.eachTerminal(func(s *sessionView) {
+		if s.standalone && s.owner == owner {
+			count += s.attention
+		}
+	})
+	return count
+}
+
+func (a *application) clearSessionAttention(owner *sessionView) {
+	owner.attention = 0
+	a.eachTerminal(func(s *sessionView) {
+		if s.standalone && s.owner == owner {
+			s.attention = 0
+		}
+	})
+}
+
 func (a *application) currentTerminal() *sessionView {
 	root := a.fileRoot()
 	if s := a.keyTerm; s != nil && s.data != nil && s.data.Dir == root && a.knownTerminal(s) {

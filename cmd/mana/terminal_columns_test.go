@@ -17,6 +17,60 @@ import (
 	"mana/internal/workspace"
 )
 
+func TestMultipleTerminalColumnsFocusOnlyRequestedVT(t *testing.T) {
+	a, f, _, tt, _ := keyEditor(t)
+	a.splitFileRight()
+	left, right := f.columns[0], f.columns[1]
+	makeTerm := func(id string) (*sessionView, *reviewTestConn) {
+		s := &sessionView{standalone: true, data: &workspace.Session{ID: id, Name: id, Dir: f.root, Project: f.root}, running: true, generation: 1}
+		term, wire := reviewNativeTerminal(t, terminal.Options{OnKey: func(mods ui.Modifiers, key ui.Key) bool { return a.terminalKey(s, 1, mods, key) }})
+		s.term = term
+		f.terminals = append(f.terminals, s)
+		return s, wire
+	}
+	first, firstWire := makeTerm("left-terminal")
+	second, secondWire := makeTerm("right-terminal")
+	a.terminalToColumn(f, first, left)
+	a.terminalToColumn(f, second, right)
+	f.focusTerminal, f.focusTerminalTarget = true, second
+	tt.Frame()
+	tt.Type("b")
+	select {
+	case data := <-secondWire.input:
+		if string(data) != "b" {
+			t.Fatal(string(data))
+		}
+	case <-time.After(time.Second):
+		t.Fatal("right terminal lost focus to earlier rendered column")
+	}
+	select {
+	case data := <-firstWire.input:
+		t.Fatalf("right input reached left terminal %q", data)
+	default:
+	}
+	tt.Key(ui.Ctrl, ui.KeyW)
+	select {
+	case data := <-secondWire.input:
+		if string(data) != "\x17" {
+			t.Fatalf("shell word erase changed: %q", data)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Ctrl W did not reach shell")
+	}
+	f.focusTerminal, f.focusTerminalTarget = true, second
+	a.showDocumentIn(f, left, left.active, true)
+	tt.Frame()
+	tt.Type("x")
+	if f.focusTerminal || f.focusTerminalTarget != nil || !left.active.Dirty() {
+		t.Fatal("pending terminal focus stole editor input")
+	}
+	select {
+	case data := <-secondWire.input:
+		t.Fatalf("editor input reached hidden terminal %q", data)
+	default:
+	}
+}
+
 func TestTerminalLockedColumnMoveKeepsVTSessionAndDirtyBuffers(t *testing.T) {
 	a, f, d, tt, _ := keyEditor(t)
 	s := &sessionView{data: &workspace.Session{ID: "column-terminal", Name: "Column agent", Dir: f.root, Project: f.root}, running: true, generation: 4}

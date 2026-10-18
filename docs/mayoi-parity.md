@@ -27,7 +27,7 @@
 | `file.copyPath` | Copy Path of Active File | 已接入，继续验证 |
 | `file.copyRelativePath` | Copy Relative Path of Active File | 已接入，继续验证 |
 | `file.close` | Close Tab | 已接入，继续验证 |
-| `file.reopenClosed` | Reopen Closed Tab | 已接入文本/图片、原栏/顺序/预览、工作区历史及异步保护；终端/diff 继续迁移 |
+| `file.reopenClosed` | Reopen Closed Tab | 已接入文本/图片、原栏/顺序/预览、工作区历史及异步保护；编辑区 shell 重开；diff 继续迁移 |
 | `file.closeFolder` | Close Folder | 待迁移 |
 | `file.closeProject` | Close Project | 待迁移 |
 | `file.installCLI` | Install 'mayoi' Command | 待迁移 |
@@ -102,16 +102,16 @@
 | `review.send` | Send Review Comments to Terminal | 已接入：同会话/generation/bracketed paste，无 Enter；否则复制并保留，继续验证 |
 | `review.clear` | Clear Review Comments | 已接入：清空/删除与恢复，坏状态不覆盖，继续验证 |
 | `view.terminal` | Toggle Terminal | 已接入当前会话面板，继续验证 |
-| `view.newTerminal` | New Terminal | 部分接入：New Terminal 创建工作区多 shell，独立输入/关闭/运行保护；原命令别名、恢复及关闭历史继续迁移 |
-| `view.terminalTab` | New Terminal in Editor Area | 部分接入，需补齐 |
+| `view.newTerminal` | New Terminal | 已接入：多 shell、Ctrl Shift 反引号及 VS Code 别名；保留运行保护 |
+| `view.terminalTab` | New Terminal in Editor Area | 已接入同栏多终端、关闭重开、跨栏/面板移动；布局恢复就绪入口，完整拖放/混合排序继续迁移 |
 | `view.terminalMove` | Move Terminal to Editor Area or Panel | 已接入，继续验证 |
 | `view.terminalLockRight` | Move Terminal to Locked Right Column | 已接入现有会话终端、返回面板和位置恢复；多终端/完整跨类型标签继续迁移 |
 | `view.lockColumn` | Toggle Column Lock | 已接入文本栏：打开避让、空锁栏、恢复/工作栏；跨类型栏继续迁移 |
 | `view.splitRight` | Split Right | 已接入文本分栏，其他类型继续迁移 |
 | `view.nextColumn` | Focus Next Column | 已接入文本栏 |
 | `view.prevColumn` | Focus Previous Column | 已接入文本栏 |
-| `view.moveTabNext` | Move Tab to Next Column | 已接入文本标签 |
-| `view.moveTabPrev` | Move Tab to Previous Column | 已接入文本标签 |
+| `view.moveTabNext` | Move Tab to Next Column | 已接入文本和终端标签 |
+| `view.moveTabPrev` | Move Tab to Previous Column | 已接入文本和终端标签 |
 | `view.wordWrap` | Word Wrap | 已接入，继续验证 |
 | `view.vim` | Vim Mode | 已接入，继续验证 |
 | `view.projectTabs` | Project Tabs | 部分接入，需补齐 |

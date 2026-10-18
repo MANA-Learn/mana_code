@@ -30,6 +30,8 @@ func (a *application) smoke(report string) {
 		var liveA, liveB bool
 		var liveTheme bool
 		var liveColumn, liveColumnReturned bool
+		var liveShellTabs bool
+		var firstShellTab, closedShellTab *sessionView
 		var beforeA, beforeB, probe string
 		finish := func(result map[string]any) {
 			if finished.Swap(true) {
@@ -46,11 +48,11 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			if !liveColumn || !liveColumnReturned {
+			if !liveColumn || !liveColumnReturned || !liveShellTabs {
 				fail(fmt.Errorf("live terminal column round trip was not verified"))
 				return
 			}
-			finish(map[string]any{"terminal_locked_column_live_move": liveColumn && liveColumnReturned, "theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
+			finish(map[string]any{"editor_terminal_tabs_close_reopen": liveShellTabs, "standalone_shell_isolation": true, "terminal_locked_column_live_move": liveColumn && liveColumnReturned, "theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -549,6 +551,42 @@ func (a *application) smoke(report string) {
 						return
 					}
 					a.closeShell(first)
+					a.newShellTab()
+					stage = 34
+				case 34:
+					f := a.fileSpace()
+					firstShellTab = f.currentColumn().terminal
+					if firstShellTab == nil || firstShellTab.term == nil {
+						fail(fmt.Errorf("editor shell failed"))
+						return
+					}
+					a.newShellTab()
+					stage = 35
+				case 35:
+					f := a.fileSpace()
+					col := f.currentColumn()
+					closedShellTab = col.terminal
+					if len(columnTerminals(col)) != 2 || closedShellTab == firstShellTab || closedShellTab.term == nil || !firstShellTab.running {
+						fail(fmt.Errorf("editor terminal tabs replaced sibling"))
+						return
+					}
+					a.closeShellTab(f, closedShellTab)
+					if !firstShellTab.running || col.terminal != firstShellTab {
+						fail(fmt.Errorf("editor terminal close stopped sibling"))
+						return
+					}
+					a.reopenClosed()
+					stage = 36
+				case 36:
+					f := a.fileSpace()
+					col := f.currentColumn()
+					if len(columnTerminals(col)) != 2 || col.terminal == closedShellTab || col.terminal == firstShellTab || col.terminal.term == nil || !firstShellTab.running {
+						fail(fmt.Errorf("editor terminal reopen failed"))
+						return
+					}
+					liveShellTabs = true
+					a.closeShell(col.terminal)
+					a.closeShell(firstShellTab)
 					complete()
 				}
 			})

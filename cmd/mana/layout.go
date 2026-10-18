@@ -135,13 +135,13 @@ func (a *application) snapshotFileLayout(f *fileWorkspace) ([]settings.Column, i
 	if len(f.columns) > 0 {
 		for _, col := range f.columns {
 			appendColumn(col.tabs, col.active, col.weight, col.locked)
-			if col.terminal != nil {
+			for _, terminal := range columnTerminals(col) {
 				cs := &cols[len(cols)-1]
-				if col.terminalActive {
+				if col.terminalActive && col.terminal == terminal {
 					cs.Active = len(cs.Tabs)
 				}
 				kind := ""
-				if col.terminal.standalone {
+				if terminal.standalone {
 					kind = "shell"
 				}
 				cs.Tabs = append(cs.Tabs, settings.Tab{Terminal: true, TerminalKind: kind})
@@ -373,15 +373,28 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 		col := &fileColumn{id: f.nextColumn, weight: weight, locked: cs.Locked}
 		for k, ts := range cs.Tabs {
 			if ts.Terminal {
-				// A shell is never mistaken for a checkpoint-backed agent.
 				if ts.TerminalKind == "shell" {
+					if shell := a.shellPlaceholder(f); shell != nil {
+						col.terminals = append(col.terminals, shell)
+						if col.terminal == nil || k == cs.Active {
+							col.terminal = shell
+						}
+						if k == cs.Active {
+							col.terminalActive = true
+						}
+					}
 					continue
 				}
 				if !terminalRestored {
 					for _, s := range a.sessions {
 						if s.data.Dir == f.root {
-							col.terminal = s
-							col.terminalActive = k == cs.Active
+							if col.terminal == nil || k == cs.Active {
+								col.terminal = s
+							}
+							col.terminals = append(col.terminals, s)
+							if k == cs.Active {
+								col.terminalActive = true
+							}
 							terminalRestored = true
 							break
 						}

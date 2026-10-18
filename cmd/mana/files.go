@@ -19,47 +19,48 @@ import (
 
 // Each source repository and session worktree owns its own buffers and tree.
 type fileWorkspace struct {
-	root               string
-	tree               *tree.Tree
-	outline            ui.OutlineState[string]
-	treeRow            int
-	focusTree          bool
-	docs               []*editor.Document
-	active             *editor.Document
-	pendingClose       *editor.Document
-	opening            map[string]bool
-	checking           map[*editor.Document]bool
-	checkAgain         map[*editor.Document]bool
-	index              []string
-	indexing, stale    bool
-	search             searchState
-	afterOpen          map[string]func(*editor.Document)
-	closed             bool
-	previews           map[*editor.Document]*markdownState
-	svg                map[*editor.Document]*svgState
-	find               map[*editor.Document]*findState
-	autoSave           map[*editor.Document]*autoSave
-	scm                *scmState
-	panel              *settings.TerminalPanel
-	panelDragging      bool
-	focusTerminal      bool
-	images             []*imageTab
-	activeImage        *imageTab
-	imageClock         uint64
-	imageLoads         int
-	columns            []*fileColumn
-	column, nextColumn int
-	columnFocus        bool
-	layout             *fileLayout
-	fileColumn         *fileColumn
-	closedTabs         []closedFile
-	reopening          *closedFile
-	reopenGeneration   uint64
-	terminals          []*sessionView
-	panelTerminal      *sessionView
-	nextTerminal       int
-	sidebar            *settings.Layout
-	sidebarDragging    bool
+	root                string
+	tree                *tree.Tree
+	outline             ui.OutlineState[string]
+	treeRow             int
+	focusTree           bool
+	docs                []*editor.Document
+	active              *editor.Document
+	pendingClose        *editor.Document
+	opening             map[string]bool
+	checking            map[*editor.Document]bool
+	checkAgain          map[*editor.Document]bool
+	index               []string
+	indexing, stale     bool
+	search              searchState
+	afterOpen           map[string]func(*editor.Document)
+	closed              bool
+	previews            map[*editor.Document]*markdownState
+	svg                 map[*editor.Document]*svgState
+	find                map[*editor.Document]*findState
+	autoSave            map[*editor.Document]*autoSave
+	scm                 *scmState
+	panel               *settings.TerminalPanel
+	panelDragging       bool
+	focusTerminal       bool
+	focusTerminalTarget *sessionView
+	images              []*imageTab
+	activeImage         *imageTab
+	imageClock          uint64
+	imageLoads          int
+	columns             []*fileColumn
+	column, nextColumn  int
+	columnFocus         bool
+	layout              *fileLayout
+	fileColumn          *fileColumn
+	closedTabs          []closedFile
+	reopening           *closedFile
+	reopenGeneration    uint64
+	terminals           []*sessionView
+	panelTerminal       *sessionView
+	nextTerminal        int
+	sidebar             *settings.Layout
+	sidebarDragging     bool
 }
 
 func (a *application) fileRoot() string {

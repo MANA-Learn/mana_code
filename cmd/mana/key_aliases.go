@@ -4,6 +4,7 @@
 package main
 
 var vscodeCommands = map[string]string{
+	"terminal.new":                                        "view.newTerminal",
 	"workbench.action.files.newUntitledFile":              "file.new",
 	"workbench.action.files.openFolder":                   "file.openFolder",
 	"workbench.action.openRecent":                         "file.openRecent",

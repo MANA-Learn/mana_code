@@ -331,8 +331,8 @@ func (a *application) reviewMessage(root string, send bool) {
 	var target *sessionView
 	var term *terminal.Terminal
 	var generation int
-	if send && a.selected != nil && a.selected.data.Dir == root && a.selected.running {
-		target, term, generation = a.selected, a.selected.term, a.selected.generation
+	if s := a.currentTerminal(); send && s != nil && s.data.Dir == root && s.running {
+		target, term, generation = s, s.term, s.generation
 	}
 	a.job("Preparing review comments…", func() (func(), error) {
 		for _, n := range notes {
@@ -363,7 +363,7 @@ func (a *application) reviewMessage(root string, send bool) {
 			}
 			r.notes = notes
 			r.gen++
-			if !send || term == nil || !slices.Contains(a.sessions, target) || target.term != term || target.generation != generation || !target.running {
+			if !send || term == nil || !a.knownTerminal(target) || target.term != term || target.generation != generation || !target.running {
 				a.services.WriteClipboard(text)
 				a.status = fmt.Sprintf("Copied %d review comments", len(notes))
 				if send {
@@ -381,10 +381,17 @@ func (a *application) reviewMessage(root string, send bool) {
 				return
 			}
 			a.selected = target
+			if target.standalone {
+				a.selected = target.owner
+			}
 			a.project = target.data.Project
 			a.tabTerminal = true
 			a.showFiles = false
 			a.scmVisible = false
+			if f := a.files[target.data.Dir]; f != nil {
+				a.terminalToPanel(f, target)
+				a.tabTerminal = true
+			}
 			a.reviewRoot = ""
 			a.status = "Pasted review into its session terminal without pressing Enter"
 		}, nil

@@ -30,6 +30,7 @@ type sessionView struct {
 	owner                     *sessionView
 	data                      *workspace.Session
 	term                      *terminal.Terminal
+	terminalHandle            ui.Handle
 	running                   bool
 	attention                 int
 	message, diff             string
@@ -199,7 +200,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.33", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.34", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.startKeybindingsWatch()
 		a.applyPreferences()
@@ -338,7 +339,6 @@ func (a *application) alert(s *sessionView, message string) {
 	s.attention++
 	s.message = message
 	if s.standalone && s.owner != nil {
-		s.owner.attention++
 		s.owner.message = message
 	}
 }
@@ -704,8 +704,8 @@ func (a *application) view(c *ui.Context) {
 				}
 				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 					ui.Column(c).Grow(1).Gap(5).Children(func() { ui.Text(c, s.data.Name).FontSize(23).Bold(); ui.Text(c, s.message).TextColor(muted) })
-					if s.attention > 0 {
-						ui.Button(c, fmt.Sprintf("Mark handled (%d)", s.attention)).TextColor(amber).OnClick(func() { s.attention = 0; s.message = "Handled" })
+					if count := a.sessionAttention(s); count > 0 {
+						ui.Button(c, fmt.Sprintf("Mark handled (%d)", count)).TextColor(amber).OnClick(func() { a.clearSessionAttention(s); s.message = "Handled" })
 					}
 					ui.Button(c, "Refresh diff").Disabled(a.busy).OnClick(a.refresh)
 				})
@@ -746,7 +746,7 @@ func (a *application) view(c *ui.Context) {
 			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.33  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.34  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -762,13 +762,8 @@ func (a *application) sidebar(c *ui.Context) {
 		ui.Text(c, "PROJECTS").FontSize(10).Bold().TextColor(muted)
 		for _, p := range a.projects {
 			count := 0
-			for _, s := range a.sessions {
-				if s.data.Project == p {
-					count += s.attention
-				}
-			}
 			a.eachTerminal(func(s *sessionView) {
-				if s.standalone && s.owner == nil && s.data.Project == p {
+				if s.data.Project == p {
 					count += s.attention
 				}
 			})
@@ -800,8 +795,8 @@ func (a *application) sidebar(c *ui.Context) {
 						continue
 					}
 					label := s.data.Name
-					if s.attention > 0 {
-						label = fmt.Sprintf("● %s (%d)", label, s.attention)
+					if count := a.sessionAttention(s); count > 0 {
+						label = fmt.Sprintf("● %s (%d)", label, count)
 					}
 					card := ui.Column(c.Key(s.data.ID)).Padding(11).Gap(6).Radius(8).Background(bg)
 					if s == a.selected {
@@ -809,7 +804,7 @@ func (a *application) sidebar(c *ui.Context) {
 					}
 					card.Children(func() {
 						b := ui.Button(c, label).WidthPercent(100)
-						if s.attention > 0 {
+						if a.sessionAttention(s) > 0 {
 							b.TextColor(amber)
 						}
 						b.OnClick(func() { a.selectSession(s) })

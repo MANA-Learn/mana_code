@@ -69,6 +69,7 @@ func (a *application) toggleTerminalPanel() {
 			a.scmVisible = false
 			a.closePreferences()
 			f.focusTerminal = true
+			f.focusTerminalTarget = s
 		}
 		a.keepTerminalPanel(f)
 	}
@@ -94,6 +95,7 @@ func (a *application) moveTerminalPanel() {
 		a.closePreferences()
 		a.tabTerminal = !a.tabTerminal
 		f.focusTerminal = true
+		f.focusTerminalTarget = s
 	}
 }
 
@@ -103,8 +105,9 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 		return
 	}
 	owner := s
-	if a.knownTerminal(f.panelTerminal) {
-		s = f.panelTerminal
+	s = a.panelSession(f, owner)
+	if s == nil && len(f.terminals) == 0 && terminalColumn(f, owner) == nil {
+		s = owner
 	}
 	if s == nil {
 		return
@@ -146,6 +149,7 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 			label = "Restore terminal panel"
 		}
 		ui.Button(c, label).OnClick(a.moveTerminalPanel)
+		ui.Button(c, "Move to editor area").Disabled(a.busy).OnClick(a.moveTerminalEditor)
 		ui.Button(c, "Move to locked right").Disabled(a.busy).OnClick(a.moveTerminalToLockedRight)
 		ui.Button(c, "Hide terminal panel").OnClick(a.toggleTerminalPanel)
 	})
@@ -187,4 +191,15 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 			f.panelDragging = held
 		}
 	})
+}
+
+func (a *application) panelSession(f *fileWorkspace, owner *sessionView) *sessionView {
+	candidates := append([]*sessionView{f.panelTerminal, owner}, f.terminals...)
+	for _, s := range candidates {
+		if !a.knownTerminal(s) || terminalColumn(f, s) != nil || s == owner && s.term == nil && !s.running {
+			continue
+		}
+		return s
+	}
+	return nil
 }
