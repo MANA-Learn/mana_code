@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/agent"
+	"mana/internal/mayoi/search"
 	"mana/internal/workspace"
 	"os"
 	"os/exec"
@@ -32,13 +33,14 @@ func (a *application) smoke(report string) {
 		var liveTheme bool
 		var liveColumn, liveColumnReturned bool
 		var liveShellTabs bool
-		var liveProjectAttention, liveProjectClose bool
+		var liveProjectAttention, liveProjectClose, liveWorkspaceReplace bool
 		var backgroundShell *sessionView
 		var firstShellTab, closedShellTab *sessionView
 		var beforeA, beforeB, probe string
 		finish := func(result map[string]any) {
 			if result["passed"] == true {
 				result["project_close_keeps_sessions"] = liveProjectClose
+				result["workspace_replace_auto_diff"] = liveWorkspaceReplace
 			}
 			if finished.Swap(true) {
 				return
@@ -54,7 +56,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention || !liveProjectClose {
+			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention || !liveProjectClose || !liveWorkspaceReplace {
 				fail(fmt.Errorf("live terminal column round trip was not verified"))
 				return
 			}
@@ -663,6 +665,46 @@ func (a *application) smoke(report string) {
 						return
 					}
 					liveProjectClose = true
+					a.selectSession(x)
+					f := a.fileSpace()
+					a.job("Preparing native replacement…", func() (func(), error) {
+						err := os.WriteFile(filepath.Join(f.root, "mana-native-replace.txt"), []byte("MANA_NATIVE_REPLACE_OLD\r\n"), 0600)
+						return func() {
+							a.openSearch()
+							f.search.replacing = true
+							f.search.options = search.Options{Query: "MANA_NATIVE_REPLACE_OLD", Include: "mana-native-replace.txt", MatchCase: true}
+							f.search.with = "MANA_NATIVE_REPLACE_NEW"
+							a.scheduleSearch(f)
+						}, err
+					})
+					stage = 39
+				case 39:
+					f := a.fileSpace()
+					if f.search.running || a.runningTerminalIn(f.root) {
+						return
+					}
+					if f.search.result.Count != 1 {
+						fail(fmt.Errorf("replacement fixture was not found: %s", f.search.err))
+						return
+					}
+					a.askSearchReplace(f, f.search.result.Files, -1)
+					if f.search.replacePrompt == nil {
+						fail(fmt.Errorf("native replacement confirmation missing: %s", a.status))
+						return
+					}
+					a.performSearchReplace(f, f.search.replacePrompt)
+					stage = 40
+				case 40:
+					if !strings.Contains(x.diff, "MANA_NATIVE_REPLACE_NEW") {
+						return
+					}
+					f := a.fileSpace()
+					data, err := os.ReadFile(filepath.Join(f.root, "mana-native-replace.txt"))
+					if err != nil || string(data) != "MANA_NATIVE_REPLACE_NEW\r\n" || f.search.replaceResult != "Replaced 1 occurrence in 1 file" {
+						fail(fmt.Errorf("native replacement lost content/count/CRLF: %q %v %s", data, err, f.search.replaceResult))
+						return
+					}
+					liveWorkspaceReplace = true
 					complete()
 				}
 			})

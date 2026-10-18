@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
+	"mana/internal/mayoi/find"
 	"mana/internal/mayoi/search"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,20 +17,25 @@ import (
 
 type searchRow struct{ file, match int }
 type searchState struct {
-	options    search.Options
-	key        string
-	versions   string
-	generation int
-	timer      *time.Timer
-	cancel     context.CancelFunc
-	running    bool
-	err        string
-	result     search.Result
-	rows       []searchRow
-	list       ui.ListState
-	selected   int
-	input      ui.Handle
-	watched    map[string]bool
+	replacing           bool
+	with, replaceResult string
+	replacePrompt       *searchReplacePrompt
+	previewKey          string
+	previewRE           *regexp.Regexp
+	options             search.Options
+	key                 string
+	versions            string
+	generation          int
+	timer               *time.Timer
+	cancel              context.CancelFunc
+	running             bool
+	err                 string
+	result              search.Result
+	rows                []searchRow
+	list                ui.ListState
+	selected            int
+	input               ui.Handle
+	watched             map[string]bool
 }
 
 func (a *application) openSearch() {
@@ -95,6 +102,7 @@ func (a *application) scheduleSearch(f *fileWorkspace) {
 func (a *application) startSearch(f *fileWorkspace, gen int) {
 	s := &f.search
 	options := s.options
+	options.Preview = s.replacing
 	texts := map[string]string{}
 	for _, d := range f.docs {
 		if d.Dirty() {
@@ -161,12 +169,26 @@ func (a *application) openSearchRow(f *fileWorkspace, i int) {
 }
 func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 	s := &f.search
+	previewKey := fmt.Sprintf("%#v", s.options)
+	if s.previewKey != previewKey {
+		s.previewKey = previewKey
+		s.previewRE, _ = find.CompileQuery(s.options.Query, s.options.MatchCase, s.options.WholeWord, s.options.Regex)
+	}
 	ui.Column(c.Key("search:" + f.root)).FillWidth().Grow(1).MinHeight(0).Background(panel).Padding(8).Gap(8).Children(func() {
 		ui.Text(c, "SEARCH").Bold()
+		ui.Checkbox(c, &s.replacing, "Replace in files")
+		s.options.Preview = s.replacing
 		ui.Text(c, "Current workspace · includes unsaved buffers").FontSize(10).TextColor(muted)
 		in := a.textInput(c, &s.options.Query).Label("Search workspace").Placeholder("Search text").Bind(&s.input)
 		if in.Submitted() {
 			a.scheduleSearch(f)
+		}
+		if s.replacing {
+			a.textInput(c, &s.with).Label("Replace workspace matches with").Placeholder("Replace with (empty deletes)")
+			ui.Button(c, "Replace all matches…").Disabled(a.busy || s.running || s.result.Count == 0 || s.result.Limited).OnClick(func() { a.askSearchReplace(f, s.result.Files, -1) })
+		}
+		if s.replaceResult != "" {
+			ui.Text(c, s.replaceResult).FontSize(11).TextColor(amber)
 		}
 		ui.Row(c).Wrap().Gap(10).Children(func() {
 			ui.Checkbox(c, &s.options.MatchCase, "Case")
@@ -205,7 +227,12 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 			r := rows[i]
 			file := result.Files[r.file]
 			if r.match < 0 {
-				ui.Text(c, file.Rel).Bold().SingleLine().FontSize(11)
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, file.Rel).Bold().SingleLine().FontSize(11).Grow(1).MinWidth(0)
+					if s.replacing {
+						a.iconButton(c, iconReplace, "Replace file: "+file.Rel).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, -1) })
+					}
+				})
 				return
 			}
 			m := file.Matches[r.match]
@@ -215,7 +242,10 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 			}
 			b.Children(func() {
 				ui.Text(c, fmt.Sprintf("%d:%d", m.Line+1, m.Col+1)).Width(46).FontSize(10).TextColor(muted)
-				ui.RichText(c, ui.Span{Text: m.Pre}, ui.Span{Text: m.Hit, Color: accent}, ui.Span{Text: m.Post}).FontSize(11).SingleLine()
+				ui.RichText(c, a.searchMatchSpans(s, m)...).FontSize(11).SingleLine().Grow(1).MinWidth(0)
+				if s.replacing {
+					a.iconButton(c, iconReplace, fmt.Sprintf("Replace match: %s:%d:%d", file.Rel, m.Line+1, m.Col+1)).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, r.match) })
+				}
 			})
 		}).Grow(1)
 		if list.Submitted() {

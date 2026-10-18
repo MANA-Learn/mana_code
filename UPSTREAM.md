@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.37 全局替换
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。internal/mayoi/search/replacement.go 改编 cmd/mayoi/search.go replacementsIn/replaceText/replaceInFile/replaceInDoc；cmd/mana/search_replace.go 与 search.go 改编 replaceMatches/replaceAllInFiles/showSearch/searchHeader/searchMatchRow/matchPreview，复用 view.go plural。保留 MIT，图标复用已导入的 Lucide iconReplace，未新增品牌资源。测试改编 search_test.go TestReplaceInFiles/ReplaceOneMatch/SearchViewKeys，扩展 Unicode、上限、窗口布局及跨工作区保护。
+
+MANA 的打开文档使用已导入 editor.ApplyEdits：每个共享缓冲一次撤销，超过 500 个匹配沿用整缓冲编辑；不自动保存。未打开文件逐个在 worker 使用现有 editor.ReadDisk/WriteSave，保留 CRLF、权限和外部修改检查。确认冻结搜索 generation、匹配指纹、范围和替换模板；过期正文拒绝，失败按文件报告，成功项保持，不宣称跨文件原子事务或闭合文件的编辑器撤销。相比原单项直接替换，MANA 当前三个入口均确认范围与磁盘写入影响。
+
+单条、单文件和全部结果入口及 Ctrl/⌘ Shift H 已接入。搜索保留脏缓冲、include/exclude、大小写/单词/正则与系统 OpenSSH；替换拒绝重叠工作区、运行/关闭中终端及 Git/保存/打开任务。Windows 本地路径别名复用打开缓冲，远程 POSIX 名称保持大小写敏感。正则捕获在完整搜索正文中取得，相对偏移供预览展开，避免片段丢失词边界/锚点；基准后改为仅替换预览开启时采集，普通搜索沿用原路径，无捕获模式不增加捕获数组分配。大预览缩略，最多记录 32 组供预览，实际替换仍重新匹配验证。模板、输入/输出、打开文档计划和最坏捕获索引均有上限。完整回归、原生 smoke、分发测量与搜索 worker 基准见 docs/validation-0.37.md。
+
 ## 0.36 关闭文件夹与项目
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/close_scope.go 改编 cmd/mayoi/app.go closeFolder、columns.go closeTabs/closeAll、session.go closeKeeping 及 projects.go closeProjectThen/dropProject；保留 MIT。测试参考原 app_test.go/projects_test.go 的脏关闭、保存、保留布局及项目释放场景，扩展 MANA 目录/会话所有权与异步退出保护。并非照搬 Mayoi 的多窗口关闭；MANA 关闭最后项目后保留欢迎窗口。

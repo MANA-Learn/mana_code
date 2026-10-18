@@ -90,6 +90,25 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if len(f.search.result.Files) != 1 {
 		t.Fatal("remote search failed", f.search.err)
 	}
+	// Closed-file replacement uses the same real OpenSSH conflict-checked save.
+	replacePath := filepath.Join(root, "replace-remote.txt")
+	if _, err := vfs.WriteFile(replacePath, []byte("needle\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.search.options.Query = "needle"
+	f.search.with = "thread"
+	a.scheduleSearch(f)
+	pump(func() bool { return !f.search.running && f.search.result.Count == 1 })
+	a.askSearchReplace(f, f.search.result.Files, -1)
+	if f.search.replacePrompt == nil {
+		t.Fatal("remote replacement did not ask", a.status)
+	}
+	a.performSearchReplace(f, f.search.replacePrompt)
+	pump(func() bool { return !a.busy })
+	replaced, err := vfs.ReadFile(replacePath)
+	if err != nil || string(replaced) != "thread\r\n" {
+		t.Fatal("remote replacement", string(replaced), err, a.status)
+	}
 	a.showSearch = false
 	d.SetText("# Saved remote document\n")
 	a.saveFile(f, d)

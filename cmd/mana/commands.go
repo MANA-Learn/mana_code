@@ -147,6 +147,7 @@ func (a *application) commands() []command {
 			}
 		}, doc},
 		{"edit.findInFiles", "Find in Files", "Shift+CmdOrCtrl+F", a.openSearch, func() bool { return a.project != "" }},
+		{"edit.replaceInFiles", "Replace in Files", "Shift+CmdOrCtrl+H", a.openReplaceInFiles, func() bool { return a.project != "" }},
 		{"go.quickOpen", "Quick Open…", "CmdOrCtrl+P", a.openQuick, func() bool { return a.project != "" }},
 		{"go.commands", "Command Palette…", "Shift+CmdOrCtrl+P", a.openCommands, nil},
 		{"go.line", "Go to Line…", "Ctrl+G", func() { a.openQuick(); a.quickQuery = ":" }, doc},
@@ -316,6 +317,7 @@ func (a *application) commandShortcuts(c *ui.Context, frame ui.Element) {
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
+			case "edit.replaceInFiles":
 			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.sidebar", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.newTerminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
 			default:
 				continue
@@ -343,7 +345,7 @@ func (a *application) commandShortcuts(c *ui.Context, frame ui.Element) {
 			}
 		}
 		hit := false
-		if cmd.id == "view.nextColumn" || cmd.id == "view.prevColumn" || cmd.id == "file.reopenClosed" || cmd.id == "view.sidebar" {
+		if cmd.id == "edit.replaceInFiles" || cmd.id == "view.nextColumn" || cmd.id == "view.prevColumn" || cmd.id == "file.reopenClosed" || cmd.id == "view.sidebar" {
 			hit = frame.OverlayShortcut(stroke.Mods, stroke.Key)
 		} else {
 			hit = frame.Shortcut(stroke.Mods, stroke.Key)

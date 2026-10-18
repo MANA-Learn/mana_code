@@ -11,3 +11,5 @@
 最终分发体积包含程序、Ghostty 原生库、资源与完整许可：Windows x64 19,667,586 字节（19.668 MB），macOS arm64 18,142,980（18.143 MB），Linux x64 19,340,337（19.340 MB）。全部低于 21,000,000 字节迁移上限；后两项为交叉构建，不代表物理设备 UI/IME 运行验证。本批每帧仅新增关闭保存状态的常数检查；没有据此宣称完整 Mayoi 性能对齐，也没有重复未变更的编辑器帧基准。
 
 Windows 原生 smoke 全项 PASS（build/0.36/native-smoke.json，约 51 秒）。新增 project_close_keeps_sessions：真实后台 shell 发铃、Next attention 定位后关闭该运行中项目，检查文件工作区释放、shell 关闭、项目栏项移除、关闭状态保存、磁盘 worktree 保留，原 x/y 会话监控继续存在。全部原提醒、主题保留 VT、shell/栏移动与关闭重开、自动 diff、hunk 和回滚/undo 闭环仍通过。CLI 仅 codex --version；未调用模型。未运行并行重负载，首次 smoke 即通过。
+
+提交 9f5114d1f73a97fd3a57a7f854c236be0aed02ab 的 CI run [39108487714](https://github.com/MANA-Learn/mana_code/actions/runs/39108487714) 三平台全部成功：macOS job 117619370463、Windows 117619370628、Linux 117619370643。包含各自主机构建、预算检查、Go 全包测试/vet、MyGo 终端包测试。此为平台 CI 运行验证，仍不代替物理 Mac GUI、剪贴板和 IME 检查。

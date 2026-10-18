@@ -23,8 +23,10 @@ const MaxMatches = 20000
 type Options struct {
 	Query, Include, Exclude     string
 	MatchCase, WholeWord, Regex bool
+	Preview                     bool // Capture metadata is needed only for replacement previews.
 }
 type Match struct {
+	groups                []int
 	Start, End, Line, Col int
 	Pre, Hit, Post        string
 	Text                  string
@@ -90,7 +92,7 @@ func Run(ctx context.Context, root string, o Options, texts map[string]string) (
 						continue
 					}
 				}
-				f := searchFileText(root, rel, texts, re, fold, MaxMatches+1, false)
+				f := searchFileText(root, rel, texts, re, fold, MaxMatches+1, false, o.Preview)
 				if f == nil {
 					continue
 				}
@@ -108,7 +110,7 @@ func Run(ctx context.Context, root string, o Options, texts map[string]string) (
 						stopped.Store(true)
 						break
 					}
-					dest.Matches = append(dest.Matches, Match{m.start, m.end, m.line, m.col, m.pre, m.hit, m.post, m.text})
+					dest.Matches = append(dest.Matches, Match{groups: m.groups, Start: m.start, End: m.end, Line: m.line, Col: m.col, Pre: m.pre, Hit: m.hit, Post: m.post, Text: m.text})
 					out.Count++
 				}
 				out.Files = append(out.Files, dest)

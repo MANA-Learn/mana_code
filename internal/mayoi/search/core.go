@@ -28,6 +28,7 @@ const (
 // searchMatch is a match of search in a file. Its offsets are of the
 // file's text with its lines ended by "\n", as a document holds it.
 type searchMatch struct {
+	groups     []int  // Relative capture offsets, bounded for replacement previews.
 	start, end int    // byte offsets in the text
 	text       string // the text matched
 	line, col  int    // where it starts: its line, and runes into it, from 0
@@ -48,7 +49,7 @@ type searchFile struct {
 // it finds nothing, unless partial, or when it cannot read the file, as
 // one too large or binary. fold, when it is of a query, finds its
 // matches as re does, quicker. It may run on any goroutine.
-func searchFileText(root, rel string, texts map[string]string, re *regexp.Regexp, fold foldQuery, limit int, partial bool) *searchFile {
+func searchFileText(root, rel string, texts map[string]string, re *regexp.Regexp, fold foldQuery, limit int, partial bool, preview ...bool) *searchFile {
 	path := filepath.Join(root, filepath.FromSlash(rel))
 	f := &searchFile{path: path, rel: rel}
 	text, ok := texts[rel]
@@ -58,9 +59,18 @@ func searchFileText(root, rel string, texts map[string]string, re *regexp.Regexp
 	if ok {
 		locs, folded := fold.matches(text, limit)
 		if !folded {
-			locs = re.FindAllStringIndex(text, limit)
+			if len(preview) > 0 && preview[0] && re.NumSubexp() > 0 && re.NumSubexp() <= 32 {
+				locs = re.FindAllStringSubmatchIndex(text, limit)
+			} else {
+				locs = re.FindAllStringIndex(text, limit)
+			}
 		}
 		f.matches = matchesAt(text, locs)
+		if re.NumSubexp() > 32 {
+			for i := range f.matches {
+				f.matches[i].groups = nil
+			}
+		}
 		if len(f.matches) > 0 {
 			f.fingerprint = sha256.Sum256([]byte(text))
 		}
@@ -195,8 +205,19 @@ func matchesAt(text string, locs [][]int) []searchMatch {
 		hitEnd := min(m[1], lineEnd)
 		from := runeStart(text, max(lineStart, m[0]-previewBytes))
 		to := runeStart(text, min(lineEnd, hitEnd+previewBytes))
+		var groups []int
+		if len(m) > 2 {
+			groups = make([]int, len(m))
+			for i, offset := range m {
+				groups[i] = offset
+				if offset >= 0 {
+					groups[i] -= m[0]
+				}
+			}
+		}
 		out = append(out, searchMatch{
-			start: m[0], end: m[1], text: text[m[0]:m[1]],
+			groups: groups,
+			start:  m[0], end: m[1], text: text[m[0]:m[1]],
 			line: line, col: utf8.RuneCountInString(text[lineStart:m[0]]),
 			pre: text[from:m[0]], hit: text[m[0]:hitEnd], post: text[hitEnd:to],
 		})

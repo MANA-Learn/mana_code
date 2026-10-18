@@ -39,7 +39,7 @@
 | `edit.findNext` | Find Next | 已接入，继续验证 |
 | `edit.findPrev` | Find Previous | 已接入，继续验证 |
 | `edit.findInFiles` | Find in Files | 已接入，继续验证 |
-| `edit.replaceInFiles` | Replace in Files | 待迁移 |
+| `edit.replaceInFiles` | Replace in Files | 已接入：单条/单文件/全部、确认与预览、打开缓冲一次撤销、闭合文件冲突检查保存、SSH 和范围/进程保护；继续验证 |
 | `sel.comment` | Toggle Line Comment | 已接入，继续验证 |
 | `sel.indent` | Indent Lines | 已接入，继续验证 |
 | `sel.outdent` | Outdent Lines | 已接入，继续验证 |

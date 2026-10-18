@@ -106,7 +106,7 @@ func (a *application) macroPromptOpen() bool {
 		return true
 	}
 	if f := a.fileSpace(); f != nil {
-		if f.pendingClose != nil {
+		if f.pendingClose != nil || f.search.replacePrompt != nil {
 			return true
 		}
 		if g := f.scm; g != nil && (g.commitPreview != nil || g.undoCommitPreview != nil || g.discardPreview != nil || g.needsStage) {
