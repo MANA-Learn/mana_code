@@ -519,28 +519,8 @@ func (o Op) Title() string {
 // A rebase picks commits as a cherry-pick does, so it is looked for
 // first.
 func (r *Repo) InProgress() Op {
-	names := []string{"rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD"}
-	paths := make([]string, len(names))
-	for i, n := range names {
-		paths[i] = filepath.Join(r.Dir, n)
-	}
-	// At one round trip to a remote host.
-	there, _ := vfs.StatMany(paths)
-	exists := func(name string) bool {
-		_, ok := there[filepath.Join(r.Dir, name)]
-		return ok
-	}
-	switch {
-	case exists("rebase-merge"), exists("rebase-apply"):
-		return OpRebase
-	case exists("CHERRY_PICK_HEAD"):
-		return OpCherryPick
-	case exists("REVERT_HEAD"):
-		return OpRevert
-	case exists("MERGE_HEAD"):
-		return OpMerge
-	}
-	return ""
+	op, _ := r.CurrentOperation()
+	return op
 }
 
 // Merge merges rev into the branch checked out, with the message git
@@ -598,6 +578,9 @@ func (r *Repo) Reset(hash string, mode ResetMode) error {
 // Continue goes on with op once its conflicts are resolved and staged,
 // with the message it proposes.
 func (r *Repo) Continue(op Op) error {
+	if err := r.checkOperation(op); err != nil {
+		return err
+	}
 	_, err := r.run(nil, string(op), "--continue")
 	return err
 }
@@ -605,6 +588,9 @@ func (r *Repo) Continue(op Op) error {
 // Abort undoes op, bringing back HEAD, the index and the work tree as
 // they were before it.
 func (r *Repo) Abort(op Op) error {
+	if err := r.checkOperation(op); err != nil {
+		return err
+	}
 	_, err := r.run(nil, string(op), "--abort")
 	return err
 }

@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.38 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.39 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、Git Continue/Abort、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 紧凑项目栏与原生终端](docs/images/prototype-0.35-project-rail.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.38 状态 |
+| 能力 | 0.39 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -49,6 +49,7 @@
 | 源文件撤销 | 已在 index 的普通文件可预览、确认恢复 index 版本；独立恢复记录与 Undo，保留暂存内容 |
 | 审阅评论 | 编辑器行旁标记、diff 行内卡片与范围摘录、前后导航、分工作区持久化、编辑/删除/恢复、复制与终端草稿 |
 | Git 提交 | 多行草稿、Commit / Commit & Push / Amend / Undo last commit，Ctrl/⌘ Enter；范围提示、索引锁与恢复记录 |
+| Git 操作 | merge/rebase/cherry-pick/revert 的 Continue / Abort；冲突暂存、全仓库确认与手工恢复记录 |
 | 分支与同步 | 模糊选择/创建分支、Fetch、仅快进 Pull、当前分支 Push；受管会话保持 detached |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
 | Remote SSH | 系统 OpenSSH、配置别名、远程文件/终端/隔离会话、自动 diff、断线提醒与重连 |
@@ -60,6 +61,14 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.39 Continue / Abort
+
+Source Control 检测 merge、rebase、cherry-pick 或 revert 后，显示 Continue / Abort。先保存整个仓库的缓冲、停止所属终端，解决冲突并暂存，再继续；非 rebase 可填写提交说明，留空使用 Git 的说明。再次冲突会保留暂停状态。
+
+Abort 必须确认；从子目录继续也先披露整个仓库范围。操作前保存 HEAD、原始 index、相关 Git 操作元数据及当前修改的恢复记录，并在执行前重新检查。恢复记录供手工恢复，不提供此类操作的一键撤销。拒绝受管 agent 会话、外部 index.lock、过期预览、无法安全记录的非普通修改文件及超限记录；保留其他会话和新草稿。详见 [0.39 验证记录](docs/validation-0.39.md)。
+
+![Git 操作与仓库范围确认，960×800 原生测试视图](docs/images/prototype-0.39-git-operation.png)
 
 ## 0.38 Commit & Push
 
@@ -315,17 +324,17 @@ PNG/JPEG/GIF/WebP/BMP 打开为图片标签，支持透明背景、拟合、分�
 
 ## 平台与体积
 
-0.38 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.39 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.741 MB | 完整应用、vet、原生 smoke 与 VT/SSH 回归通过 |
-| macOS | Apple Silicon | 约 18.212 MB | 交叉编译通过，物理 GUI/IME 待验证 |
-| Linux | x64 | 约 19.411 MB | 交叉编译通过，物理 GUI 待验证 |
+| Windows | x64 | 约 19.793 MB | 完整应用、后端包、vet、原生 smoke 与 VT/SSH 回归通过 |
+| macOS | Apple Silicon | 约 18.247 MB | 交叉编译通过，物理 GUI/IME 待验证 |
+| Linux | x64 | 约 19.461 MB | 交叉编译通过，物理 GUI 待验证 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
-0.37 的 Windows/macOS/Linux 主机 CI 已全部通过；0.38 的主机 CI 随本批推送继续验证。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
+0.38 的 Windows/macOS/Linux 主机 CI 已全部通过；0.39 的主机 CI 随本批推送继续验证。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
 
 ## 从源码运行
 

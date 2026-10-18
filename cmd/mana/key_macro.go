@@ -109,7 +109,7 @@ func (a *application) macroPromptOpen() bool {
 		if f.pendingClose != nil || f.search.replacePrompt != nil {
 			return true
 		}
-		if g := f.scm; g != nil && (g.commitPreview != nil || g.undoCommitPreview != nil || g.discardPreview != nil || g.needsStage) {
+		if g := f.scm; g != nil && (g.operationPreview != nil || g.commitPreview != nil || g.undoCommitPreview != nil || g.discardPreview != nil || g.needsStage) {
 			return true
 		}
 	}

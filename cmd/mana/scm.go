@@ -64,6 +64,7 @@ type scmState struct {
 	commitPreview     *sourcecontrol.CommitPlan
 	undoCommitPreview *sourcecontrol.UndoCommitPlan
 	undoCommitDraft   string
+	operationPreview  *sourcecontrol.OperationPlan
 }
 
 func (f *fileWorkspace) sourceControl() *scmState {

@@ -86,8 +86,8 @@
 | `git.unstageFile` | Unstage File | 部分接入：会话/源目录文件、首次提交前取消暂存；更多 index 形态继续迁移 |
 | `git.stageAll` | Stage All Changes | 部分接入：会话与源目录范围批量操作、单次 index 发布与恢复；symlink/submodule 和完整冲突继续迁移 |
 | `git.undoCommit` | Undo Last Commit | 已接入：首父提交/初始分支、浅克隆与过期校验，保留 index/工作文件，继续验证 |
-| `git.continue` | Continue Merge, Rebase or Cherry-Pick | 待迁移 |
-| `git.abort` | Abort Merge, Rebase or Cherry-Pick… | 待迁移 |
+| `git.continue` | Continue Merge, Rebase or Cherry-Pick | 已接入 merge/rebase/cherry-pick/revert：解决并暂存、消息、再次冲突、全仓库保护及手工恢复记录；继续验证 |
+| `git.abort` | Abort Merge, Rebase or Cherry-Pick… | 已接入：全仓库确认、过期/运行/受管会话保护，原生 Git abort 与手工恢复记录；继续验证 |
 | `git.switchBranch` | Switch Branch… | 已接入：模糊分支列表、仓库范围缓冲保护、受管会话保持 detached，继续验证 |
 | `git.createBranch` | Create Branch… | 已接入：选择器输入新名称创建并切换，原生名称校验，继续验证 |
 | `git.blame` | Inline Blame | 待迁移 |

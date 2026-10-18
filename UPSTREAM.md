@@ -4,6 +4,16 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+Mayoi 固定为 `119343b4458453c0a52f9bce8238fc5903cd9eff`（MIT）；MyGo 固定为 `f58e5a0d8ba9` 并保留本地补丁记录。每批按原路径、修改与验证单独登记，原版权和完整许可证随源代码及分发保留；尚未迁移的能力以 docs/mayoi-parity.md 为准。
+
+## 0.39 Continue / Abort
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/scm_operation.go 改编 cmd/mayoi/git.go continueOp/abortOp/abortOpOf；internal/mayoi/git/operation.go 及 git.go 复用已导入 internal/git/git.go Continue/Abort 并补检查式状态读取、sequencer todo 类型与目标树路径读取。internal/sourcecontrol/operation.go 为 MANA 恢复适配层，测试参考 internal/git/git_test.go TestConflictContinueAbort/TestRebaseConflict，保留 MIT。
+
+MANA 在原生 Git 执行前保存 HEAD/branch、原始 index、操作元数据（含 autostash 线索）、当前修改，以及潜在 checkout 目标处被忽略/未跟踪文件的内容；执行前重复检查。Git 自行管理 sequencer 与真实索引锁；不使用替代 index 执行 Continue/Abort，也不宣称操作后的自动撤销。记录单文件 16 MiB、合计 64 MiB、修改路径 20,000、元数据项 4,096 上限；非普通修改文件/逃逸路径拒绝。原会话及检查点格式不变，新增 source-operations 手工恢复记录。
+
+原生 SCM 控件/命令绑定原仓库、锁全仓库缓冲，阻止受管会话与运行/关闭中的所属终端；Abort 及子目录 Continue 确认整个仓库范围。继续前要求解决和暂存；非 rebase 可自定义消息，再次冲突保持暂停，新草稿不被旧回调清除。四类 Continue/Abort、过期/foreign lock/持久化失败、重复冲突、ignored collision、SSH loopback、窄窗实际控件与冲突暂存测试通过；全量与原生验证结果见 docs/validation-0.39.md。仍不表示完整 Mayoi 基线已达成。
+
 ## 0.38 Commit & Push
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/scm_commit.go 改编 cmd/mayoi/scm.go commit(push) 的成功后推送与 stage-all 选择，复用既有 MANA CommitPlan、索引锁及恢复记录。internal/mayoi/git/git.go 的 Push 提取共同实现，普通 Push 行为保留；commit_push.go 添加完整提交 OID、所属分支检查、固定 refspec 及首次 tracking 设置。测试参考 cmd/mayoi/git_test.go TestPushPullFetch 与已导入 internal/git/git_test.go，保留 MIT。

@@ -18,6 +18,11 @@ import (
 
 func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 	g := f.sourceControl()
+	if g.status != nil && g.status.Op != "" {
+		a.scmOperationView(c, f)
+		return
+	}
+	g.operationPreview = nil
 	allowed := a.sourceIndexAllowed(f) && g.repo != nil
 	if g.commitPreview != nil && (g.commitPreview.Message() != strings.TrimSpace(g.message) || g.commitPreview.Amend() != g.amend) {
 		g.commitPreview = nil

@@ -211,6 +211,8 @@ func (a *application) commands() []command {
 			return f != nil && a.repositoryWriteAllowed(f, f.sourceControl().repo)
 		}},
 		{"git.push", "Push", "", func() { a.gitNetwork("Push") }, func() bool { return a.project != "" && !a.busy }},
+		{"git.continue", "Continue Git Operation", "", func() { a.prepareSourceOperation(a.fileSpace(), false) }, a.sourceOperationAllowed},
+		{"git.abort", "Abort Git Operation", "", func() { a.prepareSourceOperation(a.fileSpace(), true) }, a.sourceOperationAllowed},
 		{"git.commit", "Commit", "", func() { a.sourceCommitCommand(false, false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.commitPush", "Commit & Push", "", func() { a.sourceCommitCommandMode(false, false, true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.amend", "Amend Last Commit", "", func() { a.sourceCommitCommand(true, false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
