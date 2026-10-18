@@ -161,6 +161,8 @@ func (a *application) closeImage(f *fileWorkspace, v *imageTab) {
 		f.activeImage = nil
 		if len(f.images) > 0 {
 			a.selectImage(f, f.images[len(f.images)-1])
+		} else if col := f.currentColumn(); col != nil && col.terminalActive && col.terminal != nil {
+			a.activateColumn(f, col, true)
 		} else if f.active != nil {
 			f.active.Focus()
 		}

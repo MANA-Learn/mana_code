@@ -14,12 +14,15 @@ import (
 )
 
 type fileColumn struct {
-	id     int
-	tabs   []*editor.Document
-	active *editor.Document
-	weight float32
-	body   ui.Handle
-	locked bool
+	id             int
+	tabs           []*editor.Document
+	active         *editor.Document
+	weight         float32
+	body           ui.Handle
+	locked         bool
+	terminal       *sessionView
+	terminalActive bool
+	terminalView   ui.Handle
 }
 
 func (f *fileWorkspace) containsDocument(d *editor.Document) bool {
@@ -53,11 +56,15 @@ func (a *application) activateColumn(f *fileWorkspace, col *fileColumn, focus bo
 	if focus {
 		f.columnFocus = true
 		for _, c := range f.columns {
+			c.terminalView.CancelFocus()
+			c.body.CancelFocus()
 			for _, d := range c.tabs {
 				d.ClearFocus()
 			}
 		}
-		if col.active != nil {
+		if col.terminalActive && col.terminal != nil && col.terminal.term != nil {
+			col.terminalView.Focus()
+		} else if col.active != nil {
 			col.active.Focus()
 		} else {
 			col.body.Focus()
@@ -82,6 +89,7 @@ func (a *application) showDocumentIn(f *fileWorkspace, col *fileColumn, d *edito
 		a.scheduleFileLayout(f)
 		return d
 	}
+	col.terminalActive = false
 	for _, v := range col.tabs {
 		if v.SameBuffer(d) {
 			a.bindLayoutView(f, v)
@@ -175,9 +183,11 @@ func (a *application) releaseColumnView(f *fileWorkspace, col *fileColumn, d *ed
 		col.active = nil
 		if len(col.tabs) > 0 {
 			col.active = col.tabs[len(col.tabs)-1]
+		} else if col.terminal != nil {
+			col.terminalActive = true
 		}
 	}
-	if len(col.tabs) == 0 && !col.locked {
+	if len(col.tabs) == 0 && col.terminal == nil && !col.locked && !slices.ContainsFunc(f.columns, func(c *fileColumn) bool { return c != col && c.locked }) {
 		f.columns = slices.DeleteFunc(f.columns, func(c *fileColumn) bool { return c == col })
 	}
 	if len(f.columns) > 0 {
@@ -206,20 +216,25 @@ func (a *application) moveFileTab(by int) {
 		if v.SameBuffer(d) {
 			a.releaseColumnView(f, from, d)
 			to.active = v
+			to.terminalActive = false
 			a.activateColumn(f, to, true)
 			return
 		}
 	}
 	from.tabs = slices.DeleteFunc(from.tabs, func(v *editor.Document) bool { return v == d })
-	if len(from.tabs) == 0 && !from.locked {
+	if len(from.tabs) == 0 && from.terminal == nil && !from.locked && !slices.ContainsFunc(f.columns, func(c *fileColumn) bool { return c != from && c.locked }) {
 		f.columns = slices.DeleteFunc(f.columns, func(c *fileColumn) bool { return c == from })
 	} else if len(from.tabs) > 0 {
 		from.active = from.tabs[len(from.tabs)-1]
 	} else {
 		from.active = nil
+		if from.terminal != nil {
+			from.terminalActive = true
+		}
 	}
 	to.tabs = append(to.tabs, d)
 	to.active = d
+	to.terminalActive = false
 	a.activateColumn(f, to, true)
 }
 
@@ -271,7 +286,7 @@ func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
 		ui.Row(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			for i, col := range f.columns {
 				box := ui.Column(c.Key(col.id)).Bind(&col.body).Basis(0).Grow(col.weight).MinWidth(0).MinHeight(0).Clip().Label(fmt.Sprintf("Editor column %d", col.id))
-				if col.active == nil {
+				if col.active == nil || col.terminalActive && col.terminal != nil && col.terminal.term == nil {
 					box = box.Focusable()
 				}
 				if col == f.currentColumn() {
@@ -291,7 +306,7 @@ func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
 						ui.Button(c, label).OnClick(func() { a.toggleColumnLock(f, col) })
 					})
 					a.editorColumnView(c, f, col)
-					if col == f.currentColumn() && (col.active != nil && col.active.Focused(c) || col.active == nil && col.body.Focused(c)) {
+					if col == f.currentColumn() && (col.terminalActive && col.terminalView.Focused(c) || !col.terminalActive && col.active != nil && col.active.Focused(c) || (col.active == nil || col.terminalActive && col.terminal != nil && col.terminal.term == nil) && col.body.Focused(c)) {
 						f.columnFocus = false
 					}
 					if i+1 < len(f.columns) {

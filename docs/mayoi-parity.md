@@ -105,7 +105,7 @@
 | `view.newTerminal` | New Terminal | 部分接入，需补齐 |
 | `view.terminalTab` | New Terminal in Editor Area | 部分接入，需补齐 |
 | `view.terminalMove` | Move Terminal to Editor Area or Panel | 已接入，继续验证 |
-| `view.terminalLockRight` | Move Terminal to Locked Right Column | 待迁移 |
+| `view.terminalLockRight` | Move Terminal to Locked Right Column | 已接入现有会话终端、返回面板和位置恢复；多终端/完整跨类型标签继续迁移 |
 | `view.lockColumn` | Toggle Column Lock | 已接入文本栏：打开避让、空锁栏、恢复/工作栏；跨类型栏继续迁移 |
 | `view.splitRight` | Split Right | 已接入文本分栏，其他类型继续迁移 |
 | `view.nextColumn` | Focus Next Column | 已接入文本栏 |

@@ -36,6 +36,9 @@ func (a *application) activeDocument() (*fileWorkspace, *editor.Document) {
 	if f.activeImage != nil {
 		return f, nil
 	}
+	if col := f.currentColumn(); col != nil && col.terminalActive && col.terminal != nil {
+		return f, nil
+	}
 	return f, f.active
 }
 func (a *application) changePreference(change func(*settings.Prefs)) {
@@ -208,6 +211,7 @@ func (a *application) commands() []command {
 		{"git.stageAll", "Stage All Changes", "", func() { a.indexAllCommand(false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.unstageAll", "Unstage All Changes", "", func() { a.indexAllCommand(true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalPanel, session},
+		{"view.terminalLockRight", "Move Terminal to Locked Right Column", "", a.moveTerminalToLockedRight, func() bool { return session() && !a.busy }},
 		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, session},
 		{"view.splitRight", "Split Right", "CmdOrCtrl+\\", a.splitFileRight, doc},
 		{"view.lockColumn", "Toggle Column Lock", "", a.toggleActiveColumnLock, func() bool {

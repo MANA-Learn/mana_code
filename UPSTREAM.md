@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.32 会话终端右侧锁栏
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。terminal_columns.go 改编 columnlock.go terminalToLockedRight/moveTerminalToLockedRight 与 panel.go terminalToColumn/terminalToPanel；保留 MIT。复用原有会话、Ghostty VT 和进程，移动不调用 launch/terminal.New；面板与栏只显示一个视图。已有文本栏保持共享缓冲，锁栏仍避让隐式文件打开。终端栏复用返回面板和锁栏空位，不重复创建同一会话终端。
+
+Column/Tab.Terminal 保存位置；恢复仅重新关联同一工作区的已加载会话，不自动启动 agent，重复终端标记不产生多视图。活动终端栏不提供隐藏文档为当前文档，移动保留 generation、输入、会话目录和脏缓冲/Git 保护。用户返回编辑器时取消旧的待焦点请求；关闭最后文档可显示同栏终端，含锁栏时保留工作栏。
+
+真实 VT/内存连接测试覆盖移动、返回、单次输入、画布边界、焦点切换、现有面板、布局恢复与不启动进程。原生 smoke 增加实际运行的演示进程跨栏往返并检查同一 VT/generation/running，保留原自动 diff/回退闭环。当前接入现有会话终端；完整多终端创建、终端关闭历史/拖放及全部跨类型标签继续迁移。见 docs/validation-0.32.md。
+
 ## 0.31 文件与搜索侧栏
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。`cmd/mana/file_sidebar.go` 改编 view.go 的 toggleSidebar/toggleSidebarRight/splitter，复用已导入 settings.Layout；保留 MIT。file_sidebar_view.go 仅从 MANA 原 files.go 提取已有文件树/搜索，不引入第二套文件逻辑。编辑区与侧栏使用固定 key，在隐藏或左右重排后保留视图，并继续使用已有重挂载选区恢复。

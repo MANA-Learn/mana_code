@@ -10,7 +10,6 @@ import (
 	"maps"
 	"math"
 
-	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/settings"
 )
@@ -53,6 +52,10 @@ func (a *application) keepTerminalPanel(f *fileWorkspace) {
 
 func (a *application) toggleTerminalPanel() {
 	if f := a.fileSpace(); f != nil && a.selected != nil {
+		if terminalColumn(f, a.selected) != nil {
+			a.terminalToPanel(f, a.selected)
+			return
+		}
 		p := a.terminalPanel(f)
 		p.Hidden = !p.Hidden
 		if p.Hidden {
@@ -68,6 +71,10 @@ func (a *application) toggleTerminalPanel() {
 
 func (a *application) moveTerminalPanel() {
 	if f := a.fileSpace(); f != nil && a.selected != nil {
+		if terminalColumn(f, a.selected) != nil {
+			a.terminalToPanel(f, a.selected)
+			return
+		}
 		p := a.terminalPanel(f)
 		if p.Hidden {
 			p.Hidden = false
@@ -85,19 +92,23 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 	if f == nil {
 		return
 	}
+	if terminalColumn(f, s) != nil {
+		return
+	}
 	p := a.terminalPanel(f)
 	if p.Hidden {
 		ui.Button(c, "Show terminal panel").OnClick(a.toggleTerminalPanel)
 		return
 	}
 	a.agentBar(c, s)
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, "TERMINAL").FontSize(10).Bold().TextColor(muted).Grow(1)
 		label := "Maximize terminal"
 		if a.tabTerminal {
 			label = "Restore terminal panel"
 		}
 		ui.Button(c, label).OnClick(a.moveTerminalPanel)
+		ui.Button(c, "Move to locked right").Disabled(a.busy).OnClick(a.moveTerminalToLockedRight)
 		ui.Button(c, "Hide terminal panel").OnClick(a.toggleTerminalPanel)
 	})
 	_, h := c.Size()
@@ -110,14 +121,7 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 	}
 	box.Children(func() {
 		if s.term != nil {
-			view := terminal.View(c, s.term).Fill()
-			if f.focusTerminal {
-				view.Focus()
-				f.focusTerminal = false
-			}
-			if view.Focused() {
-				a.keys.focus = placeTerminal
-			}
+			a.sessionTerminalView(c, f, s, nil)
 		} else {
 			ui.Column(c).Fill().Center().Children(func() { ui.Text(c, "Run your agent here. Background bells light up its session.").TextColor(muted) })
 		}

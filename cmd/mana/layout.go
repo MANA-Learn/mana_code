@@ -135,6 +135,13 @@ func (a *application) snapshotFileLayout(f *fileWorkspace) ([]settings.Column, i
 	if len(f.columns) > 0 {
 		for _, col := range f.columns {
 			appendColumn(col.tabs, col.active, col.weight, col.locked)
+			if col.terminal != nil {
+				cs := &cols[len(cols)-1]
+				if col.terminalActive {
+					cs.Active = len(cs.Tabs)
+				}
+				cs.Tabs = append(cs.Tabs, settings.Tab{Terminal: true})
+			}
 		}
 		column = min(max(f.column, 0), len(cols)-1)
 	} else if len(f.docs) > 0 {
@@ -352,6 +359,7 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 	seenImages := map[string]*imageTab{}
 	var activeImage *imageTab
 	var focused *fileColumn
+	terminalRestored := false
 	for i, cs := range saved.Columns {
 		f.nextColumn++
 		weight := cs.Weight
@@ -360,7 +368,20 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 		}
 		col := &fileColumn{id: f.nextColumn, weight: weight, locked: cs.Locked}
 		for k, ts := range cs.Tabs {
-			if ts.Terminal || ts.Diff != "" {
+			if ts.Terminal {
+				if !terminalRestored {
+					for _, s := range a.sessions {
+						if s.data.Dir == f.root {
+							col.terminal = s
+							col.terminalActive = k == cs.Active
+							terminalRestored = true
+							break
+						}
+					}
+				}
+				continue
+			}
+			if ts.Diff != "" {
 				continue
 			}
 			path := layoutPath(f.root, ts.File)
@@ -411,7 +432,7 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 				}
 			}
 		}
-		if len(col.tabs) > 0 || col.locked {
+		if len(col.tabs) > 0 || col.locked || col.terminal != nil {
 			if col.active == nil && len(col.tabs) > 0 {
 				col.active = col.tabs[len(col.tabs)-1]
 			}

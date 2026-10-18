@@ -32,7 +32,7 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 					if d.Dirty() {
 						label = "● " + label
 					}
-					if d == selected && f.activeImage == nil {
+					if d == selected && f.activeImage == nil && (col == nil || !col.terminalActive) {
 						label = "▸ " + label
 					}
 					ui.Button(c.Key(d.Path()), label).OnClick(func() {
@@ -45,6 +45,19 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 					})
 					ui.Button(c.Key(d.Path()+":close"), "×").OnClick(func() { a.closeFile(f, d) })
 				}
+				if col != nil && col.terminal != nil {
+					label := "Terminal · " + col.terminal.data.Name
+					if col.terminal.attention > 0 {
+						label = "● " + label
+					}
+					if col.terminalActive {
+						label = "▸ " + label
+					}
+					button := ui.Button(c.Key("terminal:"+col.terminal.data.ID), label).OnClick(func() { col.terminalActive = true; a.activateColumn(f, col, true) })
+					if col.terminal.attention > 0 {
+						button.TextColor(amber).Background(amber.Alpha(.12))
+					}
+				}
 				if col == nil {
 					a.imageTabs(c, f)
 				}
@@ -55,8 +68,22 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 				ui.Text(c, "Unsaved: "+filepath.Base(p.Path())).Grow(1).TextColor(amber)
 				ui.Button(c, "Save").Disabled(p.Saving).OnClick(func() { a.saveFile(f, p) })
 				ui.Button(c, "Discard buffer").Disabled(p.Saving).OnClick(func() { a.rememberClosedFile(f, p); a.discardFile(f, p) })
-				ui.Button(c, "Cancel").OnClick(func() { a.cancelCommandMacro(); f.pendingClose = nil })
+				ui.Button(c, "Cancel").OnClick(func() {
+					a.cancelCommandMacro()
+					f.pendingClose = nil
+					if f.activeImage != nil {
+						f.activeImage.focus = true
+					} else if col != nil {
+						a.activateColumn(f, col, true)
+					} else if f.active != nil {
+						f.active.Focus()
+					}
+				})
 			})
+		}
+		if col != nil && col.terminalActive && col.terminal != nil {
+			a.terminalColumnView(c, f, col)
+			return
 		}
 		if f.activeImage != nil {
 			a.imageView(c, f, f.activeImage)

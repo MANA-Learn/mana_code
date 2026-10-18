@@ -29,6 +29,7 @@ func (a *application) smoke(report string) {
 		var finished atomic.Bool
 		var liveA, liveB bool
 		var liveTheme bool
+		var liveColumn, liveColumnReturned bool
 		var beforeA, beforeB, probe string
 		finish := func(result map[string]any) {
 			if finished.Swap(true) {
@@ -45,7 +46,11 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			finish(map[string]any{"theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
+			if !liveColumn || !liveColumnReturned {
+				fail(fmt.Errorf("live terminal column round trip was not verified"))
+				return
+			}
+			finish(map[string]any{"terminal_locked_column_live_move": liveColumn && liveColumnReturned, "theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
 		}
 		success := func() {
 			stage = 6
@@ -115,6 +120,31 @@ func (a *application) smoke(report string) {
 							return
 						}
 						liveTheme = true
+					}
+					if x.running && y.running && x.term != nil && y.term != nil {
+						f := a.fileSpace()
+						if !liveColumn {
+							term, gen := x.term, x.generation
+							a.moveTerminalToLockedRight()
+							if terminalColumn(f, x) == nil || x.term != term || x.generation != gen || !x.running {
+								fail(fmt.Errorf("moving live terminal to locked column changed process"))
+								return
+							}
+							liveColumn = true
+						} else if !liveColumnReturned {
+							col, term, gen := terminalColumn(f, x), x.term, x.generation
+							a.terminalToPanel(f, x)
+							if terminalColumn(f, x) != nil || x.term != term || x.generation != gen || !x.running {
+								fail(fmt.Errorf("returning live terminal to panel changed process"))
+								return
+							}
+							// Remove the now-empty test reference column before the
+							// later shared-editor split fixture starts.
+							if col != nil && col.locked {
+								a.toggleColumnLock(f, col)
+							}
+							liveColumnReturned = true
+						}
 					}
 					if x.running && strings.Contains(x.diff, "Hello from agent A") {
 						liveA = true
