@@ -42,6 +42,7 @@ func (a *application) sshChanged(host string) {
 		for root, f := range a.files {
 			if remote.HostOf(root) == host {
 				f.invalidateBlame()
+				f.invalidateEditorChanges()
 			}
 		}
 	}

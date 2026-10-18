@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/highlight"
+	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/theme"
 	"runtime"
 )
@@ -53,6 +54,9 @@ func (d *Document) View(c *ui.Context) {
 	d.observe()
 	snap := d.buf.Snapshot()
 	gutterW := f.gutterWidth(snap.LineCount())
+	if len(d.reviewHints) > 0 {
+		gutterW += 16
+	}
 	g := geometry{lineH: lineHeight, n: snap.LineCount()}
 	if d.style.WordWrap {
 		g.lines = &d.lines
@@ -104,6 +108,13 @@ func (d *Document) View(c *ui.Context) {
 				return false
 			}
 			if d.keyRoute != nil && d.keyRoute(d, ev) {
+				return true
+			}
+			if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEscape && ev.Mods == 0 && d.peekChange != nil {
+				d.peekChange = nil
+				if d.vimEnabled {
+					d.vimEngine.vimKey(d.editor, ev)
+				}
 				return true
 			}
 			if d.vimEnabled && d.vimEngine.vimKey(d.editor, ev) {
@@ -242,12 +253,27 @@ func (d *Document) View(c *ui.Context) {
 					p.Stroke(ui.Rect{X: r.X + gutterW + x, Y: r.Y + 8 + g.top(line) + float32(row)*lineHeight - d.vscroll.Y, W: w, H: lineHeight}, palette.Accent, 0, 1)
 				}
 			}
+			p.Fill(ui.Rect{X: r.X + d.hscroll.X, Y: r.Y, W: gutterW, H: r.H}, palette.Editor, 0)
 			for i := first; i <= last; i++ {
 				y := r.Y + 8 + g.top(i) - d.vscroll.Y
 				if y+lineHeight < r.Y || y > r.Y+r.H {
 					continue
 				}
-				p.Text(r.X+8, y, fmt.Sprintf("%4d", i+1), max(9, f.size-2), palette.Gutter)
+				p.Text(r.X+d.hscroll.X+8, y, fmt.Sprintf("%4d", i+1), max(9, f.size-2), palette.Gutter)
+				if d.changes.Version == snap.Version() && i < len(d.changes.Lines) {
+					h := g.top(i+1) - g.top(i)
+					x := r.X + d.hscroll.X + gutterW - 7
+					switch d.changes.Lines[i] {
+					case linediff.Added:
+						p.Fill(ui.Rect{X: x, Y: y, W: 3, H: h}, palette.Added, 0)
+					case linediff.Modified:
+						p.Fill(ui.Rect{X: x, Y: y, W: 3, H: h}, palette.Modified, 0)
+					case linediff.Deleted:
+						p.Fill(ui.Rect{X: x, Y: y - 2.5, W: 7, H: 5}, palette.Removed, 2.5)
+					case linediff.DeletedBelow:
+						p.Fill(ui.Rect{X: x, Y: y + h - 2.5, W: 7, H: 5}, palette.Removed, 2.5)
+					}
+				}
 			}
 		})
 		seen := map[int]bool{}
@@ -257,12 +283,13 @@ func (d *Document) View(c *ui.Context) {
 			}
 			seen[hint.From] = true
 			y := 8 + g.top(hint.From) - d.vscroll.Y
-			b := ui.ButtonBase(c.Key("review-hint:"+hint.ID)).Absolute().Left(gutterW-16).Top(y).Size(12, lineHeight).Label("Review comment marker " + hint.ID).Tooltip(hint.Text).Radius(3).Background(p.Accent.Alpha(.25))
+			b := ui.ButtonBase(c.Key("review-hint:"+hint.ID)).Absolute().Left(gutterW-24).Top(y).Size(12, lineHeight).Label("Review comment marker " + hint.ID).Tooltip(hint.Text).Radius(3).Background(p.Accent.Alpha(.25))
 			b.Children(func() { ui.Text(c, "•").TextColor(p.Accent).FontSize(12) })
 			if b.Clicked() && d.onReviewHint != nil {
 				d.onReviewHint(hint.ID)
 			}
 		}
+		d.changeWidgets(c, g, first, last, gutterW, rect.W, rect.H)
 	})
 	if d.onViewChange != nil {
 		state := d.ViewState()

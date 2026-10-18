@@ -77,11 +77,11 @@
 | `git.amend` | Amend Last Commit | 已接入：原生 amend、草稿预填、替代 index 与恢复记录，继续验证 |
 | `git.openChanges` | Open Changes | 部分接入，需补齐 |
 | `git.openAllChanges` | Open All Changes | 已接入分区浏览，整文件操作继续迁移 |
-| `git.nextChange` | Next Change | 部分接入：diff 视图导航；文本编辑器光标导航继续迁移 |
-| `git.prevChange` | Previous Change | 部分接入：diff 视图导航；文本编辑器光标导航继续迁移 |
-| `git.showChange` | Show Change | 待迁移 |
-| `git.revertChange` | Revert Change | 部分接入：diff 的 Revert hunk；编辑器光标命令继续迁移 |
-| `git.stageChange` | Stage Change | 部分接入：diff 的 Stage hunk；编辑器光标命令继续迁移 |
+| `git.nextChange` | Next Change | 已接入 diff 与文本编辑器循环导航，保留自定义键路由 |
+| `git.prevChange` | Previous Change | 已接入 diff 与文本编辑器反向循环导航 |
+| `git.showChange` | Show Change | 已接入光标/行旁标记、旧行浮层、滚动/窄窗/大 hunk 与 Escape |
+| `git.revertChange` | Revert Change | 已接入 HEAD→缓冲一次撤销、分栏共享；原磁盘 hunk 路径保留 |
+| `git.stageChange` | Stage Change | 已接入未保存缓冲、精确映射/组合确认、原始 index 恢复与 SSH；常规已跟踪文本，其他 index 形态继续迁移 |
 | `git.stageFile` | Stage File | 部分接入：会话/源目录文件与原始 index 恢复；symlink/submodule、完整冲突与更多 index 形态继续迁移 |
 | `git.unstageFile` | Unstage File | 部分接入：会话/源目录文件、首次提交前取消暂存；更多 index 形态继续迁移 |
 | `git.stageAll` | Stage All Changes | 部分接入：会话与源目录范围批量操作、单次 index 发布与恢复；symlink/submodule 和完整冲突继续迁移 |
@@ -148,6 +148,8 @@
 0.25 接入有界 PNG/JPEG/GIF/WebP/BMP 原生查看器与图片标签、缩放/拖动、磁盘跟随及 SSH 读取。SVG、超限大图与完整标签布局持久化继续迁移；CPU 图片缓存和 worker 数量按工作区限额，不据此宣称完整 Mayoi 性能对齐。
 
 ## 性能基线
+
+0.41 接入共享文档 Git marks、150 ms 合并后台比较与取消/过期保护、编辑器 hunk 展开和缓冲操作。扩展回归覆盖 100k 跟踪行连续输入，本机原生 Tester 的 100 帧样本约 2.74 ms/帧，最终只标记一行、磁盘保持；这是局部诊断样本，不能替代同设备上游对照或物理 GUI 输入延迟。Git overview/完整元数据监听、更多 index 形态与编辑器 Open Changes 仍需补齐。
 
 0.26 接入 SVG 缓冲实时预览、原生分栏/缩放/拖动、去抖后台解析及过期结果保护；原生渲染范围沿用 MyGo 子集。完整标签/分栏布局持久化和平台 GUI/IME 仍待完成。
 

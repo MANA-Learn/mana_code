@@ -198,6 +198,21 @@ func (a *application) documentKeyInput(d *editor.Document, ev ui.InputEvent) boo
 	if a.keyInput(ev, placeEditor) {
 		return true
 	}
+	if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyF5 && (ev.Mods == ui.Alt || ev.Mods == ui.Alt|ui.Shift) {
+		id, step := "git.nextChange", 1
+		if ev.Mods&ui.Shift != 0 {
+			id, step = "git.prevChange", -1
+		}
+		if !a.defaultKeyDisabled(id, ev.Mods, ev.Key) {
+			root := f.root
+			a.post(func() {
+				if _, active := a.editorChangeTarget(); !f.closed && a.fileRoot() == root && active == d {
+					d.StepChange(step)
+				}
+			})
+			return true
+		}
+	}
 	if ev.Kind == ui.InputKeyDown && ev.Mods == ui.Alt && ev.Key == ui.KeyZ && !a.defaultKeyDisabled("view.wordWrapTab", ev.Mods, ev.Key) {
 		root := f.root
 		a.keys.held, a.keys.holding = ev.Key, true

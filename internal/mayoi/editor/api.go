@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/gitmarks"
 	"mana/internal/mayoi/highlight"
+	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/settings"
 	"mana/internal/mayoi/theme"
@@ -23,17 +25,20 @@ import (
 type Document struct {
 	*editor
 	*documentState
-	viewClosed     bool
-	reviewHints    []ReviewHint
-	onReviewHint   func(string)
-	onAddReview    func()
-	keyRoute       func(*Document, ui.InputEvent) bool
-	keysBlocked    func() bool
-	onViewChange   func()
-	lastLayout     settings.Tab
-	wrapOverride   *bool
-	wrapGeneration int
-	blameProvider  func(*Document, int, uint64, bool) string
+	viewClosed         bool
+	reviewHints        []ReviewHint
+	onReviewHint       func(string)
+	onAddReview        func()
+	keyRoute           func(*Document, ui.InputEvent) bool
+	keysBlocked        func() bool
+	onViewChange       func()
+	lastLayout         settings.Tab
+	wrapOverride       *bool
+	wrapGeneration     int
+	blameProvider      func(*Document, int, uint64, bool) string
+	peekChange         *int
+	onStageChange      func(*Document, linediff.Hunk)
+	stageChangeAllowed func(*Document) bool
 }
 
 // File identity and IO state belong to the buffer, while cursor/scroll,
@@ -43,6 +48,7 @@ type documentState struct {
 	Conflict, Missing, Saving bool
 	primary                   *Document
 	closed                    bool
+	changes                   gitmarks.Marks
 }
 
 // ReviewHint is supplied by the application; rendering never scans files.
@@ -168,6 +174,7 @@ func (d *Document) Close() {
 		return
 	}
 	d.closed = true
+	d.changes.Close()
 	d.views = nil
 	d.typist = nil
 	if d.hl != nil {
@@ -218,6 +225,8 @@ func (d *Document) ExportSave() SaveRequest {
 // Relocate runs on the UI thread after a validated filesystem rename/save-as.
 func (d *Document) Relocate(root, path string) {
 	if d.path != path {
+		d.changes.HeadMoved()
+		d.peekChange = nil
 		if d.hl != nil {
 			d.hl.Close()
 		}

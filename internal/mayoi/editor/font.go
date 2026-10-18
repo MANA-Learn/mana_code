@@ -96,6 +96,6 @@ func (f fontMetrics) indentWidth(s indentStyle) float32 {
 
 // gutterWidth is the width of the line numbers of a document of n lines.
 func (f fontMetrics) gutterWidth(n int) float32 {
-	digits := max(len(strconv.Itoa(n)), 3)
+	digits := max(len(strconv.Itoa(n)), 4)
 	return float32(digits)*f.charW + 28
 }

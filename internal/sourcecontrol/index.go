@@ -42,6 +42,9 @@ type Plan struct {
 	root, dir, head, branch, signature string
 	paths                              []string
 	index                              image
+	text                               *string
+	editorExpanded, editorConfirmed    bool
+	editorBefore                       string
 }
 type indexJournal struct {
 	Root, Dir, Head, Branch, After string
@@ -55,7 +58,15 @@ func imageHash(i image) string {
 	}
 	return sum(i.Data)
 }
-func (p Plan) Count() int { return len(p.paths) }
+func (p Plan) Count() int                { return len(p.paths) }
+func (p Plan) EditorStageExpanded() bool { return p.editorExpanded }
+func (p Plan) ConfirmEditorStage() Plan  { p.editorConfirmed = true; return p }
+func (p Plan) EditorStageContents() (string, string) {
+	if p.text == nil {
+		return "", ""
+	}
+	return p.editorBefore, *p.text
+}
 
 // Preview is opaque: Apply recomputes its paths and saved-file fingerprints.
 // No object, working file, branch or real index is written while inspecting.
@@ -209,6 +220,9 @@ func readIndex(file string) (image, error) {
 // Apply writes only an alternate index until validation and the recovery record
 // are durable. Other files, HEAD and refs are never published by this API.
 func (m *Manager) Apply(r *git.Repo, p Plan) (checkpoint string, result error) {
+	if p.editorExpanded && !p.editorConfirmed {
+		return "", errors.New("review and confirm the combined index changes before staging")
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if r == nil || r.Root != p.root || r.Dir != p.dir {
@@ -230,6 +244,11 @@ func (m *Manager) Apply(r *git.Repo, p Plan) (checkpoint string, result error) {
 	if current.signature != p.signature {
 		return "", errors.New("saved files, HEAD, branch or index changed; refresh")
 	}
+	if p.text != nil {
+		if e := r.EnsureIdle(); e != nil {
+			return "", e
+		}
+	}
 	if e = tx.prepare(current.index); e != nil {
 		return "", e
 	}
@@ -237,7 +256,9 @@ func (m *Manager) Apply(r *git.Repo, p Plan) (checkpoint string, result error) {
 	if e != nil {
 		return "", e
 	}
-	if p.request.Unstage {
+	if p.text != nil {
+		e = alt.StageText(p.paths[0], *p.text)
+	} else if p.request.Unstage {
 		e = alt.Unstage(p.paths...)
 	} else {
 		e = alt.Stage(p.paths...)
@@ -255,6 +276,11 @@ func (m *Manager) Apply(r *git.Repo, p Plan) (checkpoint string, result error) {
 	}
 	if latest.signature != p.signature {
 		return "", errors.New("saved files, HEAD, branch or index changed during preparation")
+	}
+	if p.text != nil {
+		if e := r.EnsureIdle(); e != nil {
+			return "", e
+		}
 	}
 	checkpoint, e = m.save(indexJournal{Root: r.Root, Dir: r.Dir, Head: p.head, Branch: p.branch, After: imageHash(after), Before: current.index})
 	if e != nil {

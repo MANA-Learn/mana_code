@@ -134,6 +134,7 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 		d.Configure(a.settings.Prefs, a.pal)
 		a.editorReviewHints(f, d)
 		a.bindBlame(f, d)
+		a.bindEditorChanges(f, d)
 		d.SetKeyRouting(a.keys.documentInput, a.keys.blocked)
 		if !a.defaultKeyDisabled("edit.find", ui.Cmd, ui.KeyF) && (runtime.GOOS == "darwin" || !d.VimOwnsControlKeys()) && editorPane.Shortcut(ui.Cmd, ui.KeyF) {
 			a.openFind(false)

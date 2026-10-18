@@ -445,10 +445,12 @@ func (r *Repo) Discard(paths ...string) error {
 // StageText puts text in the index as the file at path.
 func (r *Repo) StageText(path, text string) error {
 	mode := "100644"
-	if out, err := r.run(nil, "ls-files", "-s", "--", r.Rel(path)); err == nil {
+	if out, err := r.run(nil, "--literal-pathspecs", "ls-files", "-s", "--", r.Rel(path)); err == nil {
 		if f := strings.Fields(string(out)); len(f) > 0 {
 			mode = f[0]
 		}
+	} else {
+		return err
 	}
 	sha, err := r.run([]byte(text), "hash-object", "-w", "--stdin", "--path", r.Rel(path))
 	if err != nil {

@@ -138,6 +138,7 @@ func (a *application) refreshRepositoryViews(root string) {
 	for _, f := range a.files {
 		if sourcecontrol.WithinScope(root, f.root) {
 			f.invalidateBlame()
+			f.invalidateEditorChanges()
 		}
 		if sourcecontrol.WithinScope(root, f.root) && f.scm != nil {
 			f.scm.stale, f.scm.forceHistory = true, true

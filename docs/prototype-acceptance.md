@@ -1,10 +1,14 @@
-# MANA Code 0.40 开发构建说明
+# MANA Code 0.41 开发构建说明
 
 文首记录当前构建行为；文末保留早期版本的验收步骤和当时边界。当前完成范围以 README、Mayoi 对照清单和本版本验证记录为准。
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.40.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.41.md。
+
+0.41：打开已提交的文本文件并编辑，行号旁会按 HEAD 标记当前缓冲的新增/修改/删除。点击标记或 Show Change 展开；Alt F5 / Shift Alt F5 前后循环。Revert Change (buffer) 是一次共享缓冲编辑，可从任一分栏 Undo，不直接写盘；保存/自动保存规则不变。浮层在窄窗、大 hunk 和横向滚动时保持可用，Escape 关闭并保留 Vim 模式语义。
+
+Stage Change 允许所选缓冲未保存，要求其他缓冲已保存、没有保存/打开任务、同仓库终端已停止且实际退出。相邻独立 index 改动保留；边界歧义先显示“Current index → Proposed index”，可前后浏览/显示全行，Cancel 或 Escape 不写，确认后保存原 index 恢复点。预览后缓冲、路径、HEAD/index 或磁盘变化会拒绝。Undo SCM index 仍要求保存缓冲。当前只处理 HEAD/index 内常规 UTF-8 文本，单版本/目标上限 64 MiB，symlink/submodule 等继续迁移；未跟踪文件沿用整文件暂存入口。SSH 已通过临时 loopback 实际系统 OpenSSH 的缓冲暂存→保存→索引撤销回归，未实测外部主机。
 
 0.40：打开 Git 已提交的文本文件，在一行停留约 350 ms，行尾显示最后作者、相对时间和提交说明；新插入的未提交行不显示归属。Settings → Inline blame 或命令面板 Inline Blame 可关闭/开启，保留现有 blame 偏好。分栏只在焦点视图显示，自动换行或评论范围内隐藏。Git 读取使用缓冲快照，在 worker 恢复 CRLF 原换行，兼容 core.autocrlf 开关；UI 不等待。同工作区最多一个任务，关闭/重命名/编辑后的迟到结果不显示。执行仓库写入或 Refresh Source Control 后缓存失效；SSH 同样支持，断线时隐藏并取消当前读取。完整外部 Git 元数据监视仍随基线继续优化。
 
@@ -190,9 +194,9 @@ macOS/Linux 的交叉构建产物尚须在对应系统实机验收。macOS 当�
 自动原生验收会打开短暂窗口，运行两个真实终端并检查提醒、diff、回退、恢复和主工作区隔离：
 
 ```powershell
-$report = Join-Path $PWD 'build\0.40\native-smoke.json'
+$report = Join-Path $PWD 'build\0.41\native-smoke.json'
 $state = Join-Path $PWD ('.mana\acceptance-' + [guid]::NewGuid().ToString('N'))
-$process = Start-Process -FilePath "$PWD\build\0.40\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
+$process = Start-Process -FilePath "$PWD\build\0.41\windows-amd64\MANA.exe" -ArgumentList @('--state', ('"' + $state + '"'), '--smoke-report', ('"' + $report + '"')) -WindowStyle Hidden -Wait -PassThru
 Get-Content $report
 ```
 
@@ -200,7 +204,7 @@ Get-Content $report
 
 原生自动验收通过保存的配置启动两个演示进程，确认进程运行时和后台 diff 自动更新、回退与撤销后的视图更新。若本机存在 Codex 或 Claude CLI，还会仅执行一次 --version 验证启动链路，不发起模型请求。真实模型生成任务留给用户验收。
 
-此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH 外部主机、截图粘贴的真实 agent 兼容性与正式安装器尚未实机验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.40/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
+此原型提供文件树、基础文件编辑、快速打开、全局搜索、行内与左右只读 diff、真实 Ghostty 终端和工作目录隔离。SSH 外部主机、截图粘贴的真实 agent 兼容性与正式安装器尚未实机验收或实现。UI 目前使用英文。分发包大小与跨平台构建结果见 build/0.41/size-*.json，不能据交叉编译成功声称 macOS/Linux 已完成实机验收。原生自动验收还覆盖编辑保存 → 自动 diff → 撤销再保存，以及搜索与左右视图基线的链路。
 
 
 ## 0.6 hunk 操作验收

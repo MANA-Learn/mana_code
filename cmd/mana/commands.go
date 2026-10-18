@@ -177,16 +177,11 @@ func (a *application) commands() []command {
 		{"view.scm", "Source Control", "Ctrl+Shift+G", a.openSCM, func() bool { return a.project != "" }},
 		{"git.openChanges", "Open Changes", "", a.openSCM, func() bool { return a.project != "" }},
 		{"git.openAllChanges", "Open All Changes", "", a.openAllSCMChanges, func() bool { return a.project != "" }},
-		{"git.nextChange", "Next Change", "Alt+F5", func() {
-			if view := a.activeReview(); view != nil {
-				stepReview(view, 1)
-			}
-		}, func() bool { return a.activeReview() != nil }},
-		{"git.prevChange", "Previous Change", "Shift+Alt+F5", func() {
-			if view := a.activeReview(); view != nil {
-				stepReview(view, -1)
-			}
-		}, func() bool { return a.activeReview() != nil }},
+		{"git.nextChange", "Next Change", "Alt+F5", func() { a.stepChange(1) }, a.changeNavigationAllowed},
+		{"git.prevChange", "Previous Change", "Shift+Alt+F5", func() { a.stepChange(-1) }, a.changeNavigationAllowed},
+		{"git.showChange", "Show Change", "", func() { a.caretChangeCommand("Show") }, a.caretChangeAllowed},
+		{"git.revertChange", "Revert Change", "", func() { a.caretChangeCommand("Revert") }, a.caretRevertAllowed},
+		{"git.stageChange", "Stage Change", "", func() { a.caretChangeCommand("Stage") }, a.caretStageAllowed},
 		{"git.refresh", "Refresh Source Control", "", a.refreshSCM, func() bool { return a.project != "" }},
 		{"review.comment", "Add Review Comment", "", a.addReviewComment, func() bool { return !a.busy && (doc() || a.commentReviewView() != nil) }},
 		{"review.next", "Go to Next Review Comment", "", func() { a.stepReviewComment(1) }, func() bool { return !a.busy && a.fileRoot() != "" && len(a.reviewSpace(a.fileRoot()).notes) > 0 }},

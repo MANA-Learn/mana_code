@@ -44,3 +44,18 @@ func TestVimUnicodeAndCRLFSave(t *testing.T) {
 		t.Fatalf("CRLF changed: %q", r.Data)
 	}
 }
+
+func TestEscapeClosesChangeAndLeavesVimInsertMode(t *testing.T) {
+	hs, d := vimHarness(t, "peek.txt", "first\nsecond\n")
+	hs.vim("i")
+	if d.vim.mode != vimInsert {
+		t.Fatal("insert mode was not entered")
+	}
+	line := 0
+	hs.doc.peekChange = &line
+	hs.vim("<Esc>")
+	if hs.doc.peekChange != nil || d.vim.mode != vimNormal {
+		t.Fatal("Escape did not close change and restore normal mode")
+	}
+	expectText(t, d, "first\nsecond\n")
+}

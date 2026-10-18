@@ -113,6 +113,7 @@ func (a *application) activeReview() *sessionView {
 func (a *application) refreshSCM() {
 	if f := a.fileSpace(); f != nil {
 		f.invalidateBlame()
+		f.invalidateEditorChanges()
 	}
 	if a.scmVisible {
 		if f := a.fileSpace(); f != nil {
@@ -175,6 +176,7 @@ func (a *application) followSCM(f *fileWorkspace) {
 				g.err = ""
 				if g.status == nil || g.status.Head != status.Head {
 					f.invalidateBlame()
+					f.invalidateEditorChanges()
 				}
 				g.repo, g.status = repo, status
 				if historyRead {

@@ -6,6 +6,16 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 Mayoi 固定为 `119343b4458453c0a52f9bce8238fc5903cd9eff`（MIT）；MyGo 固定为 `f58e5a0d8ba9` 并保留本地补丁记录。每批按原路径、修改与验证单独登记，原版权和完整许可证随源代码及分发保留；尚未迁移的能力以 docs/mayoi-parity.md 为准。
 
+## 0.41 编辑器 Git 变更
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。internal/mayoi/gitmarks/gitmarks.go 改编 internal/gitmarks/gitmarks.go，复用既有 internal/linediff；internal/mayoi/editor/hunks.go 改编 cmd/mayoi/hunks.go 的导航、hunkAt、peek、replaceHunk 与浮层。editor/view.go 改编 editor.go 的 gutter 绘制；font.go 修正 MANA 四位最小行号宽度，评论增加独立间隔，横向滚动时固定 gutter。测试参考 cmd/mayoi/gitmarks_test.go、git_test.go 的编辑器 hunk 场景，保留 MIT。
+
+MANA 的 Marks 属于共享文档，150 ms 合并后台比较，使用有界 Git blob、10 秒读取上下文、路径/Git dir/generation 与关闭保护；文本转换和比较均在 worker。按 HEAD 标记当前未保存缓冲，光标及行旁入口共用；Revert Change 是共享缓冲的一次编辑撤销，不直接写磁盘，原存盘 hunk/revert 路径保留。浮层约束在视口内、支持窄窗、大 hunk、旧行滚动与 Unicode 缩略；Escape 同时保留 Vim 退出插入模式。
+
+sourcecontrol/editor_hunk.go 改编 stageHunk/overlapping；index.go 将 StageText 纳入现有 alternate-index、原始 index 恢复与重复校验。精确映射 HEAD 区间到当前 index，保留相邻独立暂存行；边界歧义时保留上游组合 hunk 行为，先用既有 review.Build/splitDiffView 显示“当前 index → 提议 index”，必须确认后才发布。预览版本/路径变化、HEAD/index/磁盘变化、外部锁与恢复失败均拒绝。Git StageText 的 ls-files 改为 literal pathspec，并传递读取错误，避免静默降级文件模式。当前限定已在 index 的常规文本，更多 index 形态仍继续迁移。
+
+cmd/mana/editor_changes.go 绑定原工作区，允许所选缓冲未保存，保护其他脏/保存/打开中的缓冲、运行/关闭中的同仓库终端；发布后刷新所属会话的自动 diff。命令、键位、确认、UI 像素/滚动、100k 跟踪文件输入、EOF/Unicode、共享撤销、CRLF、恢复与真实 OpenSSH 均有回归。最终整包与分发验证见 docs/validation-0.41.md；完整 Mayoi 基线仍未达成。
+
 ## 0.40 行内 Blame
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/blame.go 改编 cmd/mayoi/blame.go 的停留、格式与开关；internal/mayoi/editor/view.go 改编 editor.go 的行尾测量/淡色绘制，api.go 增加无 IO 缓存回调。复用已导入 internal/git/git.go BlameLine、settings.Prefs.Blame 和 GitLens 别名映射；测试参考 cmd/mayoi/git_test.go TestBranchesAndBlame，保留 MIT。

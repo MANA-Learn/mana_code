@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/imageview"
+	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/settings"
 	tree "mana/internal/mayoi/workspace"
 	"path/filepath"
@@ -64,6 +65,9 @@ type fileWorkspace struct {
 	sidebarDragging     bool
 	blame               *blameState
 	blameProvider       func(*editor.Document, int, uint64, bool) string
+	stageEditorHunk     func(*editor.Document, linediff.Hunk)
+	canStageEditorHunk  func(*editor.Document) bool
+	editorStagePreview  *editorStagePreview
 }
 
 func (a *application) fileRoot() string {
@@ -108,6 +112,7 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	f.clearEditorStagePreview()
 	f.invalidateBlame()
 	for _, s := range f.terminals {
 		s.generation++

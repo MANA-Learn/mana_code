@@ -117,11 +117,29 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	}
 	a.showSearch = false
 	d.SetText("# Saved remote document\n")
+	d.GoTo(1, 1)
+	tt.Frame()
+	pump(func() bool { base, hs, v := d.Changes(); return base != nil && len(hs) == 1 && v == d.Version() })
+	if !a.runCommand("git.stageChange") {
+		t.Fatal("remote buffer stage unavailable", a.status)
+	}
+	pump(func() bool { return !a.busy })
+	if staged, err := workspace.Git(root, "show", ":README.md"); err != nil || string(staged) != d.Text() {
+		t.Fatal("remote buffer stage", string(staged), err, a.status)
+	}
+	if disk, err := vfs.ReadFile(file); err != nil || string(disk) != "# Remote acceptance\n" || !d.Dirty() {
+		t.Fatal("remote staging wrote buffer to disk", err)
+	}
 	a.saveFile(f, d)
 	pump(func() bool { return !d.Saving })
 	data, e := vfs.ReadFile(file)
 	if e != nil || d.Dirty() || string(data) != d.Text() {
 		t.Fatal("remote save", e, a.status)
+	}
+	a.runSourceIndex(f, false, false, true)
+	pump(func() bool { return !a.busy })
+	if restored, err := workspace.Git(root, "show", ":README.md"); err != nil || string(restored) != "# Remote acceptance\n" {
+		t.Fatal("remote staged-buffer undo", string(restored), err, a.status)
 	}
 	// Exercise the shared file actions over actual system OpenSSH, including
 	// exclusive creation, a live dirty-buffer rename and explicit deletion.

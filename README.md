@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.40 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、Git Continue/Abort、行内 blame、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.41 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、编辑器 Git 标记与 hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、Git Continue/Abort、行内 blame、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 紧凑项目栏与原生终端](docs/images/prototype-0.35-project-rail.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.40 状态 |
+| 能力 | 0.41 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -44,6 +44,7 @@
 | 左右 diff | 行对齐、词级强调、折叠/跳转；随可用宽度和字号自动布局，字体/行高偏好生效 |
 | 外部修改保护 | 干净文件自动刷新；脏缓冲冲突提示与保存校验；退出和回滚保护 |
 | Hunk 操作 | 未暂存 hunk 可 Stage / Revert；已暂存 hunk 可 Unstage；行内与左右视图共用 |
+| 编辑器 Git 变更 | HEAD 对当前缓冲的行旁标记、Show Change、Alt F5 前后导航、缓冲 Revert/Undo、未保存缓冲 Stage 与组合确认 |
 | 会话整文件操作 | Stage / Unstage / Revert file，Stage / Unstage all；新增、删除、二进制、EOF 换行与恢复点 |
 | 源目录 SCM 暂存 | 单文件/当前目录批量 Stage / Unstage；独立 Undo SCM index，保留后续工作文件修改 |
 | 源文件撤销 | 已在 index 的普通文件可预览、确认恢复 index 版本；独立恢复记录与 Undo，保留暂存内容 |
@@ -62,6 +63,18 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.41 编辑器变更标记与 Hunk
+
+编辑时会在行号旁标出相对 HEAD 的新增、修改与删除，包括未保存的文字。点击标记或执行 Show Change 展开旧行；Alt F5 / Shift Alt F5 循环跳转。浮层中的 Revert Change (buffer) 只编辑当前共享缓冲，可一次 Undo，保存及自动保存继续遵循已有保护。
+
+Stage Change 可直接暂存所选缓冲 hunk，磁盘内容保持。先停止同仓库终端、保存其他缓冲并等待文件 IO；相邻独立 index 修改会保留，无法精确拆分的组合改动先显示“当前 index → 提议 index”，取消不写入，确认后保存原始 index 恢复点。Undo SCM index 继续要求保存缓冲。当前支持 index 中常规 UTF-8 文本；其他文件类型和 index 形态继续迁移。
+
+来源、范围与验证见 [0.41 记录](docs/validation-0.41.md)。
+
+![编辑器变更浮层](docs/images/prototype-0.41-editor-change.png)
+
+![组合暂存前的内容确认](docs/images/prototype-0.41-combined-stage.png)
 
 ## 0.40 行内 Blame
 
@@ -333,17 +346,17 @@ PNG/JPEG/GIF/WebP/BMP 打开为图片标签，支持透明背景、拟合、分�
 
 ## 平台与体积
 
-0.40 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.41 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.812 MB | 最终完整应用、编辑/Git/SSH、vet 与原生 smoke 通过 |
-| macOS | Apple Silicon | 约 18.265 MB | 交叉编译通过，物理 GUI/IME 待验证 |
-| Linux | x64 | 约 19.479 MB | 交叉编译通过，物理 GUI 待验证 |
+| Windows | x64 | 约 19.886 MB | 最终完整应用、编辑/Git/SSH、vet 与原生 smoke 通过 |
+| macOS | Apple Silicon | 约 18.334 MB | 交叉编译通过，物理 GUI/IME 待验证 |
+| Linux | x64 | 约 19.553 MB | 交叉编译通过，物理 GUI 待验证 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
-0.38 的 Windows/macOS/Linux 主机 CI 已全部通过；0.39 的 macOS/Linux CI 已通过，Windows 继续检查。0.40 随本批推送验证。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
+0.38、0.39、0.40 的 Windows/macOS/Linux 主机 CI 均已通过。0.41 随本批推送验证。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
 
 ## 从源码运行
 
