@@ -23,7 +23,7 @@ func (a *application) setReviewMode(s *sessionView, mode string) {
 	a.buildReview(s)
 }
 func (a *application) hunkAllowed(s *sessionView) bool {
-	return !s.reviewOnly && a.selected == s && !a.busy && !s.running && !a.dirtyRoot(s.data.Dir) && sshOnline(s.data.Dir)
+	return !s.reviewOnly && a.selected == s && !a.busy && !a.runningTerminalIn(s.data.Dir) && !a.dirtyRoot(s.data.Dir) && sshOnline(s.data.Dir)
 }
 func (a *application) fileActions(c *ui.Context, s *sessionView, f review.File) {
 	if s.reviewOnly || s.reviewMode == "" {

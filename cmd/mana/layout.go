@@ -140,7 +140,11 @@ func (a *application) snapshotFileLayout(f *fileWorkspace) ([]settings.Column, i
 				if col.terminalActive {
 					cs.Active = len(cs.Tabs)
 				}
-				cs.Tabs = append(cs.Tabs, settings.Tab{Terminal: true})
+				kind := ""
+				if col.terminal.standalone {
+					kind = "shell"
+				}
+				cs.Tabs = append(cs.Tabs, settings.Tab{Terminal: true, TerminalKind: kind})
 			}
 		}
 		column = min(max(f.column, 0), len(cols)-1)
@@ -369,6 +373,10 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 		col := &fileColumn{id: f.nextColumn, weight: weight, locked: cs.Locked}
 		for k, ts := range cs.Tabs {
 			if ts.Terminal {
+				// A shell is never mistaken for a checkpoint-backed agent.
+				if ts.TerminalKind == "shell" {
+					continue
+				}
 				if !terminalRestored {
 					for _, s := range a.sessions {
 						if s.data.Dir == f.root {

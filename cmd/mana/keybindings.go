@@ -90,6 +90,9 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 		_, document := a.activeDocument()
 		viewer := a.activeViewer()
 		session := a.selected
+		if where == placeTerminal {
+			session = a.currentTerminal()
+		}
 		var target *terminal.Terminal
 		generation := 0
 		if session != nil {
@@ -105,7 +108,7 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 					return
 				}
 			}
-			if where == placeTerminal && (a.selected != session || session == nil || session.generation != generation || session.term != target) {
+			if where == placeTerminal && (a.currentTerminal() != session || session == nil || session.generation != generation || session.term != target) {
 				return
 			}
 			if where == placeViewer && a.activeViewer() != viewer {
@@ -123,9 +126,10 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 }
 
 func (a *application) terminalKey(s *sessionView, gen int, mods ui.Modifiers, key ui.Key) bool {
-	if s == nil || a.selected != s || s.generation != gen {
+	if s == nil || s.data == nil || s.generation != gen || !a.knownTerminal(s) || a.fileRoot() != s.data.Dir || !s.standalone && a.selected != s || s.standalone && s.owner != nil && a.selected != s.owner {
 		return false
 	}
+	a.keyTerm = s
 	if a.keyStroke(keymap.Stroke{Mods: mods, Key: key}, placeTerminal) {
 		return true
 	}
@@ -345,11 +349,18 @@ func (a *application) whenContext(where keyPlace) func(string) bool {
 		case "terminalFocus", "terminalTextSelectedInFocused":
 			return where == placeTerminal
 		case "terminalHasBeenCreated":
-			return slices.ContainsFunc(a.sessions, func(s *sessionView) bool { return s.term != nil })
+			created := false
+			a.eachTerminal(func(s *sessionView) {
+				if s.term != nil {
+					created = true
+				}
+			})
+			return created
 		case "terminalProcessSupported":
 			return true
 		case "terminalIsOpen":
-			return a.selected != nil && a.selected.term != nil
+			s := a.currentTerminal()
+			return s != nil && s.term != nil
 		case "sideBarVisible", "explorerViewletVisible":
 			return true
 		case "editorHasSelection":
@@ -401,9 +412,11 @@ func (a *application) runBinding(name string, args json.RawMessage, where keyPla
 			if _, d := a.activeDocument(); d != nil && d.InsertText(p.Text) {
 				return true
 			}
-		} else if (where == placeTerminal || name != "type") && a.selected != nil && a.selected.term != nil && a.selected.running {
-			a.selected.term.Send([]byte(p.Text))
-			return true
+		} else if where == placeTerminal || name != "type" {
+			if s := a.currentTerminal(); s != nil && s.term != nil && s.running {
+				s.term.Send([]byte(p.Text))
+				return true
+			}
 		}
 		a.reportError("Keybinding text target is unavailable or read-only")
 		return false

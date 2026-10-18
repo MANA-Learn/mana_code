@@ -55,6 +55,9 @@ type fileWorkspace struct {
 	closedTabs         []closedFile
 	reopening          *closedFile
 	reopenGeneration   uint64
+	terminals          []*sessionView
+	panelTerminal      *sessionView
+	nextTerminal       int
 	sidebar            *settings.Layout
 	sidebarDragging    bool
 }
@@ -99,6 +102,14 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	for _, s := range f.terminals {
+		s.generation++
+		s.running = false
+		if s.term != nil {
+			s.term.Close()
+			s.term = nil
+		}
+	}
 	f.reopenGeneration++
 	f.reopening = nil
 	if s := f.layout; s != nil {

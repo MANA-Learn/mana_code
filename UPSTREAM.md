@@ -4,6 +4,12 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.33 独立工作区终端
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。terminal_shell.go 改编 panel.go 的 startTerminal/spawnTerminal/newTerminal；terminal_scope.go 与输入路由改编 panel.go/keymap.go 的 keyTerm 身份。保留 MIT 声明。复用已有 Ghostty 启动、字体/主题、SSH TerminalCommand 和原生剪贴板；不创建伪 checkpoint 或替换 agent 会话。MANA 加入工作区最多 16 个 shell、owner/目录/generation 校验、晚到构造结果关闭、独立关闭及重叠目录的进程保护。
+
+面板可选择现有 agent 或独立 shell，移动继续复用 VT/进程。主题热更新和 SSH 断开覆盖所有终端；退出仅通知所属会话，不对 shell 调用会话存储刷新。保存的 TerminalKind 区分 shell，当前重启不恢复 shell，也不自动启动 agent。实际本地双 shell 回归由既有原生终端测试场景扩展；完整结果见 docs/validation-0.33.md。
+
 ## 0.32 会话终端右侧锁栏
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。terminal_columns.go 改编 columnlock.go terminalToLockedRight/moveTerminalToLockedRight 与 panel.go terminalToColumn/terminalToPanel；保留 MIT。复用原有会话、Ghostty VT 和进程，移动不调用 launch/terminal.New；面板与栏只显示一个视图。已有文本栏保持共享缓冲，锁栏仍避让隐式文件打开。终端栏复用返回面板和锁栏空位，不重复创建同一会话终端。

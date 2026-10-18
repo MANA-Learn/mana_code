@@ -232,8 +232,9 @@ type Column struct {
 // Tab is a tab: the file it shows, or a terminal, which the next
 // start opens anew.
 type Tab struct {
-	File     string `json:"file,omitempty"`
-	Terminal bool   `json:"terminal,omitempty"`
+	File         string `json:"file,omitempty"`
+	Terminal     bool   `json:"terminal,omitempty"`
+	TerminalKind string `json:"manaTerminalKind,omitempty"`
 	// Preview is set for an SVG shown as a picture rather than as text.
 	Preview bool `json:"preview,omitempty"`
 	// Transient is set for the preview tab of its column, which the next

@@ -72,8 +72,8 @@ func (a *application) applyPreferences() {
 		copyOnSelect = terminal.CopyOnSelectClipboard
 	}
 	layoutChanged := !a.layoutApplied || a.lastDiffLayout != p.DiffLayout
-	for _, s := range a.sessions {
-		if layoutChanged {
+	a.eachTerminal(func(s *sessionView) {
+		if layoutChanged && !s.standalone {
 			setReviewLayout(s, p.DiffLayout)
 			if s.usesReviewModel() {
 				a.buildReview(s)
@@ -84,7 +84,7 @@ func (a *application) applyPreferences() {
 			s.term.SetFont(font)
 			s.term.SetCopyOnSelect(copyOnSelect)
 		}
-	}
+	})
 	a.layoutApplied, a.lastDiffLayout = true, p.DiffLayout
 	for _, f := range a.files {
 		if f.layout != nil && f.layout.loaded {

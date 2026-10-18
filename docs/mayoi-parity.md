@@ -102,7 +102,7 @@
 | `review.send` | Send Review Comments to Terminal | 已接入：同会话/generation/bracketed paste，无 Enter；否则复制并保留，继续验证 |
 | `review.clear` | Clear Review Comments | 已接入：清空/删除与恢复，坏状态不覆盖，继续验证 |
 | `view.terminal` | Toggle Terminal | 已接入当前会话面板，继续验证 |
-| `view.newTerminal` | New Terminal | 部分接入，需补齐 |
+| `view.newTerminal` | New Terminal | 部分接入：New Terminal 创建工作区多 shell，独立输入/关闭/运行保护；原命令别名、恢复及关闭历史继续迁移 |
 | `view.terminalTab` | New Terminal in Editor Area | 部分接入，需补齐 |
 | `view.terminalMove` | Move Terminal to Editor Area or Panel | 已接入，继续验证 |
 | `view.terminalLockRight` | Move Terminal to Locked Right Column | 已接入现有会话终端、返回面板和位置恢复；多终端/完整跨类型标签继续迁移 |

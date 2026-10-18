@@ -36,7 +36,7 @@ func (a *application) configureTerminalClipboard(opts *terminal.Options, s *sess
 	opts.OnPaste = func(d transfer.Data) bool { return a.terminalPaste(s, gen, d) }
 	opts.OnPasteStatus = func(p terminal.PasteProgress) {
 		a.post(func() {
-			if s.generation != gen || !s.running || !slices.Contains(a.sessions, s) {
+			if s.generation != gen || !s.running || !a.knownTerminal(s) {
 				return
 			}
 			switch p.Status {
@@ -56,7 +56,7 @@ func (a *application) configureTerminalClipboard(opts *terminal.Options, s *sess
 }
 
 func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bool {
-	if s == nil || s.generation != gen || !s.running || s.term == nil || !slices.Contains(a.sessions, s) {
+	if s == nil || s.generation != gen || !s.running || s.term == nil || !a.knownTerminal(s) {
 		return true
 	}
 	c, _, remoteTerminal := remote.Lookup(s.data.Dir)
@@ -123,7 +123,7 @@ func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bo
 				a.reportError("Clipboard upload: " + err.Error())
 				return
 			}
-			if s.generation != gen || s.term != target || !s.running || !slices.Contains(a.sessions, s) {
+			if s.generation != gen || s.term != target || !s.running || !a.knownTerminal(s) {
 				a.status = "Uploaded files remain on " + c.Host + "; terminal changed, so no paths were pasted"
 				return
 			}

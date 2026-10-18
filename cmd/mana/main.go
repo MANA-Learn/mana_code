@@ -26,6 +26,8 @@ import (
 )
 
 type sessionView struct {
+	standalone                bool
+	owner                     *sessionView
 	data                      *workspace.Session
 	term                      *terminal.Terminal
 	running                   bool
@@ -71,6 +73,7 @@ type sessionView struct {
 	reviewBuild, reviewCursor int
 }
 type application struct {
+	keyTerm                  *sessionView
 	settings                 *settings.Settings
 	settingsDraft            settings.Prefs
 	settingsOpen             bool
@@ -196,7 +199,7 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.32", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.33", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.startKeybindingsWatch()
 		a.applyPreferences()
@@ -331,8 +334,30 @@ func (a *application) selectSession(s *sessionView) {
 	a.preview = nil
 	a.refresh()
 }
-func (a *application) alert(s *sessionView, message string) { s.attention++; s.message = message }
+func (a *application) alert(s *sessionView, message string) {
+	s.attention++
+	s.message = message
+	if s.standalone && s.owner != nil {
+		s.owner.attention++
+		s.owner.message = message
+	}
+}
 func (a *application) nextAttention() {
+	var shell *sessionView
+	a.eachTerminal(func(s *sessionView) {
+		if shell == nil && s.standalone && s.attention > 0 {
+			shell = s
+		}
+	})
+	if shell != nil {
+		a.project = shell.data.Project
+		a.selected = shell.owner
+		a.scmVisible = false
+		a.showFiles = true
+		a.terminalToPanel(a.files[shell.data.Dir], shell)
+		shell.attention = 0
+		return
+	}
 	start := -1
 	for i, s := range a.sessions {
 		if s == a.selected {
@@ -446,14 +471,22 @@ func (a *application) launch(s *sessionView, command []string) {
 				s.running = false
 				s.message = "Start failed"
 				a.reportError("Terminal error: " + e.Error())
-				a.refreshSession(s)
+				if !s.standalone {
+					a.refreshSession(s)
+				}
 			}, nil
 		}
 		return func() {
+			if s.generation != gen || !a.knownTerminal(s) {
+				term.Close()
+				return
+			}
 			s.term = term
 			a.applyPreferences()
 			a.status = "Terminal started · " + s.data.Name
-			a.refreshSession(s)
+			if !s.standalone {
+				a.refreshSession(s)
+			}
 		}, nil
 	})
 }
@@ -476,7 +509,7 @@ func shell(command string) []string {
 func (a *application) prepare(undo bool) {
 	a.scmVisible = false
 	s := a.selected
-	if s == nil || s.running {
+	if s == nil || a.runningTerminalIn(s.data.Dir) {
 		return
 	}
 	if a.dirtyRoot(s.data.Dir) {
@@ -496,7 +529,7 @@ func (a *application) prepare(undo bool) {
 }
 func (a *application) apply() {
 	s, p := a.selected, a.preview
-	if s == nil || p == nil || s.running {
+	if s == nil || p == nil || a.runningTerminalIn(s.data.Dir) {
 		return
 	}
 	if a.dirtyRoot(s.data.Dir) {
@@ -650,6 +683,9 @@ func (a *application) view(c *ui.Context) {
 				if s == nil {
 					if a.project != "" {
 						a.fileView(c)
+						if f := a.fileSpace(); f != nil && len(f.terminals) > 0 {
+							a.terminalPanelView(c, nil)
+						}
 						return
 					}
 					welcome := ui.Column(c).Fill().Center().Gap(16)
@@ -681,8 +717,8 @@ func (a *application) view(c *ui.Context) {
 					ui.Button(c, "Changes").OnClick(func() { a.showFiles = false })
 					ui.Button(c, "Files").OnClick(func() { a.showFiles = true; a.showSearch = false; a.tabTerminal = false })
 					ui.Button(c, "Search").OnClick(a.openSearch)
-					ui.Button(c, "Preview group revert").Disabled(a.busy || s.running).OnClick(func() { a.prepare(false) })
-					ui.Button(c, "Undo last operation").Disabled(a.busy || s.running || !s.hasBackup).OnClick(func() { a.prepare(true) })
+					ui.Button(c, "Preview group revert").Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(func() { a.prepare(false) })
+					ui.Button(c, "Undo last operation").Disabled(a.busy || a.runningTerminalIn(s.data.Dir) || !s.hasBackup).OnClick(func() { a.prepare(true) })
 					ui.Text(c, "Exit the terminal before rollback.").TextColor(muted).FontSize(11)
 				})
 				if a.preview != nil {
@@ -690,7 +726,7 @@ func (a *application) view(c *ui.Context) {
 					ui.Row(c).Background(a.pal.Modified.Alpha(0.14)).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, fmt.Sprintf("%d files · recovery checkpoint will be saved", p.Files)).Grow(1).TextColor(amber)
 						ui.Button(c, "Cancel").OnClick(func() { a.cancelCommandMacro(); a.preview = nil })
-						ui.Button(c, "Confirm · no external writers").Disabled(a.busy || s.running).OnClick(a.apply)
+						ui.Button(c, "Confirm · no external writers").Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(a.apply)
 					})
 				}
 				if !a.tabTerminal {
@@ -710,7 +746,7 @@ func (a *application) view(c *ui.Context) {
 			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.32  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.33  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)
@@ -731,6 +767,11 @@ func (a *application) sidebar(c *ui.Context) {
 					count += s.attention
 				}
 			}
+			a.eachTerminal(func(s *sessionView) {
+				if s.standalone && s.owner == nil && s.data.Project == p {
+					count += s.attention
+				}
+			})
 			label := filepath.Base(p)
 			if count > 0 {
 				label = fmt.Sprintf("● %s  (%d)", label, count)
@@ -841,7 +882,7 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 			}
 			ui.Row(c).Gap(8).Children(func() {
 				ui.Text(c, "Revert selected "+unit+": "+a.hunkPreview.Request.Path).Grow(1)
-				ui.Button(c, "Confirm "+unit+" revert").Disabled(a.busy || s.running).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
+				ui.Button(c, "Confirm "+unit+" revert").Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
 				ui.Button(c, "Cancel "+unit+" revert").OnClick(func() { a.cancelCommandMacro(); a.hunkPreview = nil })
 			})
 		}

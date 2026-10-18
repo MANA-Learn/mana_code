@@ -179,7 +179,7 @@ func (a *application) disconnectSSH(host string) {
 	if a.busy {
 		return
 	}
-	for _, s := range a.sessions {
+	a.eachTerminal(func(s *sessionView) {
 		if remote.HostOf(s.data.Dir) == host && s.term != nil {
 			a.cancelTerminalTransfers(s)
 			s.generation++
@@ -188,7 +188,7 @@ func (a *application) disconnectSSH(host string) {
 			s.running = false
 			s.message = "SSH disconnected"
 		}
-	}
+	})
 	a.preview = nil
 	a.hunkPreview = nil
 	if v := a.sshHosts[host]; v != nil {

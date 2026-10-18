@@ -59,7 +59,6 @@ func (a *application) commands() []command {
 		_, d := a.activeDocument()
 		return d != nil && !a.scmVisible && !a.settingsOpen && (a.keys == nil || !a.keys.open) && !a.tabTerminal && (a.selected == nil || a.showFiles)
 	}
-	session := func() bool { return a.selected != nil }
 	tab := func() bool { return doc() || a.activeImage() != nil }
 	columns := func() bool {
 		f := a.fileSpace()
@@ -210,9 +209,10 @@ func (a *application) commands() []command {
 		{"git.unstageFile", "Unstage File", "", func() { a.indexFileCommand(true) }, a.indexFileCommandAllowed},
 		{"git.stageAll", "Stage All Changes", "", func() { a.indexAllCommand(false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.unstageAll", "Unstage All Changes", "", func() { a.indexAllCommand(true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
-		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalPanel, session},
-		{"view.terminalLockRight", "Move Terminal to Locked Right Column", "", a.moveTerminalToLockedRight, func() bool { return session() && !a.busy }},
-		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, session},
+		{"terminal.new", "New Terminal", "", a.newShell, func() bool { return a.fileRoot() != "" && !a.busy }},
+		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalPanel, func() bool { return a.currentTerminal() != nil }},
+		{"view.terminalLockRight", "Move Terminal to Locked Right Column", "", a.moveTerminalToLockedRight, func() bool { return a.currentTerminal() != nil && !a.busy }},
+		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, func() bool { return a.fileRoot() != "" }},
 		{"view.splitRight", "Split Right", "CmdOrCtrl+\\", a.splitFileRight, doc},
 		{"view.lockColumn", "Toggle Column Lock", "", a.toggleActiveColumnLock, func() bool {
 			f := a.fileSpace()

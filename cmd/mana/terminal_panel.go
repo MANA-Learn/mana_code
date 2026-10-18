@@ -51,9 +51,14 @@ func (a *application) keepTerminalPanel(f *fileWorkspace) {
 }
 
 func (a *application) toggleTerminalPanel() {
-	if f := a.fileSpace(); f != nil && a.selected != nil {
-		if terminalColumn(f, a.selected) != nil {
-			a.terminalToPanel(f, a.selected)
+	if f := a.fileSpace(); f != nil {
+		s := a.currentTerminal()
+		if s == nil {
+			a.newShell()
+			return
+		}
+		if terminalColumn(f, s) != nil {
+			a.terminalToPanel(f, s)
 			return
 		}
 		p := a.terminalPanel(f)
@@ -70,9 +75,14 @@ func (a *application) toggleTerminalPanel() {
 }
 
 func (a *application) moveTerminalPanel() {
-	if f := a.fileSpace(); f != nil && a.selected != nil {
-		if terminalColumn(f, a.selected) != nil {
-			a.terminalToPanel(f, a.selected)
+	if f := a.fileSpace(); f != nil {
+		s := a.currentTerminal()
+		if s == nil {
+			a.newShell()
+			return
+		}
+		if terminalColumn(f, s) != nil {
+			a.terminalToPanel(f, s)
 			return
 		}
 		p := a.terminalPanel(f)
@@ -92,6 +102,13 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 	if f == nil {
 		return
 	}
+	owner := s
+	if a.knownTerminal(f.panelTerminal) {
+		s = f.panelTerminal
+	}
+	if s == nil {
+		return
+	}
 	if terminalColumn(f, s) != nil {
 		return
 	}
@@ -100,7 +117,28 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 		ui.Button(c, "Show terminal panel").OnClick(a.toggleTerminalPanel)
 		return
 	}
-	a.agentBar(c, s)
+	if !s.standalone {
+		a.agentBar(c, s)
+	}
+	ui.Row(c).Wrap().Gap(6).Children(func() {
+		selectTerm := func(v *sessionView) {
+			label := v.data.Name
+			if v.attention > 0 {
+				label += " •"
+			}
+			ui.Button(c.Key(v.data.ID+"-panel-select"), label).OnClick(func() { a.terminalToPanel(f, v); v.attention = 0 })
+		}
+		if owner != nil {
+			selectTerm(owner)
+		}
+		for _, v := range f.terminals {
+			selectTerm(v)
+		}
+		ui.Button(c, "New terminal").Disabled(a.busy).OnClick(a.newShell)
+		if s.standalone {
+			ui.Button(c, "Close shell").OnClick(func() { a.closeShell(s) })
+		}
+	})
 	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, "TERMINAL").FontSize(10).Bold().TextColor(muted).Grow(1)
 		label := "Maximize terminal"

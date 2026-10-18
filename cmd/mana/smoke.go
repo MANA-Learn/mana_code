@@ -514,6 +514,41 @@ func (a *application) smoke(report string) {
 						fail(fmt.Errorf("split undo failed to restore saved contents"))
 						return
 					}
+					stage = 31
+					a.newShell()
+				case 31:
+					f := a.fileSpace()
+					if len(f.terminals) != 1 || f.terminals[0].term == nil {
+						fail(fmt.Errorf("standalone shell failed"))
+						return
+					}
+					f.terminals[0].term.Send([]byte("echo MANA_NATIVE_SHELL_ONE\r"))
+					a.newShell()
+					stage = 32
+				case 32:
+					f := a.fileSpace()
+					if len(f.terminals) != 2 || f.terminals[1].term == nil {
+						fail(fmt.Errorf("second standalone shell failed"))
+						return
+					}
+					f.terminals[1].term.Send([]byte("echo MANA_NATIVE_SHELL_TWO\r"))
+					stage = 33
+				case 33:
+					f := a.fileSpace()
+					first, second := f.terminals[0], f.terminals[1]
+					if !strings.Contains(first.term.Text(), "MANA_NATIVE_SHELL_ONE") || !strings.Contains(second.term.Text(), "MANA_NATIVE_SHELL_TWO") {
+						return
+					}
+					if strings.Contains(first.term.Text(), "MANA_NATIVE_SHELL_TWO") || a.sourceIndexAllowed(f) {
+						fail(fmt.Errorf("shell isolation or running guard failed"))
+						return
+					}
+					a.closeShell(second)
+					if !first.running {
+						fail(fmt.Errorf("closing shell stopped sibling"))
+						return
+					}
+					a.closeShell(first)
 					complete()
 				}
 			})

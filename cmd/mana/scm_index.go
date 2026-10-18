@@ -17,10 +17,8 @@ func (a *application) sourceIndexAllowed(f *fileWorkspace) bool {
 	if f == nil || f.closed || a.busy || a.store == nil || !sshOnline(f.root) || a.dirtyRoot(f.root) || len(f.opening) > 0 {
 		return false
 	}
-	for _, s := range a.sessions {
-		if s.running && sourcecontrol.WithinScope(s.data.Dir, f.root) {
-			return false
-		}
+	if a.runningTerminalIn(f.root) {
+		return false
 	}
 	for _, space := range a.files {
 		for path := range space.opening {

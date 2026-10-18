@@ -79,6 +79,9 @@ func (a *application) startCommandMacro(args json.RawMessage, where keyPlace) bo
 		chain.steps = append(steps, chain.steps...)
 	} else {
 		chain := &commandMacro{steps: steps, root: a.fileRoot(), failures: a.failures, budget: 1024, where: where, session: a.selected, ready: true}
+		if where == placeTerminal {
+			chain.session = a.currentTerminal()
+		}
 		if f := a.fileSpace(); f != nil {
 			chain.column = f.currentColumn()
 		}
@@ -154,7 +157,7 @@ func (a *application) pumpCommandMacro(c *ui.Context) {
 		a.status = "Command macro stopped: workspace changed"
 		return
 	}
-	if chain.where == placeTerminal && (chain.session == nil || a.selected != chain.session || chain.session.term != chain.terminal || chain.session.generation != chain.generation || !chain.session.running) {
+	if chain.where == placeTerminal && (chain.session == nil || a.currentTerminal() != chain.session || chain.session.term != chain.terminal || chain.session.generation != chain.generation || !chain.session.running) {
 		a.keys.chain = nil
 		a.status = "Command macro stopped: terminal changed"
 		return

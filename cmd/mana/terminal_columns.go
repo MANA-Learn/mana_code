@@ -21,7 +21,7 @@ func terminalColumn(f *fileWorkspace, s *sessionView) *fileColumn {
 }
 
 func (a *application) moveTerminalToLockedRight() {
-	f, s := a.fileSpace(), a.selected
+	f, s := a.fileSpace(), a.currentTerminal()
 	if f == nil || s == nil || f.closed || s.data.Dir != f.root || a.busy {
 		return
 	}
@@ -76,6 +76,7 @@ func (a *application) terminalToPanel(f *fileWorkspace, s *sessionView) {
 	}
 	a.terminalPanel(f).Hidden = false
 	a.tabTerminal = false
+	f.panelTerminal, a.keyTerm = s, s
 	f.focusTerminal = true
 	a.keepTerminalPanel(f)
 	a.scheduleFileLayout(f)
@@ -90,18 +91,21 @@ func (a *application) sessionTerminalView(c *ui.Context, f *fileWorkspace, s *se
 	if handle != nil {
 		view = view.Bind(handle)
 	}
-	if f.focusTerminal {
+	if f.focusTerminal && (f.panelTerminal == nil || f.panelTerminal == s) {
 		view.Focus()
 		f.focusTerminal = false
 	}
 	if view.Focused() {
 		a.keys.focus = placeTerminal
+		a.keyTerm = s
 	}
 }
 
 func (a *application) terminalColumnView(c *ui.Context, f *fileWorkspace, col *fileColumn) {
 	s := col.terminal
-	a.agentBar(c, s)
+	if !s.standalone {
+		a.agentBar(c, s)
+	}
 	ui.Button(c, "Move terminal to panel").OnClick(func() { a.terminalToPanel(f, s) })
 	a.sessionTerminalView(c, f, s, &col.terminalView)
 }

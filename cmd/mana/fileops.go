@@ -62,10 +62,8 @@ func (a *application) fileActionAllowed(p *filePrompt) error {
 		return errors.New("wait for files to finish opening")
 	}
 	if p.action == "Rename" || p.action == "Delete" {
-		for _, s := range a.sessions {
-			if s.data.Dir == f.root && s.running {
-				return errors.New("stop the agent before renaming or deleting files")
-			}
+		if a.runningTerminalIn(f.root) {
+			return errors.New("stop workspace terminals before renaming or deleting files")
 		}
 	}
 	if p.action == "Delete" {
