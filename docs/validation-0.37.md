@@ -17,3 +17,5 @@
 最终完整分发（含原生库、资源、说明和许可）为 Windows x64 19,718,946 字节（19.719 MB），macOS arm64 18,177,700（18.178 MB），Linux x64 19,390,161（19.390 MB）。均低于 21,000,000 字节迁移检查上限；Mac/Linux 为本地交叉构建。上一提交 0.36 的三平台主机 CI 全部成功，0.37 随推送继续验证，不代替物理设备 GUI/IME 检查。
 
 Windows 原生 smoke 首次即全项 PASS（build/0.37/native-smoke.json），新增 workspace_replace_auto_diff 为 true。在原终端/后台提醒/关闭项目场景完成后，同一受管理 worktree 中创建闭合 CRLF 文件，通过实际搜索、范围确认控制器和替换 worker 保存，等待会话 diff 出现新内容，再检查磁盘正文、CRLF 和成功数量。原全部终端、主题、提醒、自动 diff、hunk、回滚/undo、预览/Vim 闭环保留。仅探测 codex --version，无模型请求，无并行重负载。
+
+提交 9c7919aaad46680ebe0ba0593093c7b1698a6f13 的 [CI run 39110827010](https://github.com/MANA-Learn/mana_code/actions/runs/39110827010) 三平台全部成功：Windows job 117626409730、Linux 117626409884、macOS 117626410016。包括各自主机构建/体积检查、Go 全包测试与 vet、MyGo 终端包验证；仍不代替物理 GUI/IME 验证。

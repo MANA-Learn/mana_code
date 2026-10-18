@@ -32,6 +32,8 @@ func repo(t *testing.T) (*Repo, func(args ...string)) {
 	git("config", "user.name", "t")
 	// The upstream fixtures assert LF bytes independently of host Git defaults.
 	git("config", "core.autocrlf", "false")
+	git("config", "commit.gpgsign", "false")
+	git("config", "core.hooksPath", filepath.Join(t.TempDir(), "no-hooks"))
 	write(t, dir, "a.txt", "one\ntwo\nthree\n")
 	write(t, dir, "b.txt", "bee\n")
 	git("add", ".")

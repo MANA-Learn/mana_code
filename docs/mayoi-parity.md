@@ -73,7 +73,7 @@
 | `view.search` | Search | 已接入，继续验证 |
 | `view.scm` | Source Control | 已接入分组、历史与图；写入操作继续迁移 |
 | `git.commit` | Commit | 已接入：原生 Git、范围披露、hooks/签名、index 锁与恢复记录，继续验证 |
-| `git.commitPush` | Commit & Push | 待迁移 |
+| `git.commitPush` | Commit & Push | 已接入：提交/恢复成功后绑定仓库与 OID 推送，stage-all/范围确认、首次 tracking、拒绝后保留本地提交，不隐式 force |
 | `git.amend` | Amend Last Commit | 已接入：原生 amend、草稿预填、替代 index 与恢复记录，继续验证 |
 | `git.openChanges` | Open Changes | 部分接入，需补齐 |
 | `git.openAllChanges` | Open All Changes | 已接入分区浏览，整文件操作继续迁移 |

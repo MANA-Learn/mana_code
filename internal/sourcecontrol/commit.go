@@ -99,6 +99,21 @@ func (m *Manager) PreviewCommit(r *git.Repo, req CommitRequest) (CommitPlan, err
 // Commit holds the real index lock and lets Git, its signing configuration and
 // hooks operate on an alternate index. A recovery draft precedes any ref move.
 func (m *Manager) Commit(r *git.Repo, p CommitPlan) (checkpoint string, result error) {
+	return m.commit(r, p, nil)
+}
+
+// CommitOutcome binds a subsequent push to the commit observed under the
+// existing index transaction, rather than a later read of a moving branch.
+type CommitOutcome struct{ Recovery, Head, Branch string }
+
+func (m *Manager) CommitWithResult(r *git.Repo, p CommitPlan) (CommitOutcome, error) {
+	var outcome CommitOutcome
+	recovery, err := m.commit(r, p, &outcome)
+	outcome.Recovery = recovery
+	return outcome, err
+}
+
+func (m *Manager) commit(r *git.Repo, p CommitPlan, outcome *CommitOutcome) (checkpoint string, result error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if r == nil || r.Root != p.root || r.Dir != p.dir {
@@ -156,6 +171,9 @@ func (m *Manager) Commit(r *git.Repo, p CommitPlan) (checkpoint string, result e
 	final, e := m.saveRecord("source-commits", r.Root, r.Dir, record)
 	if e != nil {
 		return checkpoint, fmt.Errorf("commit completed but final recovery record failed; draft %s: %w", checkpoint, e)
+	}
+	if outcome != nil {
+		outcome.Head, outcome.Branch = head, branch
 	}
 	return final, nil
 }

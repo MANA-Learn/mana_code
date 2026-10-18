@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.38 Commit & Push
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/scm_commit.go 改编 cmd/mayoi/scm.go commit(push) 的成功后推送与 stage-all 选择，复用既有 MANA CommitPlan、索引锁及恢复记录。internal/mayoi/git/git.go 的 Push 提取共同实现，普通 Push 行为保留；commit_push.go 添加完整提交 OID、所属分支检查、固定 refspec 及首次 tracking 设置。测试参考 cmd/mayoi/git_test.go TestPushPullFetch 与已导入 internal/git/git_test.go，保留 MIT。
+
+CommitWithResult 在既有提交事务内取得 HEAD/branch 和持久恢复记录，旧 Commit API 保持兼容。仅提交完整成功后进入绑定原 Repo 的 push；切换 UI 项目不改变目标，提交后外部 HEAD 已变化则拒绝，pre-push hook 中变化也不会扩大已固定的内容。首次 push 用已有 fetch refspec 解析 tracking 目标，Git branch 命令写 upstream；没有隐式 force。推送拒绝保留本地提交和恢复记录，不重做提交；新草稿不被旧完成回调清空。Stage-all 和目录外暂存确认保留推送意图，取消后清除；detached 会话在 stage/commit 前拒绝组合动作，普通 detached Commit 保留。
+
+本批还固定测试源仓库/本地 bare remote 的签名与 hooks 路径，避免夹具继承用户设置；产品仍沿用真实 Git hooks/签名配置。窄窗口 UI、首次 tracking、自定义 fetch、提交/推送失败、非 fast-forward、跨项目、固定 OID 与恢复记录等定向测试通过。整包与原生 smoke 结果见 docs/validation-0.38.md，仍不表示完整 Mayoi 基线已经达成。
+
 ## 0.37 全局替换
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。internal/mayoi/search/replacement.go 改编 cmd/mayoi/search.go replacementsIn/replaceText/replaceInFile/replaceInDoc；cmd/mana/search_replace.go 与 search.go 改编 replaceMatches/replaceAllInFiles/showSearch/searchHeader/searchMatchRow/matchPreview，复用 view.go plural。保留 MIT，图标复用已导入的 Lucide iconReplace，未新增品牌资源。测试改编 search_test.go TestReplaceInFiles/ReplaceOneMatch/SearchViewKeys，扩展 Unicode、上限、窗口布局及跨工作区保护。

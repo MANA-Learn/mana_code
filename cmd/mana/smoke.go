@@ -33,7 +33,7 @@ func (a *application) smoke(report string) {
 		var liveTheme bool
 		var liveColumn, liveColumnReturned bool
 		var liveShellTabs bool
-		var liveProjectAttention, liveProjectClose, liveWorkspaceReplace bool
+		var liveProjectAttention, liveProjectClose, liveWorkspaceReplace, liveCommitPush bool
 		var backgroundShell *sessionView
 		var firstShellTab, closedShellTab *sessionView
 		var beforeA, beforeB, probe string
@@ -41,6 +41,7 @@ func (a *application) smoke(report string) {
 			if result["passed"] == true {
 				result["project_close_keeps_sessions"] = liveProjectClose
 				result["workspace_replace_auto_diff"] = liveWorkspaceReplace
+				result["commit_push_bound_repository"] = liveCommitPush
 			}
 			if finished.Swap(true) {
 				return
@@ -56,7 +57,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention || !liveProjectClose || !liveWorkspaceReplace {
+			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention || !liveProjectClose || !liveWorkspaceReplace || !liveCommitPush {
 				fail(fmt.Errorf("live terminal column round trip was not verified"))
 				return
 			}
@@ -705,6 +706,64 @@ func (a *application) smoke(report string) {
 						return
 					}
 					liveWorkspaceReplace = true
+					root := filepath.Join(a.store.Root, "native-commit-worktree")
+					bare := filepath.Join(a.store.Root, "native-commit-remote.git")
+					a.job("Preparing native Commit & Push…", func() (func(), error) {
+						if err := os.MkdirAll(root, 0700); err != nil {
+							return nil, err
+						}
+						for _, args := range [][]string{{"init", "-b", "main"}, {"config", "user.name", "MANA smoke"}, {"config", "user.email", "smoke@mana.local"}, {"config", "commit.gpgsign", "false"}, {"config", "core.autocrlf", "false"}, {"config", "core.hooksPath", filepath.Join(root, "no-hooks")}, {"init", "--bare", bare}, {"remote", "add", "origin", bare}} {
+							if _, err := workspace.Git(root, args...); err != nil {
+								return nil, err
+							}
+						}
+						if _, err := workspace.Git(bare, "config", "core.hooksPath", filepath.Join(bare, "hooks")); err != nil {
+							return nil, err
+						}
+						if err := os.WriteFile(filepath.Join(root, "code.txt"), []byte("native commit push\n"), 0600); err != nil {
+							return nil, err
+						}
+						if _, err := workspace.Git(root, "add", "code.txt"); err != nil {
+							return nil, err
+						}
+						return func() { a.activateFolder(root, true); a.openSCM(); a.followSCM(a.fileSpace()) }, nil
+					})
+					stage = 41
+				case 41:
+					f := a.fileSpace()
+					g := f.sourceControl()
+					a.followSCM(f)
+					if !g.running && g.err != "" {
+						fail(fmt.Errorf("native commit repository read: %s", g.err))
+						return
+					}
+					if g.running || g.repo == nil || g.status == nil {
+						return
+					}
+					g.message = "native initial commit and push"
+					if !a.runCommand("git.commitPush") {
+						fail(fmt.Errorf("native commit/push command unavailable"))
+						return
+					}
+					stage = 42
+				case 42:
+					f := a.fileSpace()
+					g := f.sourceControl()
+					if !strings.Contains(a.status, "Commit & Push complete") {
+						fail(fmt.Errorf("native commit/push failed: %s", a.status))
+						return
+					}
+					head, branch, err := g.repo.HeadAndBranch()
+					if err != nil || head == "" || branch != "main" || g.message != "" || g.commitPush {
+						fail(fmt.Errorf("native commit/push lost branch/draft: %s %s %v", head, branch, err))
+						return
+					}
+					remote, err := workspace.Git(filepath.Join(a.store.Root, "native-commit-remote.git"), "rev-parse", "refs/heads/main")
+					if err != nil || strings.TrimSpace(string(remote)) != head {
+						fail(fmt.Errorf("native push sent wrong commit: %s %v", remote, err))
+						return
+					}
+					liveCommitPush = true
 					complete()
 				}
 			})

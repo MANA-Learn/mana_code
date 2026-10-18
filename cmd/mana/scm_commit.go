@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/mayoi/git"
 	"mana/internal/mayoi/remote"
 	"mana/internal/sourcecontrol"
 	"path/filepath"
@@ -35,6 +36,11 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 				label = "Amend commit"
 			}
 			ui.Button(c, label).Disabled(!allowed || strings.TrimSpace(g.message) == "").OnClick(func() { a.prepareSourceCommit(f, false) })
+			pushLabel := "Commit & Push"
+			if g.amend {
+				pushLabel = "Amend & Push"
+			}
+			ui.Button(c, pushLabel).Disabled(!allowed || strings.TrimSpace(g.message) == "").OnClick(func() { a.prepareSourceCommitMode(f, false, true) })
 			ui.Checkbox(c, &g.amend, "Amend").Disabled(a.busy || g.status == nil || g.status.Head == "").OnClick(func() {
 				if g.amend {
 					a.loadAmendMessage(f)
@@ -43,13 +49,24 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 			ui.Button(c, "Undo last commit").Disabled(!allowed || g.status == nil || g.status.Head == "").OnClick(func() { a.prepareSourceUndoCommit(f) })
 		})
 		if g.needsStage {
-			ui.Text(c, "Nothing staged. Stage changes in this opened folder and commit?").FontSize(11).TextColor(amber)
+			prompt := "Nothing staged. Stage changes in this opened folder and commit?"
+			if g.commitPush {
+				prompt = "Nothing staged. Stage changes in this opened folder, commit and push?"
+			}
+			ui.Text(c, prompt).FontSize(11).TextColor(amber)
 			ui.Row(c).Wrap().Gap(6).Children(func() {
-				ui.Button(c, "Stage all & commit").Disabled(!allowed).OnClick(func() { a.prepareSourceCommit(f, true) })
-				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.needsStage = false })
+				label := "Stage all & commit"
+				if g.commitPush {
+					label = "Stage all, commit & push"
+				}
+				ui.Button(c, label).Disabled(!allowed).OnClick(func() { a.prepareSourceCommitMode(f, true, g.commitPush) })
+				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.needsStage = false; g.commitPush = false })
 			})
 		}
 		if p := g.commitPreview; p != nil {
+			if g.commitPush {
+				ui.Text(c, "Push follows only after this commit succeeds.").FontSize(11).TextColor(muted)
+			}
 			ui.Text(c, fmt.Sprintf("Commit includes %d staged paths outside this folder (%d total).", p.Outside(), p.Count())).FontSize(11).TextColor(amber)
 			ui.Text(c, "Repository: "+remote.Display(p.Repository())).FontSize(10).SingleLine().Tooltip(remote.Display(p.Repository()))
 			paths := p.OutsidePreview(8)
@@ -65,7 +82,7 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 			ui.Row(c).Wrap().Gap(6).Children(func() {
 				ui.Button(c, "Review repository").Disabled(!allowed).OnClick(func() { a.activateFolder(p.Repository(), true); a.openSCM() })
 				ui.Button(c, "Confirm repository commit").Disabled(!allowed).OnClick(func() { a.applySourceCommit(f, *p) })
-				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.commitPreview = nil })
+				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.commitPreview = nil; g.commitPush = false })
 			})
 		}
 		if p := g.undoCommitPreview; p != nil {
@@ -81,6 +98,10 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 }
 
 func (a *application) prepareSourceCommit(f *fileWorkspace, stage bool) {
+	a.prepareSourceCommitMode(f, stage, false)
+}
+
+func (a *application) prepareSourceCommitMode(f *fileWorkspace, stage, push bool) {
 	if !a.sourceIndexAllowed(f) {
 		return
 	}
@@ -90,11 +111,21 @@ func (a *application) prepareSourceCommit(f *fileWorkspace, stage bool) {
 	}
 	req := sourcecontrol.CommitRequest{Scope: f.root, Message: g.message, Amend: g.amend}
 	g.undoCommitPreview = nil
+	g.commitPreview = nil
+	g.needsStage = false
+	g.commitPush = push
 	manager, r := a.sourceIndexManager(), g.repo
 	a.lockSourceIndex(f, true)
 	a.job("Preparing Git commit…", func() (func(), error) {
 		var err error
-		if stage {
+		if push {
+			var branch string
+			_, branch, err = r.HeadAndBranch()
+			if err == nil && branch == "" {
+				err = errors.New("a detached session cannot push a branch; open the source folder")
+			}
+		}
+		if stage && err == nil {
 			var p sourcecontrol.Plan
 			p, err = manager.Preview(r, sourcecontrol.Request{Scope: f.root, All: true})
 			if err == nil {
@@ -110,8 +141,9 @@ func (a *application) prepareSourceCommit(f *fileWorkspace, stage bool) {
 		}
 		needsStage := errors.Is(err, sourcecontrol.ErrNothingStaged)
 		preview := err == nil && p.Outside() > 0
+		var made sourcecontrol.CommitOutcome
 		if err == nil && !preview {
-			_, err = manager.Commit(r, p)
+			made, err = manager.CommitWithResult(r, p)
 		}
 		return func() {
 			a.lockSourceIndex(f, false)
@@ -126,6 +158,7 @@ func (a *application) prepareSourceCommit(f *fileWorkspace, stage bool) {
 				return
 			}
 			if err != nil {
+				g.commitPush = false
 				a.reportError("Commit: " + err.Error())
 				return
 			}
@@ -137,6 +170,9 @@ func (a *application) prepareSourceCommit(f *fileWorkspace, stage bool) {
 				return
 			}
 			a.sourceCommitFinished(f, req.Message, req.Amend)
+			if push {
+				a.pushSourceCommit(f, r, made)
+			}
 		}, nil
 	})
 }
@@ -149,10 +185,11 @@ func (a *application) applySourceCommit(f *fileWorkspace, p sourcecontrol.Commit
 		return
 	}
 	manager, r := a.sourceIndexManager(), g.repo
+	push := g.commitPush
 	g.commitPreview = nil
 	a.lockSourceIndex(f, true)
 	a.job("Committing staged repository changes…", func() (func(), error) {
-		_, err := manager.Commit(r, p)
+		made, err := manager.CommitWithResult(r, p)
 		return func() {
 			a.lockSourceIndex(f, false)
 			if f.closed {
@@ -161,10 +198,14 @@ func (a *application) applySourceCommit(f *fileWorkspace, p sourcecontrol.Commit
 			g.stale = true
 			g.forceHistory = true
 			if err != nil {
+				g.commitPush = false
 				a.reportError("Commit: " + err.Error())
 				return
 			}
 			a.sourceCommitFinished(f, p.Message(), p.Amend())
+			if push {
+				a.pushSourceCommit(f, r, made)
+			}
 		}, nil
 	})
 }
@@ -175,6 +216,7 @@ func (a *application) sourceCommitFinished(f *fileWorkspace, message string, ame
 		g.amend = false
 	}
 	g.commitPreview = nil
+	g.commitPush = false
 	g.needsStage = false
 	g.undoCommitPreview = nil
 	g.stale = true
@@ -278,6 +320,10 @@ func (a *application) loadAmendMessage(f *fileWorkspace) {
 	})
 }
 func (a *application) sourceCommitCommand(amend, undo bool) {
+	a.sourceCommitCommandMode(amend, undo, false)
+}
+
+func (a *application) sourceCommitCommandMode(amend, undo, push bool) {
 	f := a.fileSpace()
 	if f == nil {
 		return
@@ -301,5 +347,21 @@ func (a *application) sourceCommitCommand(amend, undo bool) {
 		a.reportError("Write a commit message in Source Control.")
 		return
 	}
-	a.prepareSourceCommit(f, false)
+	a.prepareSourceCommitMode(f, false, push)
+}
+
+// Keep the operation bound to its original repository even if the active
+// project changes between the commit and this UI completion.
+func (a *application) pushSourceCommit(f *fileWorkspace, r *git.Repo, made sourcecontrol.CommitOutcome) {
+	a.job("Commit saved · pushing…", func() (func(), error) {
+		err := r.PushCommit(made.Branch, made.Head)
+		return func() {
+			a.refreshRepositoryViews(r.Root)
+			if err != nil {
+				a.reportError("Commit saved locally. Push: " + err.Error())
+				return
+			}
+			a.status = "Commit & Push complete. Recovery record saved."
+		}, nil
+	})
 }

@@ -18,6 +18,10 @@ func (r *Repo) HasUpstream() (bool, error) {
 	if e != nil || branch == "" {
 		return false, e
 	}
+	return r.hasUpstreamFor(branch)
+}
+
+func (r *Repo) hasUpstreamFor(branch string) (bool, error) {
 	value, e := r.run(nil, "config", "--get", "branch."+branch+".remote")
 	if e != nil {
 		// A missing configuration value has exit status 1; transport and process

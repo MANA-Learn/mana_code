@@ -212,6 +212,7 @@ func (a *application) commands() []command {
 		}},
 		{"git.push", "Push", "", func() { a.gitNetwork("Push") }, func() bool { return a.project != "" && !a.busy }},
 		{"git.commit", "Commit", "", func() { a.sourceCommitCommand(false, false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
+		{"git.commitPush", "Commit & Push", "", func() { a.sourceCommitCommandMode(false, false, true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.amend", "Amend Last Commit", "", func() { a.sourceCommitCommand(true, false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.undoCommit", "Undo Last Commit", "", func() { a.sourceCommitCommand(false, true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.stageFile", "Stage File", "", func() { a.indexFileCommand(false) }, a.indexFileCommandAllowed},

@@ -1,8 +1,10 @@
-# MANA Code 0.37 开发构建说明
+# MANA Code 0.38 开发构建说明
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.37.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.38.md。
+
+0.38：Source Control 或命令面板 Commit & Push 先提交再推送。先保存缓冲、停止工作区终端；无暂存项时可确认 Stage all, commit & push，目录外暂存内容仍先披露。失败或取消不继续推送；推送拒绝保留本地提交与恢复记录，不自动重做提交或 force。首次设置 upstream，目标始终绑定原仓库与本次提交，切换项目不改目标。detached 会话继续支持普通 Commit，推送组合需回源目录分支。产品保留 Git hooks/签名配置；自动测试只用自有本地仓库/remote，不做模型调用。
 
 0.37：Ctrl/⌘ Shift H 或命令面板 Replace in Files 打开全局替换，选中的单行文本带入查询。支持 Regex 捕获和字面量替换，结果行/文件头图标或 Replace all matches… 选择范围；先确认。打开文件只改变缓冲，每个文件一次撤销；闭合文件立即写入，保留 CRLF/权限并检查外部修改。磁盘写入不能用编辑器撤销，文件错误可能留下已成功的部分结果，数量与失败会显示。保存/打开/Git 操作、重叠工作区及运行或关闭中的终端阻止替换。大预览缩略，输出或计划过大时拒绝并提示缩小查询；远端走现有 SSH 保存检查。
 

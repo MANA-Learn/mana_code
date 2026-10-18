@@ -1069,15 +1069,32 @@ func (r *Repo) Pull() error {
 // Push pushes the branch to its upstream, or to a remote of the same name
 // that becomes its upstream when it has none.
 func (r *Repo) Push(branch string, hasUpstream bool) error {
+	return r.push(branch, hasUpstream, "")
+}
+
+func (r *Repo) push(branch string, hasUpstream bool, expectedHead string) error {
 	if err := r.CheckBranchName(branch); err != nil {
 		return err
 	}
-	_, current, err := r.HeadAndBranch()
+	head, current, err := r.HeadAndBranch()
 	if err != nil {
 		return err
 	}
 	if current != branch {
 		return errors.New("branch changed before push")
+	}
+	if expectedHead != "" && head != expectedHead {
+		return errors.New("HEAD changed since commit; push refused")
+	}
+	if expectedHead != "" {
+		hasUpstream, err = r.hasUpstreamFor(branch)
+		if err != nil {
+			return err
+		}
+	}
+	source := "refs/heads/" + branch
+	if expectedHead != "" {
+		source = expectedHead
 	}
 	if hasUpstream {
 		remote, err := r.run(nil, "config", "--get", "branch."+branch+".remote")
@@ -1092,7 +1109,7 @@ func (r *Repo) Push(branch string, hasUpstream bool) error {
 		if !strings.HasPrefix(ref, "refs/heads/") {
 			return errors.New("upstream is not a branch")
 		}
-		_, err = r.run(nil, "push", "--", strings.TrimSpace(string(remote)), "refs/heads/"+branch+":"+ref)
+		_, err = r.run(nil, "push", "--", strings.TrimSpace(string(remote)), source+":"+ref)
 		return err
 	}
 	remotes, err := r.Remotes()
@@ -1107,6 +1124,33 @@ func (r *Repo) Push(branch string, hasUpstream bool) error {
 		if rm == "origin" {
 			remote = rm
 		}
+	}
+	if expectedHead != "" {
+		_, err = r.run(nil, "push", "--", remote, source+":refs/heads/"+branch)
+		if err != nil {
+			return err
+		}
+		// An OID refspec pins content, so Git cannot infer the local branch for -u.
+		after, current, e := r.HeadAndBranch()
+		if e != nil || after != expectedHead || current != branch {
+			return fmt.Errorf("push completed, but branch changed before upstream setup: %v", e)
+		}
+		upstream, e := r.hasUpstreamFor(branch)
+		if e != nil {
+			return fmt.Errorf("push completed, but upstream lookup failed: %w", e)
+		}
+		if upstream {
+			return errors.New("push completed, but upstream changed; inspect branch configuration")
+		}
+		tracking, e := r.pushTrackingRef(remote, branch)
+		if e != nil {
+			return fmt.Errorf("push completed, but upstream setup failed: %w", e)
+		}
+		_, e = r.run(nil, "branch", "--set-upstream-to="+tracking, "--", branch)
+		if e != nil {
+			return fmt.Errorf("push completed, but upstream setup failed: %w", e)
+		}
+		return nil
 	}
 	_, err = r.run(nil, "push", "-u", "--", remote, branch)
 	return err

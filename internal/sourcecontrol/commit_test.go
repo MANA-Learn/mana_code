@@ -2,6 +2,7 @@ package sourcecontrol
 
 import (
 	"bytes"
+	"encoding/json"
 	"mana/internal/mayoi/git"
 	"mana/internal/workspace"
 	"os"
@@ -9,6 +10,36 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestCommitOutcomeMatchesDurableRecoveryAndReleasedIndex(t *testing.T) {
+	m, r := fixture(t, true)
+	before := strings.TrimSpace(run(t, r.Root, "rev-parse", "HEAD"))
+	write(t, r.Root, "a.txt", []byte("commit outcome"))
+	run(t, r.Root, "add", "a.txt")
+	plan, err := m.PreviewCommit(r, CommitRequest{Scope: r.Root, Message: "outcome"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	made, err := m.CommitWithResult(r, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, branch, err := r.HeadAndBranch()
+	if err != nil || head == before || made.Head != head || made.Branch != branch || made.Recovery == "" {
+		t.Fatal("commit identity was not frozen", made, head, branch, err)
+	}
+	data, err := os.ReadFile(made.Recovery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record commitJournal
+	if err = json.Unmarshal(data, &record); err != nil || !record.Complete || record.BeforeHead != before || record.AfterHead != made.Head || record.Branch != made.Branch {
+		t.Fatal("outcome was not backed by completed recovery", record, err)
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir, "index.lock")); !os.IsNotExist(err) {
+		t.Fatal("commit returned before releasing its index lock", err)
+	}
+}
 
 func TestCommitAmendAndUndoKeepIndexWorkingFilesAndOtherSession(t *testing.T) {
 	m, r := fixture(t, true)

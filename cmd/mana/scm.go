@@ -60,6 +60,7 @@ type scmState struct {
 	discardPreview    *sourcecontrol.DiscardPlan
 	message           string
 	amend, needsStage bool
+	commitPush        bool
 	commitPreview     *sourcecontrol.CommitPlan
 	undoCommitPreview *sourcecontrol.UndoCommitPlan
 	undoCommitDraft   string

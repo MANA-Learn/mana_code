@@ -18,7 +18,7 @@ try {
     $env:CGO_ENABLED = '0'
     $env:GOOS = $TargetOS
     $env:GOARCH = $Arch
-    $out = Join-Path $projectRoot "build\0.37\$TargetOS-$Arch"
+    $out = Join-Path $projectRoot "build\0.38\$TargetOS-$Arch"
     New-Item -ItemType Directory -Force $out | Out-Null
     $exe = 'mana'
     $flags = '-s -w'
@@ -62,7 +62,7 @@ try {
     Copy-Item -Force -LiteralPath (Join-Path $goRoot 'LICENSE') -Destination (Join-Path $licenses 'go-LICENSE.txt')
     $bytes = (Get-ChildItem $out -File -Recurse | Measure-Object Length -Sum).Sum
     $report = [ordered]@{ target="$TargetOS-$Arch"; bytes=$bytes; decimalMB=[math]::Round($bytes/1000000,3); go=(& go version); ghosttySHA256=$native.sha256 }
-    $report | ConvertTo-Json | Set-Content -LiteralPath "build\0.37\size-$TargetOS-$Arch.json" -Encoding utf8
+    $report | ConvertTo-Json | Set-Content -LiteralPath "build\0.38\size-$TargetOS-$Arch.json" -Encoding utf8
     $report | Format-List
 } finally {
     Remove-Item Env:GOOS,Env:GOARCH -ErrorAction SilentlyContinue
