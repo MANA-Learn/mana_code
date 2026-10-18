@@ -52,6 +52,7 @@ type scmState struct {
 	forceHistory      bool
 	timer             *time.Timer
 	choice            scmChoice
+	revealPath        string
 	review            *sessionView
 	reviewGeneration  int
 	reviewRunning     bool
@@ -96,8 +97,9 @@ func (a *application) openAllSCMChanges() {
 	a.openSCM()
 	if f := a.fileSpace(); f != nil {
 		g := f.sourceControl()
-		g.choice = scmChoice{all: true, key: "all"}
+		g.revealPath = ""
 		g.stale = true
+		a.requestSCMReview(f, scmChoice{all: true, key: "all"})
 	}
 }
 
@@ -402,9 +404,18 @@ func newSCMReview(root string) *sessionView {
 
 func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 	g := f.sourceControl()
+	if !choice.all {
+		g.revealPath = ""
+	}
 	changed := g.choice.key != choice.key
 	if changed {
 		g.discardPreview = nil
+	}
+	// A periodic refresh must not supersede the same selection's in-flight
+	// read: larger repositories can take longer than the polling interval.
+	// Selection changes still invalidate it, and HEAD is checked on publish.
+	if g.reviewRunning && !changed {
+		return
 	}
 	g.choice = choice
 	g.reviewGeneration++
@@ -416,6 +427,7 @@ func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 		return
 	}
 	if changed && g.review != nil {
+		g.review.reviewRevealPath = ""
 		g.review.reviewList.ScrollTo(0, ui.Start)
 		g.review.reviewBuild++
 		g.review.reviewModel = nil
@@ -439,7 +451,7 @@ func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 			if f.closed {
 				return
 			}
-			if g.reviewGeneration != gen {
+			if g.reviewGeneration != gen || g.status != nil && g.status.Head != head {
 				a.requestSCMReview(f, g.choice)
 				return
 			}
@@ -448,6 +460,10 @@ func (a *application) requestSCMReview(f *fileWorkspace, choice scmChoice) {
 				return
 			}
 			g.review.reviewInputs, g.review.reviewLabel = inputs, label
+			if g.revealPath != "" {
+				g.review.reviewRevealPath = g.revealPath
+				g.revealPath = ""
+			}
 			a.buildReview(g.review)
 		})
 	}()

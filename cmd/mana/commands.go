@@ -175,7 +175,7 @@ func (a *application) commands() []command {
 		{"view.sidebarRight", "Sidebar on Right", "", func() { a.changePreference(func(p *settings.Prefs) { p.SidebarRight = !p.SidebarRight }) }, nil},
 		{"view.search", "Search", "", a.openSearch, func() bool { return a.project != "" }},
 		{"view.scm", "Source Control", "Ctrl+Shift+G", a.openSCM, func() bool { return a.project != "" }},
-		{"git.openChanges", "Open Changes", "", a.openSCM, func() bool { return a.project != "" }},
+		{"git.openChanges", "Open Changes", "", a.openChanges, a.openChangesAllowed},
 		{"git.openAllChanges", "Open All Changes", "", a.openAllSCMChanges, func() bool { return a.project != "" }},
 		{"git.nextChange", "Next Change", "Alt+F5", func() { a.stepChange(1) }, a.changeNavigationAllowed},
 		{"git.prevChange", "Previous Change", "Shift+Alt+F5", func() { a.stepChange(-1) }, a.changeNavigationAllowed},

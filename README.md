@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.41 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、编辑器 Git 标记与 hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、Git Continue/Abort、行内 blame、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.42 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、Open Changes 定位与返回、编辑器 Git 标记与 hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、Git Continue/Abort、行内 blame、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 紧凑项目栏与原生终端](docs/images/prototype-0.35-project-rail.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.41 状态 |
+| 能力 | 0.42 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -63,6 +63,12 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.42 文件与 Diff 往返
+
+在文件中执行命令面板 Open Changes，会复用 SCM 视图并滚到该文件；同一文件同时 staged/unstaged 时优先 unstaged。在 diff 选中一行后再次执行，返回文件对应位置，保留未保存缓冲。没有已保存改动时显示提示。左右/行内布局、删除行映射、宏和 SSH 往返均有回归；30 文件场景修复了周期刷新导致长读始终失效的问题。
+
+当前 diff 读取有界的已保存 Git 快照；Mayoi 的未保存缓冲实时 diff、近视口懒读和独立 diff 标签仍继续迁移。来源和验证见 [0.42 记录](docs/validation-0.42.md)。
 
 ## 0.41 编辑器变更标记与 Hunk
 
@@ -346,17 +352,17 @@ PNG/JPEG/GIF/WebP/BMP 打开为图片标签，支持透明背景、拟合、分�
 
 ## 平台与体积
 
-0.41 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.42 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.886 MB | 最终完整应用、编辑/Git/SSH、vet 与原生 smoke 通过 |
-| macOS | Apple Silicon | 约 18.334 MB | 交叉编译通过，物理 GUI/IME 待验证 |
-| Linux | x64 | 约 19.553 MB | 交叉编译通过，物理 GUI 待验证 |
+| Windows | x64 | 约 19.893 MB | 导航/SCM/宏/SSH/会话 diff 回归、vet 与最终原生 smoke 通过 |
+| macOS | Apple Silicon | 约 18.351 MB | 交叉编译通过，物理 GUI/IME 待验证 |
+| Linux | x64 | 约 19.558 MB | 交叉编译通过，物理 GUI 待验证 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
-0.38、0.39、0.40 的 Windows/macOS/Linux 主机 CI 均已通过。0.41 随本批推送验证。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
+0.38、0.39、0.40 的 Windows/macOS/Linux 主机 CI 均已通过。0.41 三平台任务因 GitHub 账户付款/支出限额问题未能启动，未计为通过；计费恢复后补跑。0.42 随提交记录状态。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
 
 ## 从源码运行
 

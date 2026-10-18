@@ -6,6 +6,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 Mayoi 固定为 `119343b4458453c0a52f9bce8238fc5903cd9eff`（MIT）；MyGo 固定为 `f58e5a0d8ba9` 并保留本地补丁记录。每批按原路径、修改与验证单独登记，原版权和完整许可证随源代码及分发保留；尚未迁移的能力以 docs/mayoi-parity.md 为准。
 
+## 0.42 Open Changes 定位与往返
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/open_changes.go 改编 cmd/mayoi/diffview.go 的 openChanges/showChanges/lineAt；复用既有 readSCMSelection、review.Model 和 ListState。打开当前文本/图片对应的已保存 Git 改动，复用同一 SCM 视图并定位文件 header；同路径同时 staged/unstaged 时优先 unstaged。所选 diff 行返回当前工作文件，旧侧删除行沿用上游的最近前置新侧行映射，脏缓冲保持。
+
+cmd/mana/open_changes_test.go 改编 cmd/mayoi/git_test.go TestDiffScrollsToTheFileChosen 的 30 文件、双分区、目标入视口、视图复用和无改动提示场景；补行内/左右布局、删除行/文件边界、跨工作区/路径保护、缓冲和 index 不写、宏与真实 OpenSSH 往返。保留 MIT。30 文件测试还复现并修复 MANA 的周期 SCM 刷新使长读反复过期：同一选择的在途读取不因周期刷新失效；新选择和发布时 HEAD 校验保留。宏等待模型与目标定位，避免抢跑。
+
+当前 all-changes 仍是有界已保存快照，未接入 Mayoi diff 对未保存缓冲的实时更新、近视口懒读和独立 diff 标签布局，不据此宣称完整 parity。验证见 docs/validation-0.42.md。
+
 ## 0.41 编辑器 Git 变更
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。internal/mayoi/gitmarks/gitmarks.go 改编 internal/gitmarks/gitmarks.go，复用既有 internal/linediff；internal/mayoi/editor/hunks.go 改编 cmd/mayoi/hunks.go 的导航、hunkAt、peek、replaceHunk 与浮层。editor/view.go 改编 editor.go 的 gutter 绘制；font.go 修正 MANA 四位最小行号宽度，评论增加独立间隔，横向滚动时固定 gutter。测试参考 cmd/mayoi/gitmarks_test.go、git_test.go 的编辑器 hunk 场景，保留 MIT。

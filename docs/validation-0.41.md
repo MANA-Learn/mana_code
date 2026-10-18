@@ -18,4 +18,4 @@ Mayoi 固定 119343b4458453c0a52f9bce8238fc5903cd9eff。复用 internal/gitmarks
 
 最终 Windows release 原生 smoke 全项 PASS（build/0.41/native-smoke.json，20:44:19–20:45:16 JST）：双 Ghostty 终端、真实 bell/OSC、后台项目注意力、关闭/重开、自动 diff、hunk/恢复/回滚、源目录保护、Commit & Push 绑定仓库、Markdown/SVG/Vim 和主题/设置均通过。CLI 仅 codex --version，无付费模型请求。编辑器新增功能由冻结全量、实际控件/截图、CRLF 与 SSH 专项覆盖。
 
-0.39/0.40 的 Windows、macOS、Linux 主机 CI 均已通过；0.41 随提交验证。完整 Mayoi 功能/性能、macOS 物理 GUI/IME/剪贴板与其他缺口仍未证明完成，继续迁移。
+0.39/0.40 的 Windows、macOS、Linux 主机 CI 均已通过。0.41 run 39124540248 三平台初次及一次重跑均在零步骤执行前失败，日志接口返回 BlobNotFound；未视为构建/测试通过。用户提供的运行截图确认 Annotations：近期账户付款失败或 spending limit 需要提高，GitHub 拒绝启动任务，指向 Settings 的 Billing & plans。账户计费恢复后再补跑，本地结果单独保留。完整 Mayoi 功能/性能、macOS 物理 GUI/IME/剪贴板与其他缺口仍未证明完成，继续迁移。

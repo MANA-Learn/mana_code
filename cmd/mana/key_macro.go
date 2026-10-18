@@ -195,7 +195,7 @@ func (a *application) pumpCommandMacro(c *ui.Context) {
 		if g.stale {
 			a.followSCM(f)
 		}
-		if g.running || g.reviewRunning {
+		if g.running || g.reviewRunning || g.revealPath != "" || g.review != nil && (g.review.reviewLoading || a.scmVisible && g.review.reviewRevealPath != "") {
 			c.After(50 * time.Millisecond)
 			return
 		}

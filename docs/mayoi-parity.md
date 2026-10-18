@@ -75,7 +75,7 @@
 | `git.commit` | Commit | 已接入：原生 Git、范围披露、hooks/签名、index 锁与恢复记录，继续验证 |
 | `git.commitPush` | Commit & Push | 已接入：提交/恢复成功后绑定仓库与 OID 推送，stage-all/范围确认、首次 tracking、拒绝后保留本地提交，不隐式 force |
 | `git.amend` | Amend Last Commit | 已接入：原生 amend、草稿预填、替代 index 与恢复记录，继续验证 |
-| `git.openChanges` | Open Changes | 部分接入，需补齐 |
+| `git.openChanges` | Open Changes | 已接入已保存快照定位、双布局返回/删除行、视图复用、宏/SSH；未保存缓冲 diff 和独立标签继续迁移 |
 | `git.openAllChanges` | Open All Changes | 已接入分区浏览，整文件操作继续迁移 |
 | `git.nextChange` | Next Change | 已接入 diff 与文本编辑器循环导航，保留自定义键路由 |
 | `git.prevChange` | Previous Change | 已接入 diff 与文本编辑器反向循环导航 |
@@ -118,9 +118,9 @@
 | `view.projectIcons` | Project Icons | 待迁移 |
 | `view.wordWrapTab` | Toggle Word Wrap in Tab | 已接入文本视图；diff 独立换行继续迁移 |
 | `view.togglePreview` | Toggle Preview | 已接入，继续验证 |
-| `view.zoomIn` | Zoom In | 待迁移 |
-| `view.zoomOut` | Zoom Out | 待迁移 |
-| `view.zoomReset` | Reset Zoom | 待迁移 |
+| `view.zoomIn` | Zoom In | 已接入文本字号、图片/SVG 缩放；命令/默认键/自定义键，继续验证 |
+| `view.zoomOut` | Zoom Out | 已接入文本字号、图片/SVG 缩放，继续验证 |
+| `view.zoomReset` | Reset Zoom | 已接入文本字号重置 13、图片/SVG 适应窗口，继续验证 |
 | `view.appearance.system` | System | 已接入，继续验证 |
 | `view.appearance.light` | Light | 已接入，继续验证 |
 | `view.appearance.dark` | Dark | 已接入，继续验证 |
@@ -149,7 +149,7 @@
 
 ## 性能基线
 
-0.41 接入共享文档 Git marks、150 ms 合并后台比较与取消/过期保护、编辑器 hunk 展开和缓冲操作。扩展回归覆盖 100k 跟踪行连续输入，本机原生 Tester 的 100 帧样本约 2.74 ms/帧，最终只标记一行、磁盘保持；这是局部诊断样本，不能替代同设备上游对照或物理 GUI 输入延迟。Git overview/完整元数据监听、更多 index 形态与编辑器 Open Changes 仍需补齐。
+0.41 接入共享文档 Git marks、150 ms 合并后台比较与取消/过期保护、编辑器 hunk 展开和缓冲操作。扩展回归覆盖 100k 跟踪行连续输入，本机原生 Tester 的 100 帧样本约 2.74 ms/帧，最终只标记一行、磁盘保持；这是局部诊断样本，不能替代同设备上游对照或物理 GUI 输入延迟。0.42 接入已保存快照的 Open Changes 文件定位与行返回；修复周期刷新饿死长读，复用上游 30 文件视口场景。未保存缓冲实时 diff/近视口懒读、Git overview/完整元数据监听、更多 index 形态仍需补齐。
 
 0.26 接入 SVG 缓冲实时预览、原生分栏/缩放/拖动、去抖后台解析及过期结果保护；原生渲染范围沿用 MyGo 子集。完整标签/分栏布局持久化和平台 GUI/IME 仍待完成。
 

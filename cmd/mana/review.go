@@ -139,6 +139,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			return
 		}
 		if len(model.Files) == 0 {
+			a.revealReviewPath(s, nil)
 			message := "No changes in this session."
 			if s.reviewOnly {
 				message = "No changes in this selection."
@@ -157,6 +158,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			rows = model.Unified
 			width = max(float32(320), frame.Bounds().W)
 		}
+		a.revealReviewPath(s, rows)
 		a.revealReviewComment(s, rows)
 		headerWidth := max(float32(200), frame.Bounds().W)
 		half := (width - 16) / 2

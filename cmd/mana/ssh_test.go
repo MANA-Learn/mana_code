@@ -141,6 +141,20 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if restored, err := workspace.Git(root, "show", ":README.md"); err != nil || string(restored) != "# Remote acceptance\n" {
 		t.Fatal("remote staged-buffer undo", string(restored), err, a.status)
 	}
+	if !a.runCommand("git.openChanges") {
+		t.Fatal("remote Open Changes unavailable", a.status)
+	}
+	g := f.sourceControl()
+	pump(func() bool {
+		return !g.running && !g.reviewRunning && g.review != nil && !g.review.reviewLoading && g.review.reviewModel != nil && g.revealPath == "" && g.review.reviewRevealPath == ""
+	})
+	rows := g.review.reviewRows()
+	if at := g.review.reviewCursor; at < 0 || at >= len(rows) || g.review.reviewModel.Files[rows[at].File].Path != "README.md" {
+		t.Fatal("remote Open Changes selected another file")
+	}
+	if !a.runCommand("git.openChanges") || a.scmVisible || f.active != d {
+		t.Fatal("remote diff did not return to the existing file", a.status)
+	}
 	// Exercise the shared file actions over actual system OpenSSH, including
 	// exclusive creation, a live dirty-buffer rename and explicit deletion.
 	runFile := func(action, old, value string) {
