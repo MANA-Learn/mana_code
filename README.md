@@ -4,7 +4,7 @@
 
 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能和实现基线，遵守其 **MIT 许可证**，优先复用已有代码与测试，再补齐跨平台体验。感谢 Mayoi 作者 chencheng（sorrycc）及上游贡献者。MANA Code 是独立维护的项目。
 
-> 当前版本为 **0.39 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、Git Continue/Abort、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
+> 当前版本为 **0.40 开发构建**，已迁移 Mayoi 文件树、基础编辑、快速打开、全局搜索与替换、左右对照 diff、hunk、会话整文件、SCM 暂存/提交/提交并推送/撤销提交、Git Continue/Abort、行内 blame、源文件撤销、分支与网络同步、审阅评论与导航、Markdown 预览、基础 Vim、快捷键配置和 Remote SSH，保留会话、终端、提醒和自动 diff。第一期其他功能仍在继续迁移。来源、迁移基线与后续导入记录见 [UPSTREAM.md](UPSTREAM.md)。
 
 ![MANA Code 紧凑项目栏与原生终端](docs/images/prototype-0.35-project-rail.png)
 
@@ -22,7 +22,7 @@
 
 ## 当前已实现
 
-| 能力 | 0.39 状态 |
+| 能力 | 0.40 状态 |
 | --- | --- |
 | 原生桌面 UI | Go + MyGo，无 Electron、无 WebView |
 | 会话隔离 | 每个会话使用独立 Git worktree |
@@ -50,6 +50,7 @@
 | 审阅评论 | 编辑器行旁标记、diff 行内卡片与范围摘录、前后导航、分工作区持久化、编辑/删除/恢复、复制与终端草稿 |
 | Git 提交 | 多行草稿、Commit / Commit & Push / Amend / Undo last commit，Ctrl/⌘ Enter；范围提示、索引锁与恢复记录 |
 | Git 操作 | merge/rebase/cherry-pick/revert 的 Continue / Abort；冲突暂存、全仓库确认与手工恢复记录 |
+| 行内 blame | 光标停留后显示最后作者、时间、提交说明；包含未保存缓冲、分栏与 SSH，支持设置/命令开关 |
 | 分支与同步 | 模糊选择/创建分支、Fetch、仅快进 Pull、当前分支 Push；受管会话保持 detached |
 | 操作保护 | 停止 agent、脏缓冲拒绝、HEAD/index/文件校验、Git index 锁、恢复检查点 |
 | Remote SSH | 系统 OpenSSH、配置别名、远程文件/终端/隔离会话、自动 diff、断线提醒与重连 |
@@ -61,6 +62,14 @@
 ## 连续迁移进展
 
 按完整 Mayoi 基线持续推进，不等待逐版本验收。来源仍固定同一 MIT 修订；每批回归、记录与推送后直接进入下一批。
+
+## 0.40 行内 Blame
+
+文本编辑器中光标停留约 350 ms 后，行尾以淡色显示作者、时间和提交说明。Git 在后台读取当前缓冲，未提交的新行不显示归属；换行模式或评论范围内隐藏行尾提示，沿用 Mayoi 的显示规则。Settings 的 Inline blame 或命令面板 Inline Blame 可切换，偏好保存在现有 settings.json。
+
+每个工作区最多一个读取任务，快速切行合并后续请求，关闭/重命名、版本变化、设置关闭和 SSH 状态变化会使旧结果失效。Git 操作后的仓库刷新及 Refresh Source Control 会更新缓存。来源和验证见 [0.40 记录](docs/validation-0.40.md)。
+
+![行内 blame 原生测试视图](docs/images/prototype-0.40-inline-blame.png)
 
 ## 0.39 Continue / Abort
 
@@ -324,17 +333,17 @@ PNG/JPEG/GIF/WebP/BMP 打开为图片标签，支持透明背景、拟合、分�
 
 ## 平台与体积
 
-0.39 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
+0.40 的本地 release 构建结果如下。体积包含程序、Ghostty 原生库、运行说明、来源摘要与完整第三方许可证；后续增加资源时继续测量。
 
 | 平台 | 架构 | 分发目录体积 | 验证状态 |
 | --- | --- | --- | --- |
-| Windows | x64 | 约 19.793 MB | 完整应用、后端包、vet、原生 smoke 与 VT/SSH 回归通过 |
-| macOS | Apple Silicon | 约 18.247 MB | 交叉编译通过，物理 GUI/IME 待验证 |
-| Linux | x64 | 约 19.461 MB | 交叉编译通过，物理 GUI 待验证 |
+| Windows | x64 | 约 19.812 MB | 最终完整应用、编辑/Git/SSH、vet 与原生 smoke 通过 |
+| macOS | Apple Silicon | 约 18.265 MB | 交叉编译通过，物理 GUI/IME 待验证 |
+| Linux | x64 | 约 19.479 MB | 交叉编译通过，物理 GUI 待验证 |
 
 体积使用十进制 MB。系统 Git、SSH、用户安装的 agent CLI 和用户数据单独统计。20 MB 是持续预算，不代表完整第一期功能已经达到该体积。
 
-0.38 的 Windows/macOS/Linux 主机 CI 已全部通过；0.39 的主机 CI 随本批推送继续验证。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
+0.38 的 Windows/macOS/Linux 主机 CI 已全部通过；0.39 的 macOS/Linux CI 已通过，Windows 继续检查。0.40 随本批推送验证。CI 与交叉构建不代替物理设备 GUI、剪贴板和 IME 检查。
 
 ## 从源码运行
 

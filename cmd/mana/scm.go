@@ -111,6 +111,9 @@ func (a *application) activeReview() *sessionView {
 	return a.selected
 }
 func (a *application) refreshSCM() {
+	if f := a.fileSpace(); f != nil {
+		f.invalidateBlame()
+	}
 	if a.scmVisible {
 		if f := a.fileSpace(); f != nil {
 			g := f.sourceControl()
@@ -170,6 +173,9 @@ func (a *application) followSCM(f *fileWorkspace) {
 				g.err = err.Error()
 			} else {
 				g.err = ""
+				if g.status == nil || g.status.Head != status.Head {
+					f.invalidateBlame()
+				}
 				g.repo, g.status = repo, status
 				if historyRead {
 					g.history, g.historyHead, g.historyN = history, status.Head, limit

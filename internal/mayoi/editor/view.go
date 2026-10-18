@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Derived from sorrycc/Mayoi 119343b4458453c0a52f9bce8238fc5903cd9eff:
 // cmd/mayoi/editor.go (text-area lifecycle), editing.go (key routing).
-// MANA adaptation: standalone view with extracted Vim engine; no SCM/sticky-scroll integration.
+// MANA adaptation: standalone Vim/review view and cached blame decoration;
+// the application owns Git IO. Sticky-scroll integration continues separately.
 package editor
 
 import (
@@ -195,8 +196,29 @@ func (d *Document) View(c *ui.Context) {
 			area.TextRanges(ranges...)
 		}
 		palette := p
+		caretLine := snap.LineAt(caret)
+		blame, blameX := "", float32(0)
+		if d.blameProvider != nil {
+			show := !d.style.WordWrap && d.vscroll.Focused(c)
+			for _, hint := range d.reviewHints {
+				if hint.From <= caretLine && caretLine <= hint.To {
+					show = false
+					break
+				}
+			}
+			blame = d.blameProvider(d, caretLine, snap.Version(), show)
+			if blame != "" {
+				s, e := snap.LineRange(caretLine)
+				blameX = gutterW + f.width(snap.Slice(s, min(e, s+2000))) + 4*f.charW
+			}
+		}
 		area.Draw(func(pt *ui.Painter, r ui.Rect) { d.paintFind(pt, r, g, snap, palette, first, last, gutterW) })
 		area.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			if blame != "" && caretLine >= first && caretLine <= last {
+				span := ui.Span{Text: blame, Font: f.family, Size: f.size * .92, Color: palette.Faint}
+				_, h := p.MeasureText(0, span)
+				p.RichText(r.X+blameX, r.Y+8+g.top(caretLine)-d.vscroll.Y+(lineHeight-h)/2, 0, span)
+			}
 			if d.vimEnabled && d.vim.mode != vimInsert && d.vscroll.Focused(c) {
 				at := vimCursor(d.editor, snap)
 				line := snap.LineAt(at)

@@ -33,6 +33,7 @@ type Document struct {
 	lastLayout     settings.Tab
 	wrapOverride   *bool
 	wrapGeneration int
+	blameProvider  func(*Document, int, uint64, bool) string
 }
 
 // File identity and IO state belong to the buffer, while cursor/scroll,
@@ -48,6 +49,12 @@ type documentState struct {
 type ReviewHint struct {
 	ID, Text string
 	From, To int
+}
+
+// SetBlameProvider supplies asynchronous, cached application metadata. The
+// callback must never perform IO: View calls it on the UI thread.
+func (d *Document) SetBlameProvider(provider func(*Document, int, uint64, bool) string) {
+	d.blameProvider = provider
 }
 
 func (d *Document) SetReviewHints(hints []ReviewHint, open func(string), add func()) {
@@ -153,6 +160,7 @@ func ReadDisk(root, path string) ([]byte, error) {
 func (d *Document) Path() string              { return d.path }
 func (d *Document) Text() string              { return d.buf.String() }
 func (d *Document) Version() uint64           { return d.buf.Version() }
+func (d *Document) UsesCRLF() bool            { return d.crlf }
 func (d *Document) DiskFingerprint() [32]byte { return d.diskHash }
 func (d *Document) Dirty() bool               { return d.dirty() }
 func (d *Document) Close() {

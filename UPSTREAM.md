@@ -6,6 +6,12 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 Mayoi 固定为 `119343b4458453c0a52f9bce8238fc5903cd9eff`（MIT）；MyGo 固定为 `f58e5a0d8ba9` 并保留本地补丁记录。每批按原路径、修改与验证单独登记，原版权和完整许可证随源代码及分发保留；尚未迁移的能力以 docs/mayoi-parity.md 为准。
 
+## 0.40 行内 Blame
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/blame.go 改编 cmd/mayoi/blame.go 的停留、格式与开关；internal/mayoi/editor/view.go 改编 editor.go 的行尾测量/淡色绘制，api.go 增加无 IO 缓存回调。复用已导入 internal/git/git.go BlameLine、settings.Prefs.Blame 和 GitLens 别名映射；测试参考 cmd/mayoi/git_test.go TestBranchesAndBlame，保留 MIT。
+
+MANA 使用每工作区单 worker、不可变缓冲快照、10 秒上下文、取消与 generation/path/version/视图关闭校验；快速切行只保留下一目标。光标/分栏焦点、换行/评论避让沿用基线，文件树/仓库刷新/设置/SSH 状态变化使缓存失效；后台隐藏工作区不新增 Git 轮询。CRLF 测试复现规范化缓冲导致已提交行归属消失，现由 api.go UsesCRLF 提供编码信息，在 worker 恢复原换行后交给 Git；core.autocrlf 两种设置均通过。设置字段已存在，未改变会话/缓冲格式。实际控件、未保存行、迟到/关闭、原生分栏绘制与真实 OpenSSH 断言通过；全量及分发验证见 docs/validation-0.40.md，仍不宣称完整 Mayoi 基线已达成。
+
 ## 0.39 Continue / Abort
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/scm_operation.go 改编 cmd/mayoi/git.go continueOp/abortOp/abortOpOf；internal/mayoi/git/operation.go 及 git.go 复用已导入 internal/git/git.go Continue/Abort 并补检查式状态读取、sequencer todo 类型与目标树路径读取。internal/sourcecontrol/operation.go 为 MANA 恢复适配层，测试参考 internal/git/git_test.go TestConflictContinueAbort/TestRebaseConflict，保留 MIT。

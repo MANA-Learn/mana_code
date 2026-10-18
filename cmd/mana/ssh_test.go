@@ -80,6 +80,12 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	}
 	pump(func() bool { return f.active != nil })
 	d := f.active
+	d.Focus()
+	tt.Frame()
+	pump(func() bool { return f.blame != nil && f.blame.done })
+	if !strings.Contains(f.blame.text, "SSH test, ") || !strings.Contains(f.blame.text, " · base") {
+		t.Fatal("remote blame failed", f.blame.text)
+	}
 	a.openQuick()
 	pump(func() bool { return !f.indexing })
 	a.quickOpen = false

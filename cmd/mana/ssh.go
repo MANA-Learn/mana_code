@@ -38,6 +38,13 @@ func (a *application) sshChanged(host string) {
 	}
 	old := v.state
 	v.state, _ = v.conn.State()
+	if v.state != old {
+		for root, f := range a.files {
+			if remote.HostOf(root) == host {
+				f.invalidateBlame()
+			}
+		}
+	}
 	_, e := v.conn.State()
 	v.err = ""
 	if e != nil {

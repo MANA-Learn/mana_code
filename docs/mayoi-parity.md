@@ -77,11 +77,11 @@
 | `git.amend` | Amend Last Commit | 已接入：原生 amend、草稿预填、替代 index 与恢复记录，继续验证 |
 | `git.openChanges` | Open Changes | 部分接入，需补齐 |
 | `git.openAllChanges` | Open All Changes | 已接入分区浏览，整文件操作继续迁移 |
-| `git.nextChange` | Next Change | 已接入，继续验证 |
-| `git.prevChange` | Previous Change | 已接入，继续验证 |
+| `git.nextChange` | Next Change | 部分接入：diff 视图导航；文本编辑器光标导航继续迁移 |
+| `git.prevChange` | Previous Change | 部分接入：diff 视图导航；文本编辑器光标导航继续迁移 |
 | `git.showChange` | Show Change | 待迁移 |
-| `git.revertChange` | Revert Change | 已接入，继续验证 |
-| `git.stageChange` | Stage Change | 已接入，继续验证 |
+| `git.revertChange` | Revert Change | 部分接入：diff 的 Revert hunk；编辑器光标命令继续迁移 |
+| `git.stageChange` | Stage Change | 部分接入：diff 的 Stage hunk；编辑器光标命令继续迁移 |
 | `git.stageFile` | Stage File | 部分接入：会话/源目录文件与原始 index 恢复；symlink/submodule、完整冲突与更多 index 形态继续迁移 |
 | `git.unstageFile` | Unstage File | 部分接入：会话/源目录文件、首次提交前取消暂存；更多 index 形态继续迁移 |
 | `git.stageAll` | Stage All Changes | 部分接入：会话与源目录范围批量操作、单次 index 发布与恢复；symlink/submodule 和完整冲突继续迁移 |
@@ -90,7 +90,7 @@
 | `git.abort` | Abort Merge, Rebase or Cherry-Pick… | 已接入：全仓库确认、过期/运行/受管会话保护，原生 Git abort 与手工恢复记录；继续验证 |
 | `git.switchBranch` | Switch Branch… | 已接入：模糊分支列表、仓库范围缓冲保护、受管会话保持 detached，继续验证 |
 | `git.createBranch` | Create Branch… | 已接入：选择器输入新名称创建并切换，原生名称校验，继续验证 |
-| `git.blame` | Inline Blame | 待迁移 |
+| `git.blame` | Inline Blame | 已接入：350 ms 停留、当前缓冲归属、焦点/换行/评论避让、设置与别名、单 worker/取消/过期保护、SSH；继续验证 |
 | `git.fetch` | Fetch | 已接入：原生 Git fetch --all --prune，继续验证 |
 | `git.pull` | Pull | 已接入：配置 upstream、仅快进、保留被忽略文件和仓库范围缓冲保护；完整冲突 UI 继续迁移 |
 | `git.push` | Push | 已接入：明确当前分支及 upstream，不强推，继续验证 |

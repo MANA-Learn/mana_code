@@ -136,6 +136,9 @@ func (a *application) chooseBranch(b *branchPicker, name string, create bool) {
 
 func (a *application) refreshRepositoryViews(root string) {
 	for _, f := range a.files {
+		if sourcecontrol.WithinScope(root, f.root) {
+			f.invalidateBlame()
+		}
 		if sourcecontrol.WithinScope(root, f.root) && f.scm != nil {
 			f.scm.stale, f.scm.forceHistory = true, true
 		}

@@ -62,6 +62,8 @@ type fileWorkspace struct {
 	terminalClosing     func(*sessionView)
 	sidebar             *settings.Layout
 	sidebarDragging     bool
+	blame               *blameState
+	blameProvider       func(*editor.Document, int, uint64, bool) string
 }
 
 func (a *application) fileRoot() string {
@@ -85,6 +87,7 @@ func (a *application) fileSpace() *fileWorkspace {
 	f.tree = tree.NewTree(root, a.post)
 	f.terminalClosing = func(s *sessionView) { a.trackTerminal(s.data.Dir, s.term) }
 	f.tree.OnChange = func(changed, removed []string) {
+		f.invalidateBlame()
 		if f.scm != nil {
 			f.scm.stale = true
 		}
@@ -105,6 +108,7 @@ func (a *application) fileSpace() *fileWorkspace {
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	f.invalidateBlame()
 	for _, s := range f.terminals {
 		s.generation++
 		s.running = false

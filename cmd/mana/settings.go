@@ -89,6 +89,7 @@ func (a *application) applyPreferences() {
 	})
 	a.layoutApplied, a.lastDiffLayout = true, p.DiffLayout
 	for _, f := range a.files {
+		f.invalidateBlame()
 		if f.layout != nil && f.layout.loaded {
 			a.scheduleFileLayout(f)
 		}
@@ -176,6 +177,7 @@ func (a *application) settingsView(c *ui.Context) {
 					p.FontFeatures = strings.Split(features, ",")
 				}
 				ui.Checkbox(c, &p.WordWrap, "Word wrap")
+				ui.Checkbox(c, &p.Blame, "Inline blame (last author of the caret line)")
 				ui.Checkbox(c, &p.SidebarRight, "Sidebar on right")
 				ui.Checkbox(c, &p.AutoSave, "Auto save (only conflict-free buffers)")
 				ui.Checkbox(c, &p.Vim, "Vim mode")
