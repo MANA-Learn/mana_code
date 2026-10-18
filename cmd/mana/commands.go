@@ -86,6 +86,8 @@ func (a *application) commands() []command {
 			}
 		}, doc},
 		{"file.openFolder", "Open Folder…", "CmdOrCtrl+O", a.openProject, func() bool { return !a.busy }},
+		{"file.closeFolder", "Close Folder", "", func() { a.requestScopeClose(false) }, func() bool { return a.project != "" && !a.busy && a.scopeClose == nil }},
+		{"file.closeProject", "Close Project", "", func() { a.requestScopeClose(true) }, func() bool { return a.project != "" && !a.busy && a.scopeClose == nil }},
 		{"file.openRecent", "Open Recent…", "", a.openRecentPicker, func() bool { return !a.busy }},
 		{"file.clearRecent", "Clear Recently Opened", "", a.clearRecent, nil},
 		{"file.save", "Save", "CmdOrCtrl+S", func() {
@@ -431,6 +433,8 @@ func (a *application) cycleProject(by int) {
 			a.preview = nil
 			a.hunkPreview = nil
 			a.fileSpace()
+			a.openWorkspaceState(next)
+			a.keepActiveProject()
 			return
 		}
 	}

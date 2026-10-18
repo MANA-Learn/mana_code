@@ -28,8 +28,8 @@
 | `file.copyRelativePath` | Copy Relative Path of Active File | 已接入，继续验证 |
 | `file.close` | Close Tab | 已接入，继续验证 |
 | `file.reopenClosed` | Reopen Closed Tab | 已接入文本/图片、原栏/顺序/预览、工作区历史及异步保护；编辑区 shell 重开；diff 继续迁移 |
-| `file.closeFolder` | Close Folder | 待迁移 |
-| `file.closeProject` | Close Project | 待迁移 |
+| `file.closeFolder` | Close Folder | 已接入：范围内保存/丢弃、释放终端/监控、保持布局与会话数据；源目录和会话分别关闭 |
+| `file.closeProject` | Close Project | 已接入单窗口：移除项目及所属会话视图，保护其他项目/显式 worktree 别名；完整多窗口继续迁移 |
 | `file.installCLI` | Install 'mayoi' Command | 待迁移 |
 | `file.uninstallCLI` | Uninstall 'mayoi' Command | 待迁移 |
 | `edit.undo` | Undo | 已接入，继续验证 |

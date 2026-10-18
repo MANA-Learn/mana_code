@@ -222,12 +222,24 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	a.watchContext, a.stopWatch = context.WithCancel(context.Background())
 	defer a.stopWatch()
 	s := a.addSession(isolated)
-	defer s.monitor.Close()
+	defer func() {
+		if s.monitor != nil {
+			s.monitor.Close()
+		}
+	}()
 	pump(func() bool { return s.watchRevision > 0 && s.diffError == "" })
 	if _, e = vfs.WriteFile(filepath.Join(isolated.Dir, "README.md"), []byte("# Automated remote agent change\n"), 0644); e != nil {
 		t.Fatal(e)
 	}
 	pump(func() bool { return strings.Contains(s.diff, "Automated remote agent change") })
+	a.requestScopeClose(false)
+	if a.scopeClose != nil || s.monitor != nil || !h.Conn.Connected() || !d.Dirty() || f.closed {
+		t.Fatal("closing remote session disconnected shared host or source buffer")
+	}
+	a.selectSession(s)
+	if s.monitor == nil || !h.Conn.Connected() {
+		t.Fatal("explicit remote session reopen did not restart monitor")
+	}
 	a.selected = nil
 	h.Conn.Disconnect()
 	pump(func() bool { return s.attention > 0 })

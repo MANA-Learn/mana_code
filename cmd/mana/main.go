@@ -9,6 +9,7 @@ import (
 
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -74,6 +75,8 @@ type sessionView struct {
 	reviewBuild, reviewCursor int
 }
 type application struct {
+	scopeClose               *scopeClose
+	explicitFolder           bool
 	projectNavExpanded       bool
 	restoredProjects         map[string]bool
 	projectRestorePending    string
@@ -203,10 +206,11 @@ func main() {
 		a.addProject(root)
 		a.selected = nil
 		a.showFiles = true
+		a.explicitFolder = true
 	}
 	mygo.App.WhenReady(func() {
 		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.35", Width: 1280, Height: 860, Content: ui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.36", Width: 1280, Height: 860, Content: ui.View(a.view)})
 		a.startSettingsWatch()
 		a.startKeybindingsWatch()
 		a.applyPreferences()
@@ -303,6 +307,10 @@ func (a *application) job(label string, work func() (func(), error)) {
 }
 func (a *application) addProject(root string) {
 	delete(a.restoredProjects, root)
+	if a.settings != nil {
+		a.settings.ClosedProjects = slices.DeleteFunc(a.settings.ClosedProjects, func(p string) bool { return p == root })
+		a.openWorkspaceState(root)
+	}
 	for _, p := range a.projects {
 		if p == root {
 			a.project = p
@@ -332,20 +340,27 @@ func (a *application) addSession(s *workspace.Session) *sessionView {
 	}
 	a.sessions = append(a.sessions, v)
 	a.selected = v
+	a.keepActiveProject()
 	if a.watchContext != nil {
 		a.startMonitor(v)
 	}
 	return v
 }
 func (a *application) selectSession(s *sessionView) {
+	a.addProject(s.data.Project)
+	a.openWorkspaceState(s.data.Dir)
 	a.scmVisible = false
 	a.hunkPreview = nil
 	a.selected = s
 	a.project = s.data.Project
 	a.preview = nil
+	a.keepActiveProject()
 	a.refresh()
 }
 func (a *application) alert(s *sessionView, message string) {
+	if !s.standalone && a.workspaceClosed(s.data.Project, s.data.Dir) {
+		return
+	}
 	s.attention++
 	s.message = message
 	if s.standalone && s.owner != nil {
@@ -366,6 +381,7 @@ func (a *application) nextAttention() {
 		a.showFiles = true
 		a.terminalToPanel(a.files[shell.data.Dir], shell)
 		shell.attention = 0
+		a.keepActiveProject()
 		return
 	}
 	start := -1
@@ -645,6 +661,7 @@ func (a *application) view(c *ui.Context) {
 	a.services = c.Services()
 	a.applyPalette(c)
 	a.pruneTerminals()
+	a.closeScopeTick()
 	if a.projectRestorePending != "" && a.project == "" && !a.busy {
 		root := a.projectRestorePending
 		a.projectRestorePending = ""
@@ -672,7 +689,14 @@ func (a *application) view(c *ui.Context) {
 			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
 			ui.Text(c, "CODE  /  SESSION WORKSPACE").SingleLine().FontSize(11).TextColor(muted).Grow(1).MinWidth(0)
 			ui.Button(c, "Quick open").OnClick(a.openQuick)
-			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() { a.selected = nil; a.preview = nil; a.showFiles = true; a.scmVisible = false })
+			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() {
+				a.selected = nil
+				a.preview = nil
+				a.showFiles = true
+				a.scmVisible = false
+				a.openWorkspaceState(a.project)
+				a.keepActiveProject()
+			})
 			ui.Button(c, "Next attention").OnClick(a.nextAttention)
 			ui.Button(c, "Open folder").Disabled(a.busy).OnClick(a.openProject)
 			ui.Button(c, "Recent").Disabled(a.busy).OnClick(a.openRecentPicker)
@@ -686,6 +710,7 @@ func (a *application) view(c *ui.Context) {
 				ui.Button(c, "Discard and quit").Disabled(a.anySaving()).OnClick(func() { a.allowQuit = true; a.win.Close() })
 			})
 		}
+		a.closeScopeView(c)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.sidebar(c)
 			ui.Column(c).Grow(1).MinWidth(0).Padding(18).Gap(12).Children(func() {
@@ -772,7 +797,7 @@ func (a *application) view(c *ui.Context) {
 			}
 			a.terminalTransferView(c)
 			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.35  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
+			ui.Text(c, "PROTOTYPE 0.36  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
 		})
 	})
 	a.quickView(c)

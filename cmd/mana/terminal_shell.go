@@ -69,7 +69,7 @@ func (a *application) shellPlaceholder(f *fileWorkspace) *sessionView {
 	f.nextTerminal++
 	s := &sessionView{standalone: true, data: &workspace.Session{ID: fmt.Sprintf("shell-%d", f.nextTerminal), Name: fmt.Sprintf("Shell %d", f.nextTerminal), Dir: f.root, Project: f.root}}
 	for _, owner := range a.sessions {
-		if owner.data.Dir == f.root {
+		if owner.data.Dir == f.root && (!slices.Contains(a.projects, f.root) || a.selected == owner) {
 			s.owner = owner
 			s.data.Project = owner.data.Project
 			break

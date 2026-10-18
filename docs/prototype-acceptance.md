@@ -1,8 +1,10 @@
-# MANA Code 0.35 开发构建说明
+# MANA Code 0.36 开发构建说明
 
 本批继续完整 Mayoi 对齐，不等待逐版本验收。Settings 或 Ctrl/⌘ , 打开设置，选择 Mayoi/Claude/Qoder/Matrix 与明暗模式后 Apply settings。主题覆盖编辑器、diff、Markdown 与已运行终端；终端不重启。可设置字体/字号/字重/OpenType、行高、自动换行、Vim、自动保存、终端复制与 diff 默认布局。偏好在 settings.json，可从外部编辑热加载；不合法 JSON 不覆盖活动偏好。旧 editor.json 的 Vim 偏好继续迁移。
 
-自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.35.md。
+自动保存默认保持关闭，开启后静默约一秒保存；冲突、断线、回滚锁和已关闭缓冲不自动写入。Matrix 代码雨只在欢迎页，失焦或减少动态效果偏好生效时暂停。分发测量记录在对应 validation 文件，迁移期检查上限 21 MB，仍持续优化约 20 MB 目标。当前完整功能缺口和平台边界见 docs/mayoi-parity.md 及 validation-0.36.md。
+
+0.36：命令面板执行 Close Folder 关闭当前目录/会话；Close Project 关闭整个逻辑项目。脏文件或运行中的终端显示取消、保存后关闭和丢弃后关闭。布局先保存，保存冲突/坏 state.json 保持打开；会话记录、worktree、checkpoint 不删除。其他项目及共享 SSH 主机不关闭，关闭中的进程退出前继续保护 Git 写入。重开布局不自动运行 agent，关闭最后项目后重启保持欢迎页。
 
 重启后恢复文本分栏、标签、栏宽、光标/滚动、预览、图片与展开目录。只记路径和视图，不保存未保存正文。恢复在后台进行，可取消或重试；全部文件不可用时保留旧布局。当前不自动重启终端或 agent；编辑区 shell 显示 Start shell。完整跨类型布局继续迁移。
 

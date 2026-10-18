@@ -102,7 +102,7 @@ func (a *application) cancelCommandMacro() {
 }
 
 func (a *application) macroPromptOpen() bool {
-	if a.filePrompt != nil || a.portPrompt != nil || a.quickOpen || a.quitPrompt || a.preview != nil || a.hunkPreview != nil || a.sshDialog || a.reviewRoot != "" || a.settingsOpen || a.keys.open || a.recents.open || a.branches != nil && a.branches.open {
+	if a.scopeClose != nil || a.filePrompt != nil || a.portPrompt != nil || a.quickOpen || a.quitPrompt || a.preview != nil || a.hunkPreview != nil || a.sshDialog || a.reviewRoot != "" || a.settingsOpen || a.keys.open || a.recents.open || a.branches != nil && a.branches.open {
 		return true
 	}
 	if f := a.fileSpace(); f != nil {

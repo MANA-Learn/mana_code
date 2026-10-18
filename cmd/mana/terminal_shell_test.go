@@ -167,6 +167,7 @@ func TestStandaloneShellProcessesStaySeparateAndBlockIndex(t *testing.T) {
 		t.Fatal("second shell failed", a.status)
 	}
 	second := f.terminals[1]
+	secondVT := second.term
 	cleanupShellProcess(t, second.term)
 	if first.term == second.term || a.currentTerminal() != second || !first.running || !second.running || a.sourceIndexAllowed(f) {
 		t.Fatal("shells not isolated or index guard bypassed")
@@ -183,10 +184,12 @@ func TestStandaloneShellProcessesStaySeparateAndBlockIndex(t *testing.T) {
 		t.Fatal("close damaged sibling or buffer")
 	}
 	a.closeShell(first)
-	select {
-	case <-firstVT.Done():
-	case <-time.After(5 * time.Second):
-		t.Fatal("closed shell did not exit")
+	for _, closed := range []*terminal.Terminal{firstVT, secondVT} {
+		select {
+		case <-closed.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatal("closed shell did not exit")
+		}
 	}
 	if a.runningTerminalIn(f.root) {
 		t.Fatal("closed processes retain running guard")

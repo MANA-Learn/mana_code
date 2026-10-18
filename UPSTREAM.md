@@ -4,6 +4,14 @@ MANA Code 第一期以 [Mayoi](https://github.com/sorrycc/Mayoi) 为功能与实
 
 ## 固定基线
 
+## 0.36 关闭文件夹与项目
+
+固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。cmd/mana/close_scope.go 改编 cmd/mayoi/app.go closeFolder、columns.go closeTabs/closeAll、session.go closeKeeping 及 projects.go closeProjectThen/dropProject；保留 MIT。测试参考原 app_test.go/projects_test.go 的脏关闭、保存、保留布局及项目释放场景，扩展 MANA 目录/会话所有权与异步退出保护。并非照搬 Mayoi 的多窗口关闭；MANA 关闭最后项目后保留欢迎窗口。
+
+Close Folder 释放当前源目录或当前隔离会话的文件、所属终端和监控；Close Project 释放该逻辑项目及其会话并移除项目栏项。先完成 CAS 保存或明确丢弃、持久化布局/关闭状态，再释放资源；保存冲突、损坏状态文件均保持打开。会话记录、worktree 和 checkpoint 不删除，其他项目缓冲与共享 SSH 主机连接保留。显式作为独立项目打开的 worktree，其缓冲和自有 shell 不随原项目关闭；补 shellPlaceholder 所有权判断。
+
+复用 settings.State/Session 并增加可选 manaClosedProjects、manaActiveProject、manaActiveSession 与 manaClosed；旧 JSON 不变更结构要求，空活动项目表示保持欢迎页。关闭的项目不因 Store 会话重新出现，显式 Open Folder/会话选择可重开布局和监控，不自动启动 agent。关闭前失效 monitor/review/terminal generation，真实进程退出前保留目录保护。0.35 macOS CI 发现双 shell 测试只等待第一个 Done，现等待两者；没有放宽产品退出保护。验证记录见 docs/validation-0.36.md。
+
 ## 0.35 紧凑项目栏与界面收敛
 
 固定 Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`。project_rail.go 改编 projects.go railView/railTab/railDrop/move/projectWords；测试扩展 projects_test.go 的 rail、后台任务、保持编辑器与排序场景。MANA 保留单窗口和独立 worktree，会话头像沿用同一栏，白点表示未保存、数字表示待处理提醒；既有展开导航和创建会话入口保留。ProjectTabs 偏好控制紧凑/展开布局，新配置默认紧凑，已有偏好保持。

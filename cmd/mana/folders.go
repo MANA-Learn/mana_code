@@ -63,6 +63,7 @@ func (a *application) activateFolder(root string, sessions bool) {
 	a.settingsOpen = false
 	a.ensureSettings()
 	a.settings.AddRecent(root)
+	a.keepActiveProject()
 	a.status = "Opened " + remote.Display(root)
 	if e := a.settings.PersistState(); e != nil {
 		a.status += " · Recent folders could not save: " + e.Error()

@@ -44,8 +44,11 @@ type Settings struct {
 // recent folders, the windows with the folder, the layout and the files
 // open in each, and the sessions of the folders closed.
 type State struct {
-	ProjectOrder []string `json:"manaProjectOrder,omitempty"`
-	Recent       []string `json:"recent"`
+	ProjectOrder   []string `json:"manaProjectOrder,omitempty"`
+	ClosedProjects []string `json:"manaClosedProjects,omitempty"`
+	ActiveProject  *string  `json:"manaActiveProject,omitempty"`
+	ActiveSession  string   `json:"manaActiveSession,omitempty"`
+	Recent         []string `json:"recent"`
 	// Windows are the windows open, the one focused last first.
 	Windows []*Window `json:"windows,omitempty"`
 	// Rail is the order of the windows' IDs on the rail of project tabs,
@@ -157,6 +160,7 @@ type Window struct {
 // the panel, the folders open in the explorer, and its layout.
 type Session struct {
 	Layout
+	Closed bool `json:"manaClosed,omitempty"`
 	// MANA terminal panel state; absent in older state files.
 	TerminalPanel *TerminalPanel `json:"manaTerminalPanel,omitempty"`
 	Columns       []Column       `json:"columns,omitempty"`

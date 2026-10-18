@@ -9,7 +9,7 @@ import (
 )
 
 func (a *application) startMonitor(s *sessionView) {
-	if s.monitor != nil || a.watchContext == nil {
+	if s.monitor != nil || a.watchContext == nil || a.workspaceClosed(s.data.Project, s.data.Dir) {
 		return
 	}
 	s.watchGeneration++
@@ -71,6 +71,9 @@ func (a *application) refresh() {
 	}
 }
 func (a *application) refreshSession(s *sessionView) {
+	if a.workspaceClosed(s.data.Project, s.data.Dir) {
+		return
+	}
 	if s.monitor == nil {
 		a.startMonitor(s)
 	}

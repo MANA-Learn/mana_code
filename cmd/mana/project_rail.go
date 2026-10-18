@@ -92,12 +92,14 @@ func (a *application) showProject(root string) {
 	a.hunkPreview = nil
 	a.scmVisible = false
 	for _, s := range a.sessions {
-		if s.data.Project == root {
+		if s.data.Project == root && !a.workspaceClosed(root, s.data.Dir) {
 			a.selectSession(s)
 			return
 		}
 	}
 	a.fileSpace()
+	a.openWorkspaceState(root)
+	a.keepActiveProject()
 }
 
 func (a *application) railButton(c *ui.Context, key, label, initials, tip string, on bool, count int, click func()) ui.Element {
@@ -191,12 +193,16 @@ func (a *application) keepProjectOrder() bool {
 }
 
 func (a *application) restoreProjectOrder() {
+	if a.explicitFolder && a.project != "" {
+		a.settings.ClosedProjects = slices.DeleteFunc(a.settings.ClosedProjects, func(root string) bool { return root == a.project })
+		a.openWorkspaceState(a.project)
+	}
 	var order []string
 	for _, root := range a.settings.ProjectOrder {
 		if len(order) >= 64 {
 			break
 		}
-		if root == "" || len(root) > 4096 || strings.ContainsRune(root, 0) || !filepath.IsAbs(root) && !remote.Is(root) || slices.Contains(order, root) {
+		if root == "" || len(root) > 4096 || strings.ContainsRune(root, 0) || !filepath.IsAbs(root) && !remote.Is(root) || slices.Contains(order, root) || slices.Contains(a.settings.ClosedProjects, root) {
 			continue
 		}
 		metadata := false
@@ -218,11 +224,31 @@ func (a *application) restoreProjectOrder() {
 		order = append(order, root)
 	}
 	for _, root := range a.projects {
-		if !slices.Contains(order, root) {
+		if !slices.Contains(order, root) && !slices.Contains(a.settings.ClosedProjects, root) {
 			order = append(order, root)
 		}
 	}
 	a.projects = order
+	if !a.explicitFolder && a.settings.ActiveProject != nil {
+		root := *a.settings.ActiveProject
+		a.project, a.selected, a.projectRestorePending = "", nil, ""
+		if root == "" || !slices.Contains(order, root) {
+			return
+		}
+		if !remote.Is(root) {
+			for _, s := range a.sessions {
+				if s.data.Project == root && s.data.ID == a.settings.ActiveSession && !a.workspaceClosed(root, s.data.Dir) {
+					a.project, a.selected = root, s
+					return
+				}
+			}
+			a.projectRestorePending = root
+		}
+		return
+	}
+	if !a.explicitFolder && slices.Contains(a.settings.ClosedProjects, a.project) {
+		a.project, a.selected = "", nil
+	}
 	// Explicit CLI/session selection wins. Restoring a remote tab never connects.
 	if a.project == "" {
 		for _, root := range order {

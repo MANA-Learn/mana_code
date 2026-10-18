@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -31,11 +32,14 @@ func (a *application) smoke(report string) {
 		var liveTheme bool
 		var liveColumn, liveColumnReturned bool
 		var liveShellTabs bool
-		var liveProjectAttention bool
+		var liveProjectAttention, liveProjectClose bool
 		var backgroundShell *sessionView
 		var firstShellTab, closedShellTab *sessionView
 		var beforeA, beforeB, probe string
 		finish := func(result map[string]any) {
+			if result["passed"] == true {
+				result["project_close_keeps_sessions"] = liveProjectClose
+			}
 			if finished.Swap(true) {
 				return
 			}
@@ -50,7 +54,7 @@ func (a *application) smoke(report string) {
 		}
 		complete := func() {
 			// Completion is reached only after editor save and undo update live diff.
-			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention {
+			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention || !liveProjectClose {
 				fail(fmt.Errorf("live terminal column round trip was not verified"))
 				return
 			}
@@ -641,7 +645,24 @@ func (a *application) smoke(report string) {
 						return
 					}
 					liveProjectAttention = true
-					a.closeShell(backgroundShell)
+					// Close the real background project while its process is live;
+					// retained worktrees and the other sessions must survive.
+					closedFiles := a.fileSpace()
+					a.requestScopeClose(true)
+					if a.scopeClose == nil || a.scopeRunning(a.scopeClose) != 1 {
+						fail(fmt.Errorf("running project close skipped confirmation"))
+						return
+					}
+					a.finishScopeClose(a.scopeClose, true)
+					if !closedFiles.closed || a.files[root] != nil || backgroundShell.running || backgroundShell.term != nil || slices.Contains(a.projects, root) || !slices.Contains(a.settings.ClosedProjects, root) || x.monitor == nil || y.monitor == nil {
+						fail(fmt.Errorf("project close crossed session/monitor ownership"))
+						return
+					}
+					if _, err := os.Stat(root); err != nil {
+						fail(fmt.Errorf("project close removed worktree: %w", err))
+						return
+					}
+					liveProjectClose = true
 					complete()
 				}
 			})
