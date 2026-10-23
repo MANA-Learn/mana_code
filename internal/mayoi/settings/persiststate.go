@@ -15,9 +15,8 @@ func (s *Settings) PersistState() error {
 		return e
 	}
 	if s.statePath != "" {
-		if old, err := os.ReadFile(s.statePath); err == nil && !json.Valid(old) {
-			return fmt.Errorf("invalid state.json; existing file preserved")
-		} else if err != nil && !os.IsNotExist(err) {
+		var previous State
+		if err := checkExistingJSON(s.statePath, &previous); err != nil {
 			return err
 		}
 		if e = persistJSON(s.statePath, data); e != nil {
@@ -27,6 +26,22 @@ func (s *Settings) PersistState() error {
 	s.mu.Lock()
 	s.stateWritten = data
 	s.mu.Unlock()
+	return nil
+}
+
+// Match the loader's type checks, not just JSON syntax: a valid JSON array or
+// a wrong-typed field must not erase recovery data the app could not restore.
+func checkExistingJSON(path string, target any) error {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, target); err != nil {
+		return fmt.Errorf("cannot save %s: existing file cannot be loaded; repair it first (original preserved): %w", path, err)
+	}
 	return nil
 }
 

@@ -15,6 +15,7 @@ import (
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
+	"mana/internal/sourcecontrol"
 	"mana/internal/workspace"
 	"os"
 	"path/filepath"
@@ -23,9 +24,27 @@ import (
 )
 
 type filePrompt struct {
-	workspace                *fileWorkspace
-	action, path, value, err string
-	doc                      *editor.Document
+	workspace                           *fileWorkspace
+	action, path, value, err            string
+	doc                                 *editor.Document
+	overwrite                           *overwritePlan
+	nativePath, nativeRoot, nativeValue string
+}
+
+type overwritePlan struct {
+	path     string
+	expected [32]byte
+}
+
+func fileIdentity(path string) string {
+	if host, raw, ok := remote.Split(path); ok {
+		return host + "\x00" + raw
+	}
+	path = filepath.Clean(path)
+	if filepath.Separator == '\\' {
+		path = strings.ToLower(path)
+	}
+	return path
 }
 
 func (a *application) askFileAction(f *fileWorkspace, action, path string) {
@@ -50,8 +69,18 @@ func (a *application) fileActionAllowed(p *filePrompt) error {
 	if f.closed {
 		return errors.New("workspace closed")
 	}
-	if !sshOnline(f.root) {
+	if f.loose && (p.action != "Save as" || p.nativePath == "") {
+		return errors.New("choose a save path with the system file picker")
+	}
+	writeScope := f.root
+	if p.action == "Save as" && p.nativeRoot != "" {
+		writeScope = p.nativeRoot
+	}
+	if !sshOnline(writeScope) {
 		return errors.New("reconnect SSH before changing files")
+	}
+	if a.sourcePathLocked(writeScope) || a.sourcePathLocked(p.path) {
+		return errors.New("wait for the repository index operation to finish")
 	}
 	for _, d := range f.docs {
 		if d.Saving {
@@ -72,6 +101,28 @@ func (a *application) fileActionAllowed(p *filePrompt) error {
 				return errors.New("save or discard affected buffers before deleting")
 			}
 		}
+	}
+	var peerError error
+	a.eachWindow(func(owner *application) {
+		if owner == a {
+			return
+		}
+		for _, space := range owner.files {
+			if space.closed {
+				continue
+			}
+			for _, d := range space.docs {
+				if sourcecontrol.SameScope(writeScope, d.Path()) && d.Saving {
+					peerError = errors.New("wait for file saves in other windows")
+				}
+				if (p.action == "Delete" || p.action == "Rename") && pathWithin(p.path, d.Path()) && d.Dirty() {
+					peerError = errors.New("save affected buffers in other windows first")
+				}
+			}
+		}
+	})
+	if peerError != nil {
+		return peerError
 	}
 	return nil
 }
@@ -96,13 +147,29 @@ func (a *application) runFileAction(p *filePrompt) {
 		}
 		save = p.doc.ExportSave()
 	}
+	confirmed := p.overwrite
+	nativePath, nativeRoot, nativeValue := p.nativePath, p.nativeRoot, p.nativeValue
+	blocked := map[string]bool{}
+	if action == "Save as" {
+		a.eachWindow(func(owner *application) {
+			for _, space := range owner.files {
+				for _, doc := range space.docs {
+					if !doc.SameBuffer(p.doc) && !doc.Untitled() {
+						blocked[fileIdentity(doc.Path())] = true
+					}
+				}
+			}
+		})
+	}
 	a.fileBusyRoot = f.root
 	for _, d := range f.docs {
 		d.SetReadOnly(true)
 	}
 	a.job(action+"…", func() (func(), error) {
 		var target string
+		writeRoot := f.root
 		var e error
+		var replace *overwritePlan
 		if action == "Delete" || action == "Rename" {
 			rel, err := filepath.Rel(f.root, old)
 			if err != nil {
@@ -119,16 +186,41 @@ func (a *application) runFileAction(p *filePrompt) {
 			}
 		}
 		if e == nil && action != "Delete" {
-			target, e = workspace.ResolvePath(f.root, value)
+			if action == "Save as" && nativePath != "" && value == nativeValue {
+				writeRoot = nativeRoot
+				rel, err := filepath.Rel(writeRoot, nativePath)
+				if err == nil {
+					err = validateLocalFile(nativePath)
+				}
+				if err != nil {
+					e = err
+				} else {
+					target, e = workspace.ResolvePath(writeRoot, filepath.ToSlash(rel))
+				}
+			} else {
+				target, e = workspace.ResolvePath(f.root, value)
+			}
 		}
 		if e == nil && action != "Delete" && target != old {
-			if _, err := vfs.Lstat(target); err == nil {
-				e = errors.New("a file or folder with that path exists")
+			if info, err := vfs.Lstat(target); err == nil {
+				if action != "Save as" {
+					e = errors.New("a file or folder with that path exists")
+				} else if !info.Mode().IsRegular() {
+					e = errors.New("only regular files can be replaced")
+				} else if blocked[fileIdentity(target)] {
+					e = errors.New("target is open in another buffer; close it before replacing")
+				} else if confirmed == nil || confirmed.path != target {
+					var current []byte
+					current, e = editor.ReadDisk(writeRoot, target)
+					if e == nil {
+						replace = &overwritePlan{target, sha256.Sum256(current)}
+					}
+				}
 			} else if !errors.Is(err, os.ErrNotExist) {
 				e = err
 			}
 		}
-		if e == nil {
+		if e == nil && replace == nil {
 			switch action {
 			case "New file":
 				e = vfs.Create(target)
@@ -147,9 +239,13 @@ func (a *application) runFileAction(p *filePrompt) {
 			case "Save as":
 				if target == old {
 					e = editor.WriteSave(save)
+				} else if confirmed != nil && confirmed.path == target {
+					copyRequest := save
+					copyRequest.Path, copyRequest.Root, copyRequest.Expected = target, writeRoot, confirmed.expected
+					e = editor.WriteSave(copyRequest)
 				} else if e = vfs.Create(target); e == nil {
 					copyRequest := save
-					copyRequest.Path, copyRequest.Root, copyRequest.Expected = target, f.root, sha256.Sum256(nil)
+					copyRequest.Path, copyRequest.Root, copyRequest.Expected = target, writeRoot, sha256.Sum256(nil)
 					e = editor.WriteSave(copyRequest)
 				}
 			case "Delete":
@@ -169,7 +265,13 @@ func (a *application) runFileAction(p *filePrompt) {
 			for _, d := range f.docs {
 				d.SetReadOnly(false)
 			}
+			if replace != nil && e == nil {
+				p.overwrite = replace
+				p.err = ""
+				return
+			}
 			if e != nil {
+				p.overwrite = nil
 				p.err = e.Error()
 				a.reportError(action + ": " + e.Error())
 				for _, d := range f.docs {
@@ -181,9 +283,11 @@ func (a *application) runFileAction(p *filePrompt) {
 				a.filesRenamed(f, old, target)
 			}
 			if action == "Save as" && f.containsDocument(p.doc) {
-				f.tree.Unwatch(old)
-				p.doc.Relocate(f.root, target)
-				save.Path, save.Root = target, f.root
+				if old != "" {
+					f.tree.Unwatch(old)
+				}
+				p.doc.Relocate(writeRoot, target)
+				save.Path, save.Root = target, writeRoot
 				p.doc.Saved(save)
 				f.tree.Watch(target)
 				cancelBufferPreviews(f, p.doc)
@@ -281,6 +385,22 @@ func (a *application) fileMenu(m *ui.Menu, f *fileWorkspace, path string) {
 	if m.Item(label).Chosen() {
 		a.askFileAction(f, "Delete", path)
 	}
+	m.Separator()
+	if m.Item("Copy").Chosen() {
+		a.copyFiles(path)
+	}
+	if m.Item("Paste").Disabled(len(a.clipboardSources()) == 0).Chosen() {
+		a.copyPathsInto(f, a.clipboardSources(), dir)
+	}
+	if remote.Is(f.root) {
+		m.Separator()
+		if m.Item("Upload…").Disabled(!sshOnline(f.root)).Chosen() {
+			a.askRemoteTransfer(f, dir, false)
+		}
+		if m.Item("Download…").Disabled(!sshOnline(f.root)).Chosen() {
+			a.askRemoteTransfer(f, path, true)
+		}
+	}
 	if m.Item("Copy path").Chosen() {
 		text := path
 		if _, rp, ok := remote.Split(path); ok {
@@ -304,13 +424,19 @@ func (a *application) filePromptView(c *ui.Context) {
 	ui.Overlay(c, func() {
 		back := ui.Column(c).Fill().Center().Background(a.pal.Editor.Alpha(0.9))
 		if !a.busy && a.escapeOverlay(back) {
-			a.cancelCommandMacro()
-			a.filePrompt = nil
+			a.cancelFileOperation()
 		}
 		back.Children(func() {
 			ui.Column(c).Width(560).MaxWidthPercent(94).Padding(18).Gap(12).Background(panel).Border(1, a.pal.Border).Radius(8).Role(ui.RoleDialog).Label(p.action).Children(func() {
 				ui.Text(c, p.action).FontSize(20).Bold()
-				ui.Text(c, remote.Display(p.workspace.root)).SingleLine().FontSize(11).TextColor(muted)
+				rootLabel := remote.Display(p.workspace.root)
+				if p.workspace.loose {
+					rootLabel = "No folder · choose a file destination"
+				}
+				ui.Text(c, rootLabel).SingleLine().FontSize(11).TextColor(muted)
+				if p.action == "Save as" && p.doc != nil {
+					ui.Text(c, "Document: "+p.doc.Name()).SingleLine().TextColor(muted)
+				}
 				if p.action == "Delete" {
 					text := "Move to the system Trash: " + remote.Display(p.path)
 					if remote.Is(p.path) {
@@ -318,10 +444,18 @@ func (a *application) filePromptView(c *ui.Context) {
 					}
 					ui.Text(c, text).TextColor(amber)
 					ui.Text(c, "Affected buffers must be saved or discarded; stop all external writers before confirming.").FontSize(11)
+				} else if p.overwrite != nil {
+					ui.Text(c, "Replace existing file: "+remote.Display(p.overwrite.path)).SingleLine().TextColor(amber)
+					ui.Text(c, "The target will be checked again before saving.").FontSize(11).TextColor(muted)
 				} else {
-					input := a.textInput(c, &p.value).Label("Workspace-relative path").AutoFocus().Disabled(a.busy)
-					if input.Submitted() {
-						a.runFileAction(p)
+					if !p.workspace.loose {
+						input := a.textInput(c, &p.value).Label("Workspace-relative path").AutoFocus().Disabled(a.busy)
+						if input.Submitted() {
+							a.runFileAction(p)
+						}
+					}
+					if p.action == "Save as" && p.doc != nil && !remote.Is(p.doc.Root) {
+						ui.Button(c, "Browse save path…").Disabled(a.busy).OnClick(func() { a.browseSavePath(p) })
 					}
 					if p.action == "Rename" {
 						ui.Text(c, "Open buffers and undo history follow the renamed path.").FontSize(11).TextColor(muted)
@@ -331,8 +465,15 @@ func (a *application) filePromptView(c *ui.Context) {
 					ui.Text(c, p.err).TextColor(amber)
 				}
 				ui.Row(c).Gap(8).Children(func() {
-					ui.Button(c, fmt.Sprintf("Confirm %s", p.action)).Disabled(a.busy).OnClick(func() { a.runFileAction(p) })
-					ui.Button(c, "Cancel file operation").Disabled(a.busy).OnClick(func() { a.cancelCommandMacro(); a.filePrompt = nil })
+					label := fmt.Sprintf("Confirm %s", p.action)
+					if p.overwrite != nil {
+						label = "Replace file"
+					}
+					ui.Button(c, label).Disabled(a.busy).OnClick(func() { a.runFileAction(p) })
+					if p.overwrite != nil {
+						ui.Button(c, "Back to path").Disabled(a.busy).OnClick(func() { p.overwrite = nil; p.err = "" })
+					}
+					ui.Button(c, "Cancel file operation").Disabled(a.busy).OnClick(a.cancelFileOperation)
 				})
 			})
 		})

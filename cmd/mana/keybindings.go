@@ -30,6 +30,8 @@ const (
 	placeExplorer
 	placeDiff
 	placeViewer
+	placeSearchResults
+	placeSCM
 )
 
 type keyboardState struct {
@@ -89,8 +91,9 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 		bd := *b
 		_, document := a.activeDocument()
 		viewer := a.activeViewer()
+		terminalBound := where == placeTerminal || bindingCommandID(bd.Command) == "session.markTerminalHandled"
 		session := a.selected
-		if where == placeTerminal {
+		if terminalBound {
 			session = a.currentTerminal()
 		}
 		var target *terminal.Terminal
@@ -108,7 +111,7 @@ func (a *application) keyStroke(s keymap.Stroke, where keyPlace) bool {
 					return
 				}
 			}
-			if where == placeTerminal && (a.currentTerminal() != session || session == nil || session.generation != generation || session.term != target) {
+			if terminalBound && (a.currentTerminal() != session || session == nil || session.generation != generation || session.term != target) {
 				return
 			}
 			if where == placeViewer && a.activeViewer() != viewer {
@@ -131,6 +134,15 @@ func (a *application) terminalKey(s *sessionView, gen int, mods ui.Modifiers, ke
 	}
 	a.keyTerm = s
 	if a.keyStroke(keymap.Stroke{Mods: mods, Key: key}, placeTerminal) {
+		return true
+	}
+	if _, _, ok := a.indexedShortcut(mods, key); ok {
+		root := a.fileRoot()
+		a.post(func() {
+			if a.fileRoot() == root && a.currentTerminal() == s && s.generation == gen && (a.nativeFrame == nil || a.nativeFrame.active == a) {
+				a.runIndexedShortcut(mods, key)
+			}
+		})
 		return true
 	}
 	if id, ok := a.shellSkip(keymap.Stroke{Mods: mods, Key: key}); ok {
@@ -176,10 +188,15 @@ func (a *application) takeKeys(el ui.Element, where keyPlace) ui.Element {
 	if el.Focused() {
 		a.ensureKeys().focus = where
 	}
-	if len(a.ensureKeys().mapping.Bindings) == 0 {
+	if len(a.ensureKeys().mapping.Bindings) == 0 && where != placeExplorer {
 		return el
 	}
-	input := func(ev ui.InputEvent) bool { return a.keyInput(ev, where) }
+	input := func(ev ui.InputEvent) bool {
+		if where == placeExplorer && a.explorerInput(ev) {
+			return true
+		}
+		return a.keyInput(ev, where)
+	}
 	return el.ReadOnly(a.chording()).HandleInput(input).HandleKeyFirst(input)
 }
 
@@ -368,8 +385,10 @@ func (a *application) whenContext(where keyPlace) func(string) bool {
 			return where == placeEditor || where == placeInput || where == placeTerminal
 		case "textInputFocus":
 			return where == placeEditor || where == placeInput
-		case "filesExplorerFocus", "explorerViewletFocus", "sideBarFocus", "listFocus":
+		case "filesExplorerFocus", "explorerViewletFocus":
 			return where == placeExplorer
+		case "sideBarFocus", "listFocus":
+			return where == placeExplorer || where == placeSearchResults || where == placeSCM
 		case "terminalFocus", "terminalTextSelectedInFocused":
 			return where == placeTerminal
 		case "terminalHasBeenCreated":

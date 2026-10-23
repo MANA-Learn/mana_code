@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -18,6 +19,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/agent"
 	"mana/internal/changes"
+	"mana/internal/instance"
+	"mana/internal/mayoi/launch"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/review"
 	"mana/internal/mayoi/settings"
@@ -28,6 +31,7 @@ import (
 
 type sessionView struct {
 	standalone                bool
+	shellDirectory            string // real cwd; data.Dir remains the owning container
 	owner                     *sessionView
 	data                      *workspace.Session
 	term                      *terminal.Terminal
@@ -51,19 +55,28 @@ type sessionView struct {
 	reviewMode                string
 	reviewLayers              map[string][]review.Input
 	reviewModel               *review.Model
+	reviewCache               *review.Cache
+	reviewCacheEnabled        bool
 	reviewList                ui.ListState
+	reviewHorizontal          ui.ScrollState
+	reviewTextWidth           float32
 	reviewKeys                []string
 	reviewInlineKeys          []string
 	reviewSplit, reviewFull   bool
 	reviewAuto                bool
 	reviewRenderedSplit       bool
 	reviewLayoutKnown         bool
+	reviewWrap                *bool
+	reviewWrapGen             int
+	reviewGeometry            reviewGeometry
+	reviewGeometryKnown       bool
 	reviewOpen                map[string]bool
 	reviewLoading             bool
 	reviewOnly                bool
 	reviewLabel               string
 	reviewRevealID            string
 	reviewRevealPath          string
+	reviewRevealLayer         string
 	reviewAnchorRow           int
 	reviewSelecting           bool
 	reviewSelectedKey         string
@@ -76,74 +89,104 @@ type sessionView struct {
 	reviewBuild, reviewCursor int
 }
 type application struct {
-	scopeClose               *scopeClose
-	explicitFolder           bool
-	projectNavExpanded       bool
-	restoredProjects         map[string]bool
-	projectRestorePending    string
-	keyTerm                  *sessionView
-	terminalLifetimes        map[*terminal.Terminal]string
-	settings                 *settings.Settings
-	settingsDraft            settings.Prefs
-	settingsOpen             bool
-	lastDiffLayout           string
-	layoutApplied            bool
-	stopSettings             func()
-	pal                      *theme.Palette
-	rain                     rainState
-	blurred                  bool
-	services                 ui.Services
-	commandUsed              []string
-	commandMode              bool
-	commandCache             []command
-	commandShortcutsCache    []commandShortcut
-	quickSymbols             symbolState
-	recents                  recentPicker
-	branches                 *branchPicker
-	reviews                  map[string]*reviewState
-	reviewRoot               string
-	terminalTransfers        []*terminalTransfer
-	keys                     *keyboardState
-	store                    *workspace.Store
-	sourceIndex              *sourcecontrol.Manager
-	sourceBusyScope          string
-	win                      *mygo.Window
-	projects                 []string
-	folderSessions           map[string]bool
-	sessions                 []*sessionView
-	project                  string
-	selected                 *sessionView
-	name, status             string
-	busy, tabTerminal        bool
-	failures                 uint64
-	frame                    uint64
-	frameAt                  time.Time
-	preview                  *workspace.Preview
-	hunkPreview              *workspace.HunkPreview
-	hunkBusyRoot             string
-	fileBusyRoot             string
-	filePrompt               *filePrompt
-	trashFile                func(string) error
-	sshHosts                 map[string]*sshView
-	sshDialog                bool
-	sshURL                   string
-	portPrompt               *portPrompt
-	sshAliases               []string
-	sshCancel                context.CancelFunc
-	vimEnabled               bool
-	agents                   agent.Config
-	editingAgent             bool
-	editProfile, editCommand string
-	watchContext             context.Context
-	stopWatch                context.CancelFunc
-	files                    map[string]*fileWorkspace
-	showFiles, quickOpen     bool
-	scmVisible               bool
-	quickQuery               string
-	showSearch               bool
-	quickSelection           int
-	quitPrompt, allowQuit    bool
-	dispatch                 func(func())
+	remotePick                              *remotePicker
+	nativeClosed                            bool
+	windows                                 *windowGroup
+	nativeFrameID                           int
+	nativeHostID                            int
+	nativeFrame                             *nativeFrame
+	nativeClosing                           bool
+	postMu                                  sync.Mutex
+	postTarget                              *mygo.Window
+	postReady                               bool
+	posts                                   []func()
+	launchFolders                           []launchTarget
+	launchReceived                          uint64
+	tabDragging, tabDragNow                 bool
+	tabDraggingFile, tabDragFileNow         bool
+	tabDraggingTerminal, tabDragTerminalNow bool
+	scopeClose                              *scopeClose
+	explicitFolder                          bool
+	projectNavExpanded                      bool
+	sessionNavSet                           bool
+	restoredProjects                        map[string]bool
+	projectRestorePending                   string
+	keyTerm                                 *sessionView
+	attentionCursor                         *sessionView
+	terminalLifetimes                       map[*terminal.Terminal]string
+	settings                                *settings.Settings
+	settingsDraft                           settings.Prefs
+	settingsOpen                            bool
+	lastDiffLayout                          string
+	layoutApplied                           bool
+	stopSettings                            func()
+	pal                                     *theme.Palette
+	rain                                    rainState
+	blurred                                 bool
+	services                                ui.Services
+	commandUsed                             []string
+	commandMode                             bool
+	commandCache                            []command
+	commandShortcutsCache                   []commandShortcut
+	quickSymbols                            symbolState
+	recents                                 recentPicker
+	branches                                *branchPicker
+	reviews                                 map[string]*reviewState
+	reviewRoot                              string
+	terminalTransfers                       []*terminalTransfer
+	keys                                    *keyboardState
+	store                                   *workspace.Store
+	sourceIndex                             *sourcecontrol.Manager
+	sourceTrash                             func(string) error
+	sourceBusyScope                         string
+	win                                     *mygo.Window
+	projects                                []string
+	projectLogos                            map[string]*projectLogoState
+	logoProjects                            []string
+	logoScans                               int
+	nextUntitled                            int
+	untitledSaves                           []untitledSave
+	saveDialog                              func(mygo.SaveDialogOptions) (string, error)
+	openDialog                              func(mygo.OpenDialogOptions) ([]string, error)
+	cliInstall                              func() (string, error)
+	cliUninstall                            func() ([]string, error)
+	folderSessions                          map[string]bool
+	folderProbes                            map[string]*folderCapabilityProbe
+	sessions                                []*sessionView
+	project                                 string
+	selected                                *sessionView
+	name, status                            string
+	busy, tabTerminal                       bool
+	failures                                uint64
+	frame                                   uint64
+	frameAt                                 time.Time
+	preview                                 *workspace.Preview
+	hunkPreview                             *workspace.HunkPreview
+	hunkBusyRoot                            string
+	fileBusyRoot                            string
+	filePrompt                              *filePrompt
+	trashFile                               func(string) error
+	revealFile                              func(string)
+	sshHosts                                map[string]*sshView
+	sshDialog                               bool
+	sshURL                                  string
+	portPrompt                              *portPrompt
+	sshAliases                              []string
+	sshCancel                               context.CancelFunc
+	vimEnabled                              bool
+	agents                                  agent.Config
+	editingAgent                            bool
+	editProfile, editCommand                string
+	watchContext                            context.Context
+	stopWatch                               context.CancelFunc
+	files                                   map[string]*fileWorkspace
+	showFiles, quickOpen                    bool
+	scmVisible                              bool
+	quickQuery                              string
+	showSearch                              bool
+	quickSelection                          int
+	quitPrompt, allowQuit                   bool
+	dispatch                                func(func())
 }
 
 var bg = ui.Hex("#10151d")
@@ -152,6 +195,12 @@ var ink = ui.Hex("#d9e2ef")
 var muted = ui.Hex("#8795aa")
 var accent = ui.Hex("#8fdfc4")
 var amber = ui.Hex("#f2bd72")
+
+// Set by the release build; leave the existing app name/data paths unchanged.
+var releaseVersion string
+
+// Set only by the opt-in local resource diagnostic build.
+var resourceScenarioHook func(*application)
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--demo-agent" {
@@ -163,10 +212,29 @@ func main() {
 	}
 	state := flag.String("state", "", "session storage directory")
 	repo := flag.String("repo", "", "open a repository")
+	gotoFile := flag.String("goto", "", "open file:line[:column]")
 	smoke := flag.String("smoke-report", "", "run native terminal and rollback smoke test, then write JSON report")
+	restoreSmoke := flag.String("smoke-window-restore-report", "", "verify restored native windows and saved text tabs, then write JSON report")
 	flag.Parse()
-	if *smoke != "" {
-		f, err := os.OpenFile(*smoke+".log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	wd, err := os.Getwd()
+	if err != nil {
+		log.Fatal(err)
+	}
+	initial := instance.Request{Paths: launch.ArgPaths(flag.Args(), wd)}
+	if *gotoFile != "" {
+		path, line, column, e := launch.Location(*gotoFile, wd)
+		if e != nil {
+			log.Fatal(e)
+		}
+		initial.Paths = append(initial.Paths, path)
+		initial.Position = &instance.Position{Path: path, Line: line, Column: column}
+	}
+	logReport := *smoke
+	if *restoreSmoke != "" {
+		logReport = *restoreSmoke
+	}
+	if logReport != "" {
+		f, err := os.OpenFile(logReport+".log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 		if err == nil {
 			log.SetOutput(f)
 			defer f.Close()
@@ -181,15 +249,35 @@ func main() {
 		}
 		*state = filepath.Join(base, "MANA Code", "prototype")
 	}
+	prepareUpdateSmoke(*state)
+	request := initial
+	if *repo != "" {
+		absolute, err := filepath.Abs(*repo)
+		if err != nil {
+			log.Fatal(err)
+		}
+		request.Paths = append([]string{absolute}, request.Paths...)
+	}
+	owner, forwarded, err := instance.Acquire(*state, request)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if forwarded {
+		return
+	}
+	defer owner.Close()
 	store, e := workspace.New(*state)
 	if e != nil {
 		log.Fatal(e)
 	}
 	profiles, e := agent.Load(store.Root)
-	if e != nil {
-		log.Fatal(e)
-	}
 	a := &application{store: store, agents: profiles, name: "New task", status: "Ready · changes stay isolated in session worktrees"}
+	if e != nil {
+		a.reportError(e.Error())
+	}
+	if len(initial.Paths) > 0 {
+		a.explicitFolder = true
+	}
 	prefs, err := loadEditorPreferences(store.Root)
 	if err != nil {
 		a.reportError("Editor settings: " + err.Error())
@@ -199,76 +287,96 @@ func main() {
 	for _, s := range store.Sessions {
 		a.addSession(s)
 	}
+	var startupFolder, startupPhysical string
 	if *repo != "" {
-		root, e := workspace.Root(*repo)
+		root, physical, e := a.folderLookup().resolveForStartup(*repo)
 		if e != nil {
 			log.Fatal(e)
 		}
 		a.addProject(root)
+		a.folderSessions = map[string]bool{root: false}
+		startupFolder, startupPhysical = root, physical
 		a.selected = nil
 		a.showFiles = true
 		a.explicitFolder = true
 	}
+	// Fixed Mayoi main.go: native update UI; unconfigured/dev builds never check.
+	if releaseVersion != "" {
+		mygo.App.SetVersion(releaseVersion)
+	}
+	mygo.Use(manaUpdaterPlugin())
 	mygo.App.WhenReady(func() {
-		log.Println("native application ready")
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.42", Width: 1280, Height: 860, Content: ui.View(a.view)})
-		a.startSettingsWatch()
-		a.startKeybindingsWatch()
-		a.applyPreferences()
-		a.win.OnFocus(func() { a.blurred = false })
-		a.win.OnBlur(func() { a.blurred = true; a.resetKeys(); a.autoSaveAll() })
-		a.watchContext, a.stopWatch = context.WithCancel(context.Background())
-		for _, s := range a.sessions {
-			a.startMonitor(s)
+		// Keep diagnostic timestamps off the ordinary startup path. On Windows,
+		// the first local-time log can synchronously load timezone metadata.
+		if *smoke != "" || *restoreSmoke != "" {
+			log.Println("native application ready")
 		}
-		a.win.OnClose(func(e *mygo.CloseEvent) {
-			if a.fileBusyRoot != "" {
-				e.PreventDefault()
-				a.status = "Wait for the file operation to finish before closing."
-				return
+		windows := &windowGroup{}
+		if err := windows.attach(a); err != nil {
+			log.Fatal(err)
+		}
+		explicitRoot := ""
+		if *repo != "" {
+			explicitRoot = a.project
+		}
+		windows.restoreNativeFrames(a, explicitRoot)
+		windows.splitStartupProjects()
+		windows.keepNativeFrames()
+		expectedFrames := slices.Clone(a.settings.NativeFrames)
+		windows.installNativeHooks()
+		// MyGo starts a replacement during App.finish, before App.Run returns.
+		// Release MANA's separate state owner after quit-state persistence and
+		// before relaunch; the deferred Close remains an idempotent fallback.
+		mygo.App.OnQuit(owner.Close)
+		front := windows.front()
+		for _, member := range slices.Backward(slices.Clone(windows.apps)) {
+			windows.createNativeWindow(member)
+			member.win.Show()
+			if member.selected != nil {
+				member.refresh()
 			}
-			if !a.allowQuit && a.anyDirty() {
-				e.PreventDefault()
-				a.quitPrompt = true
-				return
+		}
+		windows.layoutReady = true
+		windows.orderProjectTabs()
+		windows.syncProjectTabs()
+		if front != nil {
+			front.showLaunchWindow()
+		}
+		if startupFolder != "" {
+			if target := windows.exactFolder(startupFolder); target != nil {
+				target.beginFolderCapability(startupFolder, startupPhysical, readFolderHead)
 			}
-			for _, f := range a.files {
-				a.persistFileLayout(f)
-			}
-		})
-		a.win.OnClosed(func() {
-			if a.stopSettings != nil {
-				a.stopSettings()
-			}
-			if a.keys != nil && a.keys.stop != nil {
-				a.keys.stop()
-			}
-			for _, f := range a.files {
-				f.close()
-			}
-			log.Println("native window closed")
-			if a.stopWatch != nil {
-				a.stopWatch()
-			}
-			for _, s := range a.sessions {
-				a.cancelTerminalTransfers(s)
-				if s.term != nil {
-					s.term.Close()
+		}
+		go func() {
+			for {
+				select {
+				case request := <-owner.Requests:
+					mygo.RunOnMain(func() {
+						target := windows.front()
+						if target == nil {
+							target = windows.openWindow(windows.seed, "", false)
+						}
+						if target != nil {
+							target.acceptLaunchRequest(request)
+						}
+					})
+				case <-owner.Done:
+					return
 				}
 			}
-			for _, v := range a.sshHosts {
-				if v.unsubscribe != nil {
-					v.unsubscribe()
-				}
-			}
-			remote.Shutdown()
-			mygo.App.Quit()
-		})
-		if a.selected != nil {
-			a.refresh()
+		}()
+		if len(initial.Paths) > 0 {
+			a.acceptLaunchRequest(initial)
 		}
 		if *smoke != "" {
 			a.smoke(*smoke)
+		}
+		if *restoreSmoke != "" {
+			windows.smokeNativeRestore(*restoreSmoke, expectedFrames)
+		}
+		a.runUpdateSmoke()
+		if resourceScenarioHook != nil {
+			resourceScenarioHook(a)
 		}
 	})
 	if e = mygo.App.Run(); e != nil {
@@ -280,22 +388,61 @@ func (a *application) post(f func()) {
 		a.dispatch(f)
 		return
 	}
-	if a.win != nil {
-		a.win.Update(f)
-	} else {
+	a.postMu.Lock()
+	if !a.postReady {
+		a.postMu.Unlock()
 		f()
+		return
+	}
+	a.posts = append(a.posts, f)
+	w := a.postTarget
+	a.postMu.Unlock()
+	if w != nil {
+		w.Update(a.drainPosts)
+	}
+}
+
+func (a *application) setPostWindow(w *mygo.Window) {
+	a.postMu.Lock()
+	a.postTarget, a.postReady = w, true
+	a.postMu.Unlock()
+	if w != nil {
+		w.Update(a.drainPosts)
+	}
+}
+func (a *application) drainPosts() {
+	for {
+		a.postMu.Lock()
+		pending := a.posts
+		a.posts = nil
+		a.postMu.Unlock()
+		if len(pending) == 0 {
+			if a.windows != nil && a.windows.pendingLayout {
+				a.windows.syncProjectTabs()
+			}
+			return
+		}
+		for _, fn := range pending {
+			fn()
+		}
 	}
 }
 func (a *application) job(label string, work func() (func(), error)) {
 	if a.busy {
 		return
 	}
-	a.busy = true
+	a.setBusy(true)
 	a.status = label
 	go func() {
 		done, e := work()
 		a.post(func() {
-			a.busy = false
+			a.setBusy(false)
+			defer func() {
+				if a.windows != nil {
+					a.windows.reconcileSessions()
+					a.windows.syncProjectTabs()
+				}
+			}()
 			if e != nil {
 				a.reportError("Error: " + e.Error())
 				return
@@ -369,46 +516,17 @@ func (a *application) alert(s *sessionView, message string) {
 	}
 }
 func (a *application) nextAttention() {
-	var shell *sessionView
-	a.eachTerminal(func(s *sessionView) {
-		if shell == nil && s.standalone && s.attention > 0 {
-			shell = s
-		}
-	})
-	if shell != nil {
-		a.project = shell.data.Project
-		a.selected = shell.owner
-		a.scmVisible = false
-		a.showFiles = true
-		a.terminalToPanel(a.files[shell.data.Dir], shell)
-		shell.attention = 0
-		a.keepActiveProject()
-		return
-	}
-	start := -1
-	for i, s := range a.sessions {
-		if s == a.selected {
-			start = i
-			break
-		}
-	}
-	for n := 1; n <= len(a.sessions); n++ {
-		v := a.sessions[(start+n)%len(a.sessions)]
-		if v.attention > 0 {
-			a.selectSession(v)
-			return
-		}
-	}
-	a.status = "No sessions need attention."
+	a.navigateAttention()
 }
 func (a *application) openProject() {
+	lookup := a.folderLookup()
 	a.job("Choose a folder…", func() (func(), error) {
 		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "Open folder", Directory: true})
 		if e != nil || len(paths) == 0 {
 			return func() { a.status = "Ready" }, e
 		}
-		root, sessions, e := resolveFolder(paths[0])
-		return func() { a.activateFolder(root, sessions) }, e
+		root, sessions, e := lookup.resolve(paths[0])
+		return func() { a.switchFolder(root, sessions) }, e
 	})
 }
 func (a *application) create() {
@@ -430,6 +548,11 @@ func (a *application) create() {
 	})
 }
 func (a *application) launch(s *sessionView, command []string) {
+	a.launchWithResult(s, command, nil)
+}
+
+// started is delivered on the UI thread only for the still-owned generation.
+func (a *application) launchWithResult(s *sessionView, command []string, started func(bool)) {
 	a.ensureSettings()
 	prefs := a.settings.Prefs
 	prefs.FontFeatures = append([]string(nil), prefs.FontFeatures...)
@@ -447,7 +570,7 @@ func (a *application) launch(s *sessionView, command []string) {
 	s.message = "Running"
 	a.preview = nil
 	a.job("Starting Ghostty terminal…", func() (func(), error) {
-		dir := s.data.Dir
+		dir := s.terminalDirectory()
 		if remote.Is(dir) {
 			dir = ""
 		}
@@ -495,26 +618,35 @@ func (a *application) launch(s *sessionView, command []string) {
 		term, e := terminal.New(opts)
 		if e != nil {
 			return func() {
+				if s.generation != gen || !a.knownTerminal(s) {
+					return
+				}
 				s.running = false
 				s.message = "Start failed"
 				a.reportError("Terminal error: " + e.Error())
 				if !s.standalone {
 					a.refreshSession(s)
 				}
+				if started != nil {
+					started(false)
+				}
 			}, nil
 		}
 		return func() {
 			if s.generation != gen || !a.knownTerminal(s) {
-				a.trackTerminal(s.data.Dir, term)
+				a.trackTerminal(s.terminalDirectory(), term)
 				term.Close()
 				return
 			}
 			s.term = term
-			a.trackTerminal(s.data.Dir, term)
+			a.trackTerminal(s.terminalDirectory(), term)
 			a.applyPreferences()
 			a.status = "Terminal started · " + s.data.Name
 			if !s.standalone {
 				a.refreshSession(s)
+			}
+			if started != nil {
+				started(true)
 			}
 		}, nil
 	})
@@ -614,8 +746,9 @@ func (a *application) demo() {
 		}, nil
 	})
 }
+
 func demoAgent(args []string) error {
-	if len(args) != 2 {
+	if len(args) != 2 && (len(args) != 3 || args[2] != "--wait-for-smoke-ack") {
 		return fmt.Errorf("demo agent expects worktree and variant")
 	}
 	dir, variant := args[0], args[1]
@@ -623,8 +756,8 @@ func demoAgent(args []string) error {
 	if e != nil {
 		return e
 	}
-	if filepath.Clean(current) != filepath.Clean(dir) {
-		return fmt.Errorf("demo agent started in wrong directory")
+	if err := validateDemoWorkingDirectory(current, dir); err != nil {
+		return err
 	}
 	// Only operate on MANA's generated demo repository.
 	if !strings.Contains(filepath.ToSlash(dir), "/worktrees/") {
@@ -651,10 +784,16 @@ func demoAgent(args []string) error {
 	}
 	fmt.Print("\a\x1b]9;Demo agent " + variant + " needs review\a")
 	fmt.Println("\nDone. Review this session's changes in MANA.")
+	if len(args) == 3 {
+		return waitDemoSmokeAck(dir, 15*time.Second)
+	}
 	time.Sleep(3 * time.Second)
 	return nil
 }
 func (a *application) view(c *ui.Context) {
+	a.tabDragging, a.tabDragNow = a.tabDragNow, false
+	a.tabDraggingFile, a.tabDragFileNow = a.tabDragFileNow, false
+	a.tabDraggingTerminal, a.tabDragTerminalNow = a.tabDragTerminalNow, false
 	if now := c.Now(); a.frameAt != now {
 		a.frameAt = now
 		a.frame++
@@ -662,7 +801,12 @@ func (a *application) view(c *ui.Context) {
 	a.services = c.Services()
 	a.applyPalette(c)
 	a.pruneTerminals()
+	a.advanceUntitledSaves()
 	a.closeScopeTick()
+	if a.project == "" && a.selected == nil {
+		a.beginFileLayout(a.fileSpace())
+	}
+	a.advanceLaunchRequests()
 	if a.projectRestorePending != "" && a.project == "" && !a.busy {
 		root := a.projectRestorePending
 		a.projectRestorePending = ""
@@ -670,6 +814,7 @@ func (a *application) view(c *ui.Context) {
 	}
 	a.ensureKeys().focus = placeNone
 	a.autoSaveTick()
+	a.followGitMetadata(c)
 	a.pumpCommandMacro(c)
 	frame := ui.Column(c).Fill().Background(bg).TextColor(ink).FontSize(13)
 	a.commandShortcuts(c, frame)
@@ -686,36 +831,27 @@ func (a *application) view(c *ui.Context) {
 		a.openSettings()
 	}
 	frame.Children(func() {
-		ui.Row(c).Wrap().MinHeight(66).Padding(18, 22).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "MANA").FontSize(24).Bold().TextColor(accent)
-			ui.Text(c, "CODE  /  SESSION WORKSPACE").SingleLine().FontSize(11).TextColor(muted).Grow(1).MinWidth(0)
-			ui.Button(c, "Quick open").OnClick(a.openQuick)
-			ui.Button(c, "Source files").Disabled(a.project == "").OnClick(func() {
-				a.selected = nil
-				a.preview = nil
-				a.showFiles = true
-				a.scmVisible = false
-				a.openWorkspaceState(a.project)
-				a.keepActiveProject()
-			})
-			ui.Button(c, "Next attention").OnClick(a.nextAttention)
-			ui.Button(c, "Open folder").Disabled(a.busy).OnClick(a.openProject)
-			ui.Button(c, "Recent").Disabled(a.busy).OnClick(a.openRecentPicker)
-			ui.Button(c, "Remote SSH").Disabled(a.busy).OnClick(a.openSSH)
-			ui.Button(c, "Settings").OnClick(a.openSettings)
-		})
+		a.workspaceHeader(c)
 		if a.quitPrompt {
 			ui.Row(c).Padding(12).Gap(12).Background(panel).Children(func() {
-				ui.Text(c, "Unsaved files: save them before quitting, or explicitly discard.").Grow(1).TextColor(amber)
-				ui.Button(c, "Cancel close").OnClick(func() { a.cancelCommandMacro(); a.quitPrompt = false })
-				ui.Button(c, "Discard and quit").Disabled(a.anySaving()).OnClick(func() { a.allowQuit = true; a.win.Close() })
+				message := "Unsaved files: save them before closing this window, or explicitly discard."
+				if a.windows == nil || a.windows.quitting {
+					message = "Unsaved files: save them before quitting, or explicitly discard."
+				}
+				ui.Text(c, message).Grow(1).TextColor(amber)
+				ui.Button(c, "Cancel close").OnClick(a.cancelNativeClose)
+				label := "Discard and close"
+				if a.windows == nil || a.windows.quitting {
+					label = "Discard and quit"
+				}
+				ui.Button(c, label).Disabled(a.anySaving() || a.busy).OnClick(a.confirmNativeClose)
 			})
 		}
 		a.closeScopeView(c)
 		a.searchReplacePromptView(c, a.fileSpace())
-		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+		ui.Row(c.Key("workspace-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.sidebar(c)
-			ui.Column(c).Grow(1).MinWidth(0).Padding(18).Gap(12).Children(func() {
+			ui.Column(c.Key("workspace-main")).Grow(1).MinWidth(0).Gap(8).Children(func() {
 				if a.settingsOpen {
 					a.settingsView(c)
 					return
@@ -732,7 +868,7 @@ func (a *application) view(c *ui.Context) {
 				}
 				s := a.selected
 				if s == nil {
-					if a.project != "" {
+					if a.project != "" || a.hasLooseFiles() {
 						if !a.tabTerminal {
 							a.fileView(c)
 						}
@@ -742,6 +878,7 @@ func (a *application) view(c *ui.Context) {
 						return
 					}
 					welcome := ui.Column(c).Fill().Center().Gap(16)
+					a.takeColumnFiles(welcome, a.fileSpace(), nil)
 					if a.settings.Theme == "matrix" {
 						welcome.Draw(func(pt *ui.Painter, r ui.Rect) {
 							a.drawRain(pt, r, a.blurred || a.settings.ReduceMotion || c.Preferences().ReduceMotion)
@@ -749,14 +886,17 @@ func (a *application) view(c *ui.Context) {
 					}
 					welcome.Children(func() {
 						ui.Text(c, "Your attention, in the right place.").FontSize(29).Bold()
+						ui.Button(c, "New File").OnClick(a.newUntitledFile)
+						ui.Button(c, "Open Files…").OnClick(a.chooseLocalFiles)
 						ui.Text(c, "Open a folder or create the two-agent demo.").TextColor(muted)
 						ui.Text(c, "Isolated changes · real Ghostty terminals · reversible checkpoints").TextColor(accent)
 						ui.PrimaryButton(c, "Create demo").Disabled(a.busy || a.store == nil).OnClick(a.demo)
 					})
 					return
 				}
-				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Grow(1).Gap(5).Children(func() { ui.Text(c, s.data.Name).FontSize(23).Bold(); ui.Text(c, s.message).TextColor(muted) })
+				ui.Row(c.Key("session-tools")).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, s.data.Name).FontSize(16).Bold().SingleLine().Shrink(1).MinWidth(32)
+					ui.Text(c, s.message).FontSize(11).TextColor(muted).SingleLine().Grow(1).MinWidth(0)
 					if count := a.sessionAttention(s); count > 0 {
 						ui.Button(c, fmt.Sprintf("Mark handled (%d)", count)).TextColor(amber).OnClick(func() { a.clearSessionAttention(s); s.message = "Handled" })
 					}
@@ -792,15 +932,7 @@ func (a *application) view(c *ui.Context) {
 				a.terminalPanelView(c, s)
 			})
 		})
-		ui.Row(c).Height(34).Padding(8, 18).Background(panel).Children(func() {
-			a.commandMacroView(c)
-			if len(a.keys.chord) > 0 {
-				ui.Text(c, "Waiting for next shortcut key…").FontSize(11).TextColor(accent)
-			}
-			a.terminalTransferView(c)
-			ui.Text(c, a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, "PROTOTYPE 0.42  ·  "+strings.ToUpper(runtime.GOOS)).FontSize(10).TextColor(muted)
-		})
+		a.workspaceStatusBar(c)
 	})
 	a.quickView(c)
 	a.filePromptView(c)
@@ -809,19 +941,28 @@ func (a *application) view(c *ui.Context) {
 	a.recentPickerView(c)
 	a.branchPickerView(c)
 	a.reviewCommentsView(c)
+	a.remotePickerView(c)
 	a.windowKeys(c)
 }
 func (a *application) sidebar(c *ui.Context) {
-	if a.settings.ProjectTabs && a.project != "" && !a.projectNavExpanded {
-		a.projectRail(c)
+	if !a.sessionsVisible() {
+		if a.nativeFrame == nil && a.settings.ProjectTabs && a.project != "" {
+			a.projectRail(c) // Preserve the legacy non-native project host.
+		}
 		return
 	}
-	ui.Column(c).Width(290).Background(panel).Padding(16).Gap(12).Children(func() {
-		if a.settings.ProjectTabs && a.project != "" {
-			ui.Button(c, "Collapse project navigation").OnClick(func() { a.projectNavExpanded = false })
+	ui.Column(c.Key("session-navigation")).Label("Sessions sidebar").Width(260).Background(panel).Padding(10).Gap(8).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "SESSIONS").FontSize(10).Bold().TextColor(muted).Grow(1)
+			ui.Button(c, "Hide sessions").Height(24).FontSize(11).OnClick(a.toggleSessions)
+		})
+		if len(a.projects) > 1 {
+			ui.Text(c, "WORKSPACES").FontSize(10).Bold().TextColor(muted)
 		}
-		ui.Text(c, "PROJECTS").FontSize(10).Bold().TextColor(muted)
 		for _, p := range a.projects {
+			if len(a.projects) < 2 {
+				break
+			}
 			count := 0
 			a.eachTerminal(func(s *sessionView) {
 				if s.data.Project == p {
@@ -838,7 +979,6 @@ func (a *application) sidebar(c *ui.Context) {
 			}
 			b.OnClick(func() { a.showProject(p) })
 		}
-		ui.Text(c, "SESSIONS").FontSize(10).Bold().TextColor(muted)
 		ui.Scroll(c).Grow(1).MinHeight(60).Children(func() {
 			ui.Column(c).Gap(9).Children(func() {
 				for _, s := range a.sessions {
@@ -871,7 +1011,11 @@ func (a *application) sidebar(c *ui.Context) {
 		a.textInput(c, &a.name).Placeholder("Task name")
 		ui.PrimaryButton(c, "New isolated session").Disabled(a.busy || !a.sessionFolderAvailable()).OnClick(a.create)
 		if a.project != "" && !a.sessionFolderAvailable() {
-			ui.Text(c, "Files and search are available.\nIsolated sessions need a Git repository with an initial commit.").FontSize(11).TextColor(muted)
+			if a.folderProbes[a.project] != nil {
+				ui.Text(c, "Checking repository… Files and search are available.").FontSize(11).TextColor(muted)
+			} else {
+				ui.Text(c, "Files and search are available.\nIsolated sessions need a Git repository with an initial commit.").FontSize(11).TextColor(muted)
+			}
 		} else {
 			ui.Text(c, "Each session starts from HEAD.\nSource changes stay untouched.").FontSize(11).TextColor(muted)
 		}
@@ -880,9 +1024,7 @@ func (a *application) sidebar(c *ui.Context) {
 func (a *application) diffView(c *ui.Context, s *sessionView) {
 	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(a.pal.Editor).Radius(8).Padding(8).Children(func() {
 		ui.Row(c).Wrap().Gap(8).Children(func() {
-			ui.Button(c, "Unified diff").OnClick(func() { setReviewLayout(s, "inline") })
-			ui.Button(c, "Side by side").OnClick(func() { setReviewLayout(s, "split") })
-			ui.Button(c, "Auto diff layout").OnClick(func() { setReviewLayout(s, "") })
+			a.sessionReviewLayout(c, s)
 			ui.Button(c, "Review comments").OnClick(a.openReviewComments)
 			for _, mode := range []string{workspace.SessionView, workspace.UnstagedView, workspace.StagedView} {
 				ui.Button(c, mode+" changes").Disabled(a.busy).OnClick(func() { a.setReviewMode(s, mode) })

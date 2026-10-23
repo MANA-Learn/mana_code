@@ -53,7 +53,7 @@ func (a *application) followMarkdown(f *fileWorkspace, d *editor.Document, m *ma
 		m.timer.Stop()
 		m.timer = nil
 	}
-	source, path := d.Text(), d.Path()
+	source, path, root := d.Text(), d.Path(), d.Root
 	if len(source) > md.MaxBytes {
 		m.preview = nil
 		m.err = "Markdown preview limit: 2 MiB. The source remains editable."
@@ -71,7 +71,7 @@ func (a *application) followMarkdown(f *fileWorkspace, d *editor.Document, m *ma
 		m.running = true
 		previous := m.preview
 		go func() {
-			p := md.Parse(source, path, f.root, previous, func() bool { return m.generation.Load() == gen })
+			p := md.Parse(source, path, root, previous, func() bool { return m.generation.Load() == gen })
 			a.post(func() {
 				m.running = false
 				if f.closed || !m.enabled || f.previews[d] != m || !f.containsDocument(d) {
@@ -109,6 +109,12 @@ func (a *application) markdownView(c *ui.Context, f *fileWorkspace, d *editor.Do
 			ui.Text(c, "Loading Markdown…").TextColor(muted)
 			return
 		}
-		m.preview.ViewStyled(c, func(path string) { a.openFile(f, path) }, a.pal, a.settings.Prefs)
+		m.preview.ViewStyled(c, func(path string) {
+			if d.Root != f.root {
+				a.openFileRoot(f, path, d.Root)
+			} else {
+				a.openFile(f, path)
+			}
+		}, a.pal, a.settings.Prefs)
 	})
 }

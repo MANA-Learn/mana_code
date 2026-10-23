@@ -55,7 +55,7 @@ func (a *application) configureTerminalClipboard(opts *terminal.Options, s *sess
 	}
 }
 
-func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bool {
+func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data, fileDrop ...bool) bool {
 	if s == nil || s.generation != gen || !s.running || s.term == nil || !a.knownTerminal(s) {
 		return true
 	}
@@ -108,6 +108,7 @@ func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bo
 		}
 	}
 	x := &terminalTransfer{s, remote.NewProgress(), "Uploading " + label + " to " + c.Host}
+	dropped := len(fileDrop) > 0 && fileDrop[0]
 	target := s.term
 	a.terminalTransfers = append(a.terminalTransfers, x)
 	a.status = x.label
@@ -127,7 +128,9 @@ func (a *application) terminalPaste(s *sessionView, gen int, d transfer.Data) bo
 				a.status = "Uploaded files remain on " + c.Host + "; terminal changed, so no paths were pasted"
 				return
 			}
-			if !target.PasteDraft(quoteTerminalPaths(got)) {
+			if dropped {
+				target.Paste(quoteTerminalPaths(got))
+			} else if !target.PasteDraft(quoteTerminalPaths(got)) {
 				a.status = "Uploaded files remain on " + c.Host + "; program must enable bracketed paste before receiving paths"
 				return
 			}
@@ -192,6 +195,7 @@ func (a *application) terminalTransferView(c *ui.Context) {
 	if total := x.progress.Total(); total > 0 {
 		label += fmt.Sprintf(" · %d%%", min(x.progress.Done()*100/total, 100))
 	}
-	ui.Button(c, label+" · Cancel").MaxWidth(360).Tooltip(label).OnClick(func() { x.progress.Cancel() })
+	ui.Button(c, "Cancel · "+label).Label("Cancel terminal transfer").MaxWidth(360).MaxWidthPercent(100).MinWidth(0).
+		Height(22).FontSize(11).SingleLine().Tooltip(label).OnClick(func() { x.progress.Cancel() })
 	c.After(250 * time.Millisecond)
 }

@@ -93,7 +93,11 @@ func TestMarkdownVimWorkflowWithIsolatedSessions(t *testing.T) {
 	click("Markdown preview")
 	m := f.previews[d]
 	pump(func() bool { return m.preview != nil && !m.running })
-	click("Vim mode")
+	click("Editor actions")
+	if err := tt.ChooseMenuItem("Vim mode"); err != nil {
+		t.Fatal(err)
+	}
+	pump(func() bool { return a.vimEnabled })
 	prefs, e := loadEditorPreferences(store.Root)
 	if e != nil || !prefs.Vim {
 		t.Fatal("Vim setting not persisted", e)

@@ -8,6 +8,7 @@ package remote
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -477,8 +478,14 @@ exit 0
 // StatUnder stats files, and every folder under the folder dir, following
 // links, in one command, as for the refs of Git.
 func (c *Conn) StatUnder(files []string, dir string) (map[string]*FileInfo, error) {
+	return c.StatUnderContext(context.Background(), files, dir)
+}
+
+// StatUnderContext is the same batched query, stopped by its caller or the
+// shared connection. Canceling an observer must not disconnect the host.
+func (c *Conn) StatUnderContext(ctx context.Context, files []string, dir string) (map[string]*FileInfo, error) {
 	st := c.Info().statCmd(true)
-	out, err := c.Run(nil, `d=$1; shift
+	cmd, release, err := c.CommandContext(ctx, nil, `d=$1; shift
 if [ $# -gt 0 ]; then `+st+` -- "$@" 2>/dev/null; fi
 find "$d" -type d -exec `+st+` {} + 2>/dev/null
 exit 0
@@ -486,5 +493,14 @@ exit 0
 	if err != nil {
 		return nil, err
 	}
-	return parseStat(out), nil
+	defer release()
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, c.failure(err, stderr.String())
+	}
+	return parseStat(out.Bytes()), nil
 }

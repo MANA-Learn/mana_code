@@ -55,7 +55,7 @@ func (a *application) bindBlame(f *fileWorkspace, d *editor.Document) {
 }
 
 func (a *application) blameLine(f *fileWorkspace, d *editor.Document, line int, version uint64, focused bool) string {
-	if !focused || f.closed || d.ViewClosed() || a.settings == nil || !a.settings.Blame || !sshOnline(f.root) {
+	if !focused || f.closed || d.ViewClosed() || d.Untitled() || a.settings == nil || !a.settings.Blame || !sshOnline(d.Root) {
 		return ""
 	}
 	if f.blame == nil {
@@ -78,7 +78,7 @@ func (a *application) blameLine(f *fileWorkspace, d *editor.Document, line int, 
 	b.running = true
 	ctx, cancel := context.WithTimeout(f.sourceControl().ctx, 10*time.Second)
 	b.cancel = cancel
-	gen, snapshot, path, root := b.generation, d.Snapshot(), d.Path(), f.root
+	gen, snapshot, path, root := b.generation, d.Snapshot(), d.Path(), d.Root
 	crlf := d.UsesCRLF()
 	go func() {
 		defer cancel()
@@ -138,9 +138,23 @@ func ago(t, now time.Time) string {
 
 func (a *application) toggleBlame() {
 	a.ensureSettings()
-	a.settings.Blame = !a.settings.Blame
-	a.settings.Changed()
-	for _, f := range a.files {
-		f.invalidateBlame()
+	p := a.settings.Prefs
+	p.Blame = !p.Blame
+	// Save an explicit preference before changing live state. This also makes
+	// an immediate quit durable without a generic delayed settings Flush.
+	if err := a.settings.PersistPrefs(p); err != nil {
+		a.reportError("Settings: " + err.Error())
+		return
 	}
+	a.eachWindow(func(owner *application) {
+		if owner.nativeClosed {
+			return
+		}
+		for _, f := range owner.files {
+			f.invalidateBlame()
+		}
+		if owner != a && owner.win != nil {
+			owner.win.Update(func() {})
+		}
+	})
 }

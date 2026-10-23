@@ -91,7 +91,7 @@ func TestReopenSkipsMissingFileAndPreservesImageAndPreview(t *testing.T) {
 	}
 	a.reopenClosed()
 	pump(func() bool { return f.active != nil && f.reopening == nil })
-	if f.active.Path() != d.Path() || len(f.columns) != 0 {
+	if f.active.Path() != d.Path() || len(f.columns) != 1 || len(f.columns[0].tabs) != 1 || f.columns[0].active != f.active {
 		t.Fatal("missing-file skip created empty column")
 	}
 	path := filepath.Join(f.root, "readme.md")

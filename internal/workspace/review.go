@@ -11,7 +11,6 @@ import (
 	"os"
 	"sort"
 	"strings"
-	"syscall"
 	"unicode/utf8"
 )
 
@@ -61,7 +60,7 @@ func (s *Store) readReview(v *Session) (string, []review.Input, string, error) {
 			out = append(out, review.Input{Path: p, Note: "Session text preview exceeds 8 MiB limit"})
 			continue
 		}
-		path, e := safePath(v.Dir, p)
+		path, e := ResolveEntryPath(v.Dir, p)
 		if e != nil {
 			in.Note = e.Error()
 		} else {
@@ -71,14 +70,14 @@ func (s *Store) readReview(v *Session) (string, []review.Input, string, error) {
 			case errors.Is(e, os.ErrNotExist):
 			case e != nil:
 				in.Note = e.Error()
-			case !info.Mode().IsRegular():
+			case !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0:
 				in.Note = "Non-regular file; text preview omitted"
 			case info.Size() > 2<<20:
 				in.Note = "File exceeds 2 MiB text preview limit"
 			case total+int(info.Size())+len(base.Data) > 8<<20:
 				in.Note = "Session text preview exceeds 8 MiB limit"
 			default:
-				data, readErr := readPreview(path)
+				data, readErr := readPreviewEntry(path, info)
 				if readErr != nil {
 					in.Note = readErr.Error()
 				} else if len(data) > 2<<20 || len(base.Data) > 2<<20 {
@@ -112,10 +111,33 @@ func (s *Store) readReview(v *Session) (string, []review.Input, string, error) {
 }
 
 func readPreview(path string) ([]byte, error) {
+	entry, e := vfs.Lstat(path)
+	if e != nil {
+		return nil, e
+	}
+	return readPreviewEntry(path, entry)
+}
+
+// Callers that already inspected the entry reuse that metadata. In particular,
+// remote session review must not add a second stat round trip for every file.
+func readPreviewEntry(path string, entry os.FileInfo) ([]byte, error) {
+	if entry.Mode()&os.ModeSymlink != 0 {
+		target, e := vfs.Readlink(path)
+		if e != nil {
+			return nil, e
+		}
+		if len(target) > 2<<20 {
+			return nil, fmt.Errorf("link text exceeds preview limit")
+		}
+		return []byte(target), nil
+	}
+	if !entry.Mode().IsRegular() {
+		return nil, fmt.Errorf("non-regular file; text preview omitted")
+	}
 	if vfs.IsRemote(path) {
 		return vfs.ReadFileLimit(path, 2<<20)
 	}
-	f, e := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	f, e := vfs.OpenLocalReadNonblocking(path)
 	if e != nil {
 		return nil, e
 	}
@@ -124,7 +146,7 @@ func readPreview(path string) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	if !info.Mode().IsRegular() {
+	if !info.Mode().IsRegular() || !os.SameFile(entry, info) {
 		return nil, fmt.Errorf("non-regular file; text preview omitted")
 	}
 	return io.ReadAll(io.LimitReader(f, (2<<20)+1))

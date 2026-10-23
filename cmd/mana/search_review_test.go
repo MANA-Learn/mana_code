@@ -110,7 +110,10 @@ func TestSearchAndSplitUIKeepSessionsAndLiveDiff(t *testing.T) {
 	modified := strings.Replace(original, "Hello from the original code", "Hello from agent A", 1)
 	os.WriteFile(filepath.Join(one.Dir, "hello.go"), []byte(modified), 0644)
 	pump(func() bool { return strings.Contains(x.diff, "Hello from agent A") && y.watchRevision > 0 })
-	if e = tt.Click("Side by side"); e != nil {
+	if e = tt.Click("Review layout"); e != nil {
+		t.Fatal(e)
+	}
+	if e = tt.ChooseMenuItem("Side by side"); e != nil {
 		t.Fatal(e)
 	}
 	pump(func() bool { return x.reviewModel != nil && !x.reviewLoading })

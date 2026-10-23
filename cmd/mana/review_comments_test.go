@@ -20,7 +20,9 @@ func TestReviewDiffCommentsPersistCopyClearAndWorkspaceIsolation(t *testing.T) {
 		}
 	}
 	click("Changes: code.txt")
-	pump(func() bool { return f.scm.review != nil && !f.scm.reviewRunning && f.scm.review.reviewModel != nil })
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
 	if e := tt.RightClick("disk"); e != nil {
 		t.Fatal(e)
 	}

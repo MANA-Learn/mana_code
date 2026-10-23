@@ -77,7 +77,7 @@ func readLayer(v *Session, view string) ([]review.Input, error) {
 			break
 		}
 		in := review.Input{Path: p}
-		path, e := safePath(v.Dir, p)
+		path, e := ResolveEntryPath(v.Dir, p)
 		if e != nil {
 			in.Note = e.Error()
 			out = append(out, in)

@@ -111,8 +111,10 @@ func TestSCMSourceGroupsHistoryAndReadOnlyVersions(t *testing.T) {
 	if e := tt.Click("Staged Changes: code.txt"); e != nil {
 		t.Fatal(e)
 	}
-	pump(func() bool { return g.review != nil && !g.reviewRunning && g.review.reviewModel != nil })
-	in := g.review.reviewInputs[0]
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
+	in := scmDisplayed(a, f).review.reviewInputs[0]
 	if in.Old != "base\n" || in.New != "index\n" {
 		t.Fatalf("staged sides %+v", in)
 	}
@@ -123,43 +125,51 @@ func TestSCMSourceGroupsHistoryAndReadOnlyVersions(t *testing.T) {
 		if e := tt.Click("Open file"); e != nil {
 			t.Fatal("file action is outside narrow viewport", e)
 		}
-		if a.scmVisible || f.active != d || !d.Dirty() {
+		if !a.scmVisible || !g.editor || f.active != d || !d.Dirty() {
 			t.Fatal("narrow source preview could not reopen preserved buffer")
 		}
 		a.openSCM()
+		if e := tt.Click("Staged Changes: code.txt"); e != nil {
+			t.Fatal(e)
+		}
 		tt.Frame()
-		pump(func() bool { return !g.running && !g.reviewRunning && g.review.reviewModel != nil })
+		pump(func() bool {
+			return !g.running && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+		})
 	}
-	a.selected = g.review
-	if a.hunkAllowed(g.review) {
+	a.selected = scmDisplayed(a, f).review
+	if a.hunkAllowed(scmDisplayed(a, f).review) {
 		t.Fatal("render-only state accepted as managed session")
 	}
 	a.selected = nil
 	if e := tt.Click("SCM inline diff"); e != nil {
 		t.Fatal(e)
 	}
-	if g.review.reviewSplit {
+	if scmDisplayed(a, f).review.reviewSplit {
 		t.Fatal("inline layout did not switch")
 	}
 	if e := tt.Click("Changes: code.txt"); e != nil {
 		t.Fatal(e)
 	}
 	pump(func() bool {
-		return !g.reviewRunning && g.review.reviewModel != nil && len(g.review.reviewInputs) > 0 && g.review.reviewInputs[0].New == "disk\n"
+		input, ok := scmShownInput(a, f, "Unstaged")
+		return !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil && ok && input.New == "unsaved editor\n"
 	})
-	in = g.review.reviewInputs[0]
+	in, _ = scmShownInput(a, f, "Unstaged")
 	if in.Old != "index\n" {
 		t.Fatal("unstaged side did not use index", in)
 	}
 	if e := tt.Click("Review all changes"); e != nil {
 		t.Fatal(e)
 	}
-	pump(func() bool { return !g.reviewRunning && g.review.reviewModel != nil && len(g.review.reviewInputs) == 2 })
-	staged, unstaged := g.review.reviewInputs[0], g.review.reviewInputs[1]
-	if staged.Layer != "Staged" || unstaged.Layer != "Unstaged" || staged.New != "index\n" || unstaged.Old != "index\n" || unstaged.New != "disk\n" {
+	pump(func() bool {
+		return !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil && len(scmDisplayed(a, f).review.reviewInputs) == 2
+	})
+	staged, unstaged := scmDisplayed(a, f).review.reviewInputs[0], scmDisplayed(a, f).review.reviewInputs[1]
+	if staged.Layer != "Staged" || unstaged.Layer != "Unstaged" || staged.New != "index\n" || unstaged.Old != "index\n" || unstaged.New != "unsaved editor\n" {
 		t.Fatal("all changes lost staging boundary", staged, unstaged)
 	}
-	if !a.runCommand("git.nextChange") || g.review.reviewCursor == 0 {
+	if !a.runCommand("git.nextChange") || scmDisplayed(a, f).review.reviewCursor == 0 {
 		t.Fatal("source preview cannot navigate changes")
 	}
 	if out := os.Getenv("MANA_SCM_SHOT"); out != "" {
@@ -176,10 +186,15 @@ func TestSCMSourceGroupsHistoryAndReadOnlyVersions(t *testing.T) {
 	if e := tt.Click("Commit " + git.ShortHash(head) + ": base"); e != nil {
 		t.Fatal(e)
 	}
+	var commitView *sessionView
 	pump(func() bool {
-		return !g.reviewRunning && g.review.reviewModel != nil && strings.HasPrefix(g.review.reviewLabel, "Commit ")
+		tab := a.activeDiffTab()
+		if tab != nil {
+			commitView = tab.state.review
+		}
+		return commitView != nil && !a.activeDiffTab().state.reviewRunning && commitView.reviewModel != nil && strings.HasPrefix(commitView.reviewLabel, "Commit ")
 	})
-	in = g.review.reviewInputs[0]
+	in = commitView.reviewInputs[0]
 	if in.OldExists || in.New != "base\n" {
 		t.Fatal("root commit preview sides", in)
 	}
@@ -203,7 +218,7 @@ func TestSCMSourceGroupsHistoryAndReadOnlyVersions(t *testing.T) {
 	tt.Frame()
 	h := a.fileSpace().sourceControl()
 	pump(func() bool { return !h.running && h.err != "" })
-	if h == g || g.review.reviewInputs[0].New != "base\n" {
+	if h == g || commitView.reviewInputs[0].New != "base\n" {
 		t.Fatal("SCM state crossed workspace boundary")
 	}
 	a.project = root
@@ -221,9 +236,13 @@ func TestSCMRemoteVersionsAndFolderScope(t *testing.T) {
 		group    scmGroup
 		old, new string
 	}{{groupStaged, "base\n", "index\n"}, {groupChanges, "index\n", "disk\n"}} {
-		inputs, _, e := readSCMSelection(h.Dir, repo, head, scmChoice{entry: &entry, group: tc.group})
-		if e != nil || len(inputs) != 1 || inputs[0].Old != tc.old || inputs[0].New != tc.new {
-			t.Fatal("remote versions", inputs, e)
+		old, newer := "@index", ""
+		if tc.group == groupStaged {
+			old, newer = head, "@index"
+		}
+		in := readSCMVersion(h.Dir, repo, entry.Path, entry.Path, old, newer, tc.group != groupStaged, nil, 64<<20, 0)
+		if in.Note != "" || in.Old != tc.old || in.New != tc.new {
+			t.Fatal("remote versions", in)
 		}
 	}
 	inside := filepath.Join(h.Dir, "inside")

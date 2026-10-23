@@ -137,6 +137,7 @@ func (a *application) keybindingsView(c *ui.Context) {
 	ui.Column(c).Fill().Gap(12).Children(func() {
 		ui.Row(c).Wrap().Gap(8).Children(func() {
 			ui.Text(c, "Keyboard Shortcuts").FontSize(23).Bold().Grow(1)
+			ui.Button(c, "Open Keyboard Shortcuts (JSON)").Disabled(a.busy).OnClick(a.openKeybindingsJSON)
 			ui.Button(c, "Apply keybindings").Disabled(a.busy).OnClick(a.saveKeybindings)
 			ui.Button(c, "Reload keybindings").Disabled(a.busy).OnClick(a.reloadKeybindingsDraft)
 			ui.Button(c, "Close keybindings").Disabled(a.busy).OnClick(func() {

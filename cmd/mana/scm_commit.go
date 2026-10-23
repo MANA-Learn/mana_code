@@ -85,7 +85,11 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 				ui.Text(c, fmt.Sprintf("… and %d more paths", remaining)).FontSize(10).TextColor(muted)
 			}
 			ui.Row(c).Wrap().Gap(6).Children(func() {
-				ui.Button(c, "Review repository").Disabled(!allowed).OnClick(func() { a.activateFolder(p.Repository(), true); a.openSCM() })
+				ui.Button(c, "Review repository").Disabled(!allowed).OnClick(func() {
+					if owner := a.switchFolder(p.Repository(), true); owner != nil {
+						owner.openSCM()
+					}
+				})
 				ui.Button(c, "Confirm repository commit").Disabled(!allowed).OnClick(func() { a.applySourceCommit(f, *p) })
 				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.commitPreview = nil; g.commitPush = false })
 			})

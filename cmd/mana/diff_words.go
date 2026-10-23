@@ -8,7 +8,6 @@ package main
 import (
 	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/review"
-	"strings"
 )
 
 type diffWordKey struct {
@@ -28,19 +27,7 @@ type diffWordCache struct {
 const maxDiffWordPairs = 1024
 
 func shownDiffLine(text string) string {
-	cut := len(text) > 2000
-	if cut {
-		text = strings.ToValidUTF8(text[:2000], "")
-	}
-	text = strings.ReplaceAll(text, "\t", "    ")
-	if len(text) > 2000 {
-		text = strings.ToValidUTF8(text[:2000], "")
-		cut = true
-	}
-	if cut {
-		text += "…"
-	}
-	return text
+	return review.DisplayLine(text)
 }
 
 func (c *diffWordCache) pair(file review.File, old, new int) diffWordPair {

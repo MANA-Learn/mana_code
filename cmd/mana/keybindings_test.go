@@ -319,12 +319,12 @@ func TestKeymapQueuedEditDoesNotCrossDocumentOrProject(t *testing.T) {
 	if !a.keyStroke(keymap.Stroke{Mods: ui.Ctrl, Key: ui.KeyK}, placeEditor) {
 		t.Fatal("binding not captured")
 	}
-	f.active = other
+	a.showDocument(f, other)
 	drain()
 	if d.Text() != before || other.Text() != "other\n" {
 		t.Fatal("queued binding edited another document")
 	}
-	f.active = d
+	a.showDocument(f, d)
 	tt.Frame()
 	a.keyStroke(keymap.Stroke{Mods: ui.Ctrl, Key: ui.KeyPeriod}, placeEditor)
 	a.project = t.TempDir()
@@ -416,8 +416,10 @@ func TestKeymapExplorerAndDiffFocusRouteSeparately(t *testing.T) {
 	if e := tt.Click("Changes: code.txt"); e != nil {
 		t.Fatal(e)
 	}
-	pump(func() bool { return f.scm.review != nil && !f.scm.reviewRunning && f.scm.review.reviewModel != nil })
-	if e := tt.Click("Select review new line code.txt:1"); e != nil {
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
+	if e := tt.Click("Select review new line code.txt:1 [Unstaged]"); e != nil {
 		t.Fatal(e)
 	}
 	tt.Key(ui.Ctrl, ui.KeyK)

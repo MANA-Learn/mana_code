@@ -31,6 +31,7 @@ func (a *application) saveEditorPreferences() {
 		return
 	}
 	a.vimEnabled = value
+	a.applyPreferences()
 	if a.store != nil {
 		data, _ := json.MarshalIndent(editorPreferences{Vim: a.vimEnabled}, "", "  ")
 		path := filepath.Join(a.store.Root, "editor.json")

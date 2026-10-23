@@ -129,6 +129,7 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 		s = owner
 	}
 	if s == nil {
+		a.terminalDropTray(c, f)
 		return
 	}
 	if terminalColumn(f, s) != nil {
@@ -136,56 +137,28 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 	}
 	p := a.terminalPanel(f)
 	if p.Hidden {
+		if a.tabDraggingTerminal {
+			a.terminalDropTray(c, f)
+			return
+		}
 		ui.Button(c, "Show terminal panel").OnClick(a.toggleTerminalPanel)
 		return
 	}
 	if !s.standalone {
 		a.agentBar(c, s)
 	}
-	ui.Row(c).Wrap().Gap(6).Children(func() {
-		selectTerm := func(v *sessionView) {
-			label := v.data.Name
-			if v.attention > 0 {
-				label += " •"
-			}
-			ui.Button(c.Key(v.data.ID+"-panel-select"), label).OnClick(func() { a.terminalToPanel(f, v); v.attention = 0 })
-		}
-		if owner != nil {
-			selectTerm(owner)
-		}
-		for _, v := range f.terminals {
-			selectTerm(v)
-		}
-		ui.Button(c, "New terminal").Disabled(a.busy).OnClick(a.newShell)
-		if s.standalone {
-			ui.Button(c, "Close shell").OnClick(func() { a.closeShell(s) })
-		}
-	})
-	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "TERMINAL").FontSize(10).Bold().TextColor(muted).Grow(1)
-		label := "Maximize terminal"
-		if a.tabTerminal {
-			label = "Restore terminal panel"
-		}
-		ui.Button(c, label).OnClick(a.moveTerminalPanel)
-		ui.Button(c, "Move to editor area").Disabled(a.busy).OnClick(a.moveTerminalEditor)
-		ui.Button(c, "Move to locked right").Disabled(a.busy).OnClick(a.moveTerminalToLockedRight)
-		ui.Button(c, "Hide terminal panel").OnClick(a.toggleTerminalPanel)
-	})
+	a.terminalPanelHeader(c, f, owner, s)
 	_, h := c.Size()
 	height := min(p.Height, max(h-420, 100))
-	box := ui.Column(c.Key(s.data.ID + "-terminal")).Background(a.pal.Panel).Radius(8).MinHeight(100).MinWidth(0).Shrink(0)
+	box := ui.Column(c.Key(s.data.ID + "-terminal")).Label("Terminal panel drop area").Background(a.pal.Panel).Radius(8).MinHeight(100).MinWidth(0).Shrink(0)
+	a.takeTerminalDrop(box, f)
 	if a.tabTerminal {
 		box.Grow(1)
 	} else {
 		box.Height(height)
 	}
 	box.Children(func() {
-		if s.term != nil {
-			a.sessionTerminalView(c, f, s, nil)
-		} else {
-			ui.Column(c).Fill().Center().Children(func() { ui.Text(c, "Run your agent here. Background bells light up its session.").TextColor(muted) })
-		}
+		a.sessionTerminalView(c, f, s, nil)
 		if !a.tabTerminal {
 			handle := ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(6).Cursor(ui.CursorResizeNS).Focusable().Label("Resize terminal panel")
 			if handle.Hovered() || handle.Dragging() {

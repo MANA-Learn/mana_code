@@ -172,6 +172,20 @@ func compareFields(a, b string) int {
 // WriteArchive writes the entries of dir (files, directories and symbolic
 // links, with their permissions) as a gzip compressed tar archive.
 func WriteArchive(w io.Writer, dir string, entries []string) error {
+	return writeArchive(w, dir, entries, nil)
+}
+
+// WriteArchiveWithExecutables retains the archive protocol while explicitly
+// marking cross-built entry points executable (Windows does not retain POSIX x).
+func WriteArchiveWithExecutables(w io.Writer, dir string, entries, executables []string) error {
+	modes := make(map[string]bool, len(executables))
+	for _, path := range executables {
+		modes[filepath.ToSlash(path)] = true
+	}
+	return writeArchive(w, dir, entries, modes)
+}
+
+func writeArchive(w io.Writer, dir string, entries []string, executables map[string]bool) error {
 	gz, err := gzip.NewWriterLevel(w, gzip.BestCompression)
 	if err != nil {
 		return err
@@ -201,6 +215,9 @@ func WriteArchive(w io.Writer, dir string, entries []string) error {
 				return err
 			}
 			hdr.Name = filepath.ToSlash(rel)
+			if info.Mode().IsRegular() && executables[hdr.Name] {
+				hdr.Mode |= 0o111
+			}
 			if d.IsDir() {
 				hdr.Name += "/"
 			}

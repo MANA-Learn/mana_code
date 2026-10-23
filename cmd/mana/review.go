@@ -12,6 +12,7 @@ import (
 	"mana/internal/workspace"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 func reviewFont() string {
@@ -78,13 +79,21 @@ func (a *application) buildReview(s *sessionView) {
 	gen := s.reviewBuild
 	inputs := append([]review.Input(nil), s.reviewInputs...)
 	full := s.reviewFull
+	cache, cached := s.reviewCache, s.reviewCacheEnabled
 	open := map[string]bool{}
 	for k, v := range s.reviewOpen {
 		open[k] = v
 	}
 	s.reviewLoading = true
 	go func() {
-		model := review.Build(inputs, full, open)
+		var model *review.Model
+		var nextCache *review.Cache
+		if cached {
+			model, nextCache = review.BuildCached(inputs, full, open, cache)
+		} else {
+			model = review.Build(inputs, full, open)
+		}
+		keys, inlineKeys := reviewRowKeys(model, model.Split), reviewRowKeys(model, model.Unified)
 		a.post(func() {
 			if gen != s.reviewBuild {
 				return
@@ -92,10 +101,25 @@ func (a *application) buildReview(s *sessionView) {
 			if s.reviewModel == nil || s.reviewModel.Key != model.Key {
 				s.wordCache = diffWordCache{}
 			}
+			// Lazy file loads insert rows before the current file. Keep the
+			// cursor attached to its row identity instead of its old offset.
+			oldKeys, newKeys := s.reviewKeys, keys
+			if s.reviewLayoutKnown && !s.reviewRenderedSplit {
+				oldKeys, newKeys = s.reviewInlineKeys, inlineKeys
+			}
+			if s.reviewModel != nil && s.reviewCursor >= 0 && s.reviewCursor < len(oldKeys) {
+				key := oldKeys[s.reviewCursor]
+				for i, candidate := range newKeys {
+					if candidate == key {
+						s.reviewCursor = i
+						break
+					}
+				}
+			}
 			s.reviewModel = model
+			s.reviewCache = nextCache
 			s.reviewLoading = false
-			s.reviewKeys = reviewRowKeys(model, model.Split)
-			s.reviewInlineKeys = reviewRowKeys(model, model.Unified)
+			s.reviewKeys, s.reviewInlineKeys = keys, inlineKeys
 			s.reviewList.Key = func(i int) any {
 				keys := s.reviewKeys
 				if !s.reviewRenderedSplit {
@@ -133,6 +157,8 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			}
 			ui.Button(c, "Previous change").OnClick(func() { stepReview(s, -1) })
 			ui.Button(c, "Next change").OnClick(func() { stepReview(s, 1) })
+			wrap := a.reviewWraps(s)
+			ui.Checkbox(c, &wrap, "Wrap diff lines").OnClick(func() { a.toggleReviewWrap(s) })
 		})
 		if model == nil {
 			ui.Text(c, "Loading side-by-side diff…").TextColor(muted)
@@ -148,75 +174,119 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			return
 		}
 		a.ensureReviewAnchors(s)
-		frame := ui.ScrollHorizontal(c).Fill()
-		_, size, lineHeight, _, _ := a.reviewStyle()
+		frame := ui.ScrollHorizontal(c).Fill().TrackScroll(&s.reviewHorizontal)
+		if frame.Bounds().W <= 0 {
+			// A cached diff can return without any IO callback to request
+			// another frame. Lay it out once before using its viewport width.
+			c.Services().Invalidate()
+		}
+		font, size, lineHeight, weight, features := a.reviewStyle()
 		split := reviewSplits(s, frame.Bounds().W, size)
+		wrap := a.reviewWraps(s)
+		keepReviewGeometry(s, reviewGeometry{width: frame.Bounds().W, size: size, height: lineHeight, font: font, weight: weight, features: strings.Join(features, ","), split: split, wrap: wrap})
 		s.reviewRenderedSplit, s.reviewLayoutKnown = split, true
 		rows := model.Split
-		width := max(float32(820), frame.Bounds().W)
+		width := max(float32(160), frame.Bounds().W)
 		if !split {
 			rows = model.Unified
-			width = max(float32(320), frame.Bounds().W)
+		}
+		contentWidth := width
+		if wrap {
+			s.reviewHorizontal.X = 0
+		} else {
+			// Like Mayoi diffpaint.go, extend the scrollable area to the
+			// model's widest displayed line. Measure the active native font,
+			// including bold word spans, without shaping every file per frame.
+			charW, _ := c.MeasureText(0, ui.Span{Text: "W", Font: font, Size: size, Weight: max(weight, 700), Features: strings.Join(features, ",")})
+			textWidth := float32(model.DisplayColumns)*max(charW, size*.6) + 16
+			s.reviewTextWidth = textWidth
+			room := width - 68
+			if split {
+				room = (width-16)/2 - 68
+			}
+			contentWidth += max(float32(0), textWidth-room)
 		}
 		a.revealReviewPath(s, rows)
 		a.revealReviewComment(s, rows)
 		headerWidth := max(float32(200), frame.Bounds().W)
 		half := (width - 16) / 2
 		frame.Children(func() {
-			list := ui.List(c, &s.reviewList, len(rows), func(i int) {
-				r := rows[i]
-				file := model.Files[r.File]
-				if r.Kind == "file" {
-					ui.Column(c).Width(headerWidth).Children(func() {
-						ui.Row(c).Width(headerWidth).MinHeight(30).Wrap().Background(panel).Padding(4, 8).Gap(8).Children(func() {
-							name := file.Path
-							if file.Layer != "" {
-								name = file.Layer + " · " + name
-							}
-							ui.Text(c, name).Bold().Grow(1).MinWidth(0).SingleLine()
-							a.fileActions(c, s, file)
-							if file.NewExists && file.Note == "" {
-								ui.Button(c, "Open file").OnClick(func() {
-									if a.fileRoot() != s.data.Dir {
-										return
-									}
-									a.showSearch = false
+			ui.Column(c).Width(contentWidth).FillHeight().Children(func() {
+				list := ui.List(c, &s.reviewList, len(rows), func(i int) {
+					r := rows[i]
+					file := model.Files[r.File]
+					if r.Kind == "file" {
+						ui.Column(c).Width(headerWidth).Children(func() {
+							ui.Row(c).Width(headerWidth).MinHeight(30).Wrap().Background(panel).Padding(4, 8).Gap(8).Children(func() {
+								name := file.Path
+								if file.Layer != "" {
+									name = file.Layer + " · " + name
+								}
+								ui.Text(c, name).Bold().Grow(1).MinWidth(0).SingleLine()
+								a.fileActions(c, s, file)
+								if file.NewExists && file.Note == "" {
 									f := a.fileSpace()
-									a.openFile(f, filepath.Join(f.root, filepath.FromSlash(file.Path)))
-								})
+									entry, scm := scmReviewOpenEntry(f, s, file.Path, file.Layer)
+									label := "Open file"
+									if scm && entry.Submodule() {
+										label = "Open folder"
+									}
+									ui.Button(c, label).OnClick(func() {
+										if f := a.fileSpace(); f != nil && f.editorStagePreview != nil && f.editorStagePreview.view == s {
+											p := f.editorStagePreview
+											f.clearEditorStagePreview()
+											a.openFileRoot(f, p.path, p.doc.Root)
+											return
+										}
+										if a.fileRoot() != s.data.Dir {
+											return
+										}
+										if scm {
+											a.openSCMEntryPath(f, entry)
+											return
+										}
+										a.showSearch = false
+										f := a.fileSpace()
+										a.openFile(f, filepath.Join(f.root, filepath.FromSlash(file.Path)))
+									})
+								}
+							})
+							a.reviewOrphanNotes(c, s, file)
+						})
+						return
+					}
+					if r.Kind == "gap" {
+						ui.Column(c).Width(headerWidth).Children(func() {
+							ui.Button(c, fmt.Sprintf("Show %d unchanged lines", r.N)).OnClick(func() { s.reviewOpen[review.FoldKey(file.Input, r.Gap)] = true; a.buildReview(s) })
+							a.foldedReviewNotes(c, s, file, r)
+						})
+						return
+					}
+					if r.Kind != "line" {
+						ui.Text(c, r.Label).FontSize(11).TextColor(muted).Width(width)
+						return
+					}
+					ui.Column(c).Width(width).Children(func() {
+						if r.Changed && (i == 0 || rows[i-1].File != r.File || rows[i-1].Hunk != r.Hunk || !rows[i-1].Changed) {
+							a.hunkActions(c, s, file, r.Hunk)
+						}
+						lineBox := ui.Row(c).Width(width).MinHeight(lineHeight).Gap(16).AlignItems(ui.Stretch)
+						if !wrap {
+							lineBox.Height(lineHeight)
+						}
+						lineBox.Children(func() {
+							if split {
+								a.diffCell(c, s, file, r, i, true, half, !s.reviewOnly && s.reviewMode != workspace.StagedView, wrap, frame)
+								a.diffCell(c, s, file, r, i, false, half, !s.reviewOnly && s.reviewMode != workspace.StagedView, wrap, frame)
+							} else {
+								a.diffCell(c, s, file, r, i, r.New < 0, width, !s.reviewOnly && s.reviewMode != workspace.StagedView, wrap, frame)
 							}
 						})
-						a.reviewOrphanNotes(c, s, file)
+						a.inlineReviewNotes(c, s, file, r)
 					})
-					return
-				}
-				if r.Kind == "gap" {
-					ui.Column(c).Width(headerWidth).Children(func() {
-						ui.Button(c, fmt.Sprintf("Show %d unchanged lines", r.N)).OnClick(func() { s.reviewOpen[review.FoldKey(file.Input, r.Gap)] = true; a.buildReview(s) })
-						a.foldedReviewNotes(c, s, file, r)
-					})
-					return
-				}
-				if r.Kind != "line" {
-					ui.Text(c, r.Label).FontSize(11).TextColor(muted).Width(width)
-					return
-				}
-				ui.Column(c).Width(width).Children(func() {
-					if r.Changed && (i == 0 || rows[i-1].File != r.File || rows[i-1].Hunk != r.Hunk || !rows[i-1].Changed) {
-						a.hunkActions(c, s, file, r.Hunk)
-					}
-					ui.Row(c).Width(width).Height(lineHeight).Gap(16).Children(func() {
-						if split {
-							a.diffCell(c, s, file, r, i, true, half, !s.reviewOnly && s.reviewMode != workspace.StagedView)
-							a.diffCell(c, s, file, r, i, false, half, !s.reviewOnly && s.reviewMode != workspace.StagedView)
-						} else {
-							a.diffCell(c, s, file, r, i, r.New < 0, width, !s.reviewOnly && s.reviewMode != workspace.StagedView)
-						}
-					})
-					a.inlineReviewNotes(c, s, file, r)
-				})
-			}).Width(width).FillHeight().Focusable()
-			a.takeKeys(list, placeDiff)
+				}).Width(width).FillHeight().Focusable().Translate(s.reviewHorizontal.X, 0)
+				a.takeKeys(list, placeDiff)
+			})
 		})
 		if s.reviewList.Focused(c) {
 			for _, m := range []ui.Modifiers{0, ui.Shift} {
@@ -261,7 +331,7 @@ func stepReview(s *sessionView, dir int) {
 		}
 	}
 }
-func (a *application) diffCell(c *ui.Context, state *sessionView, file review.File, r review.Row, rowIndex int, old bool, width float32, navigate bool) {
+func (a *application) diffCell(c *ui.Context, state *sessionView, file review.File, r review.Row, rowIndex int, old bool, width float32, navigate, wrap bool, scroller ui.Element) {
 	font, size, height, weight, features := a.reviewStyle()
 	line, lines, peer := r.New, file.NewLines, r.Old
 	if old {
@@ -281,7 +351,11 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 			color = accent
 		}
 	}
-	ui.Row(c).Width(width).Height(height).Gap(6).Background(background).Clip().Children(func() {
+	cell := ui.Row(c).Width(width).MinHeight(height).Gap(6).AlignItems(ui.Start).Background(background).Clip()
+	if !wrap {
+		cell.Height(height)
+	}
+	cell.Children(func() {
 		if line < 0 || line >= len(lines) {
 			ui.Text(c, " ").Width(40)
 			return
@@ -292,7 +366,12 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 		if old {
 			side = "old"
 		}
-		pick := ui.ButtonBase(c.Key("review-select:" + side)).Width(14).Height(height).Label(fmt.Sprintf("Select review %s line %s:%d", side, file.Path, line+1)).Tooltip("Select row; Shift-click extends review range")
+		cell.Label(fmt.Sprintf("Diff %s cell %s:%d", side, file.Path, line+1))
+		selectionLabel := fmt.Sprintf("Select review %s line %s:%d", side, file.Path, line+1)
+		if file.Layer != "" {
+			selectionLabel += " [" + file.Layer + "]"
+		}
+		pick := ui.ButtonBase(c.Key("review-select:" + side)).Width(14).Height(height).Label(selectionLabel).Tooltip("Select row; Shift-click extends review range")
 		if on {
 			pick.Background(a.pal.Active)
 		}
@@ -358,18 +437,30 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 			}
 			spans = []ui.Span{{Text: text, Color: color}}
 		}
-		ui.RichText(c, spans...).Font(font).FontSize(size).FontWeight(weight).FontFeatures(features...).FixedLineHeight(height).SingleLine().Selectable().ContextMenu(func(m *ui.Menu) {
-			if m.Item("Add Review Comment").Chosen() {
-				lo, hi, ok := state.selectedReviewRange()
-				if !ok || rowIndex < lo || rowIndex > hi || !a.commentSelectedReview(state) {
-					a.commentReviewLine(state, file, r, old)
+		textArea := ui.Column(c).Width(max(float32(1), width-68)).Clip()
+		if !wrap {
+			textArea.ScrollWith(scroller)
+		}
+		textArea.Children(func() {
+			textView := ui.RichText(c, spans...).Font(font).FontSize(size).FontWeight(weight).FontFeatures(features...).FixedLineHeight(height).Selectable()
+			if wrap {
+				textView.Width(max(float32(1), width-68))
+			} else {
+				textView.SingleLine().Width(max(width-68, state.reviewTextWidth))
+			}
+			textView.ContextMenu(func(m *ui.Menu) {
+				if m.Item("Add Review Comment").Chosen() {
+					lo, hi, ok := state.selectedReviewRange()
+					if !ok || rowIndex < lo || rowIndex > hi || !a.commentSelectedReview(state) {
+						a.commentReviewLine(state, file, r, old)
+					}
 				}
-			}
-			if m.Item("Copy Code Excerpt").Disabled(!selected).Chosen() {
-				a.copyReviewExcerpt()
-			}
-			m.Separator()
-			m.EditItems()
+				if m.Item("Copy Code Excerpt").Disabled(!selected).Chosen() {
+					a.copyReviewExcerpt()
+				}
+				m.Separator()
+				m.EditItems()
+			})
 		})
 	})
 }

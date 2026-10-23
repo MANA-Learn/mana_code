@@ -102,7 +102,7 @@ func (a *application) showProject(root string) {
 	a.keepActiveProject()
 }
 
-func (a *application) railButton(c *ui.Context, key, label, initials, tip string, on bool, count int, click func()) ui.Element {
+func (a *application) railButton(c *ui.Context, key, label, initials, tip string, on bool, count int, logo ui.ImageSource, click func()) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Size(38, 38).Radius(9).AlignItems(ui.Center).Justify(ui.Center).Label(label).Tooltip(tip).OnClick(click)
 	if on {
 		b.Background(accent.Alpha(.2)).Border(1, accent)
@@ -110,7 +110,11 @@ func (a *application) railButton(c *ui.Context, key, label, initials, tip string
 		b.Background(a.pal.Panel)
 	}
 	b.Children(func() {
-		ui.Text(c, initials).FontSize(12).Bold().TextColor(ink)
+		if logo != nil {
+			ui.Image(c, logo).Size(24, 24).Label("Project icon " + tip)
+		} else {
+			ui.Text(c, initials).FontSize(12).Bold().TextColor(ink)
+		}
 		if count > 0 {
 			ui.Text(c, fmt.Sprint(min(count, 99))).FontSize(9).Bold().TextColor(amber).Absolute().Top(0).Right(2)
 		}
@@ -119,6 +123,7 @@ func (a *application) railButton(c *ui.Context, key, label, initials, tip string
 }
 
 func (a *application) projectRail(c *ui.Context) {
+	a.syncProjectLogos()
 	rail := ui.Column(c.Key("project-rail")).Width(projectRailWidth).Shrink(0).Background(panel).Padding(5).Gap(7).Label("Project tabs")
 	a.projectRailDrop(rail, "")
 	rail.Children(func() {
@@ -130,7 +135,7 @@ func (a *application) projectRail(c *ui.Context) {
 					if count > 0 {
 						label = fmt.Sprintf("● %s  (%d)", label, count)
 					}
-					tab := a.railButton(c, "project:"+root, label, projectInitials(filepath.Base(root)), root, a.project == root, count, func() { a.showProject(root) }).Drag(projectRailDrag{root})
+					tab := a.railButton(c, "project:"+root, label, projectInitials(filepath.Base(root)), root, a.project == root, count, a.projectLogo(root), func() { a.showProject(root) }).Label("Project tab " + label).Drag(projectRailDrag{root})
 					railDirty(tab, a.projectDirty(root))
 					a.projectRailDrop(tab, root)
 					if _, over := ui.DragOver[projectRailDrag](tab); over {
@@ -147,7 +152,7 @@ func (a *application) projectRail(c *ui.Context) {
 					if count > 0 {
 						label = fmt.Sprintf("● %s (%d)", label, count)
 					}
-					tab := a.railButton(c, "session:"+s.data.ID, label, projectInitials(s.data.Name), s.data.Name+"\n"+s.data.Dir, a.selected == s, count, func() { a.selectSession(s) })
+					tab := a.railButton(c, "session:"+s.data.ID, label, projectInitials(s.data.Name), s.data.Name+"\n"+s.data.Dir, a.selected == s, count, nil, func() { a.selectSession(s) })
 					railDirty(tab, a.dirtyRoot(s.data.Dir))
 				}
 			})
@@ -184,6 +189,10 @@ func (a *application) moveProject(root, before string) {
 func (a *application) keepProjectOrder() bool {
 	old := a.settings.ProjectOrder
 	a.settings.ProjectOrder = slices.Clone(a.projects)
+	if a.windows != nil {
+		a.settings.ProjectOrder = a.windows.projectOrder(a, old)
+		a.windows.rememberNativeFrames()
+	}
 	if err := a.settings.PersistState(); err != nil {
 		a.settings.ProjectOrder = old
 		a.reportError("Project order: " + err.Error())
@@ -202,17 +211,7 @@ func (a *application) restoreProjectOrder() {
 		if len(order) >= 64 {
 			break
 		}
-		if root == "" || len(root) > 4096 || strings.ContainsRune(root, 0) || !filepath.IsAbs(root) && !remote.Is(root) || slices.Contains(order, root) || slices.Contains(a.settings.ClosedProjects, root) {
-			continue
-		}
-		metadata := false
-		for _, part := range strings.Split(filepath.ToSlash(root), "/") {
-			if strings.EqualFold(part, ".git") {
-				metadata = true
-				break
-			}
-		}
-		if metadata {
+		if !validFrameRoot(root) || slices.Contains(order, root) || slices.Contains(a.settings.ClosedProjects, root) {
 			continue
 		}
 		if !slices.Contains(a.projects, root) {

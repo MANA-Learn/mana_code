@@ -15,7 +15,10 @@ import (
 )
 
 type imageTab struct {
+	preview        *previewOpen
+	previewColumn  *fileColumn
 	path           string
+	readRoot       string // Explicit local-file grant; empty uses workspace root.
 	view           imageview.View
 	image          *imageview.Image
 	err            string
@@ -27,10 +30,54 @@ type imageTab struct {
 }
 
 func (a *application) selectImage(f *fileWorkspace, v *imageTab) {
+	if f.closed || !slices.Contains(f.images, v) {
+		return
+	}
+	col, _ := f.locateMixedTab(columnTab{image: v})
+	if col == nil {
+		col = a.imageOpenColumn(f)
+		col.images = append(col.images, v)
+		col.insertAfterActive(columnTab{image: v})
+	}
+	col.selectTab(columnTab{image: v})
+	a.activateColumn(f, col, true)
 	f.activeImage = v
 	f.imageClock++
 	v.used, v.focus = f.imageClock, true
 	a.scheduleFileLayout(f)
+}
+
+func (a *application) imageOpenColumn(f *fileWorkspace) *fileColumn {
+	if col := a.fileOpenColumn(f); col != nil {
+		return col
+	}
+	f.nextColumn++
+	col := &fileColumn{id: f.nextColumn, weight: 1, tabs: slices.Clone(f.docs), active: f.active}
+	f.columns = append(f.columns, col)
+	f.column, f.fileColumn = 0, col
+	return col
+}
+
+// The upstream splitRight picture branch shares the decoded source, but fits
+// a fresh viewer; copying View would also copy its live UI handle and gestures.
+func (a *application) splitImageRight(f *fileWorkspace, v *imageTab) {
+	if f == nil || f.closed || a.busy || len(f.columns) >= 8 {
+		return
+	}
+	from := f.currentColumn()
+	if from == nil {
+		return
+	}
+	copy := &imageTab{path: v.path, readRoot: v.readRoot, image: v.image, err: v.err}
+	if copy.image != nil {
+		copy.view.Set(copy.image.Bitmap, copy.image.Width, copy.image.Height)
+	}
+	f.images = append(f.images, copy)
+	f.nextColumn++
+	from.weight /= 2
+	col := &fileColumn{id: f.nextColumn, weight: from.weight, images: []*imageTab{copy}, image: copy}
+	f.columns = slices.Insert(f.columns, f.column+1, col)
+	a.selectImage(f, copy)
 }
 
 // Keep inactive tabs, but bound their decoded CPU bitmap cache per workspace.
@@ -45,7 +92,14 @@ func trimImageCache(f *fileWorkspace) {
 	for bytes > 128<<20 {
 		var oldest *imageTab
 		for _, v := range f.images {
-			if v != f.activeImage && v.image != nil && (oldest == nil || v.used < oldest.used) {
+			visible := false
+			for _, col := range f.columns {
+				if col.image == v {
+					visible = true
+					break
+				}
+			}
+			if !visible && v != f.activeImage && v.image != nil && (oldest == nil || v.used < oldest.used) {
 				oldest = v
 			}
 		}
@@ -59,7 +113,7 @@ func trimImageCache(f *fileWorkspace) {
 }
 
 func (a *application) activeImage() *imageTab {
-	if a.scmVisible || a.settingsOpen || a.keys != nil && a.keys.open || a.tabTerminal || a.selected != nil && !a.showFiles {
+	if a.scmReviewVisible() || a.settingsOpen || a.keys != nil && a.keys.open || a.tabTerminal || a.selected != nil && !a.showFiles {
 		return nil
 	}
 	if f := a.fileSpace(); f != nil {
@@ -80,17 +134,39 @@ func (a *application) activeTabPath() (*fileWorkspace, string) {
 }
 
 func (a *application) openImage(f *fileWorkspace, path string) {
+	a.openImageRoot(f, path, "")
+}
+
+func (a *application) openImageRoot(f *fileWorkspace, path, readRoot string, previews ...*previewOpen) {
 	a.closePreferences()
 	a.scmVisible, a.showFiles, a.tabTerminal = false, true, false
-	for _, v := range f.images {
+	col := a.imageOpenColumn(f)
+	var request *previewOpen
+	if len(previews) > 0 {
+		request = previews[0]
+	} else {
+		col.previewPending = nil
+	}
+	for _, v := range col.images {
 		if v.path == path {
+			if v.preview == nil && col.previewPending == request {
+				col.previewPending = nil
+			}
+			if request == nil || request.keep {
+				a.keepPreviewTab(f, col, columnTab{image: v})
+			}
+			if readRoot != "" {
+				v.readRoot = readRoot
+			}
 			a.selectImage(f, v)
 			a.loadImage(f, v)
 			return
 		}
 	}
-	v := &imageTab{path: path}
+	v := &imageTab{path: path, readRoot: readRoot, preview: request, previewColumn: col}
 	f.images = append(f.images, v)
+	col.images = append(col.images, v)
+	col.insertAfterActive(columnTab{image: v})
 	a.selectImage(f, v)
 	a.loadImage(f, v)
 }
@@ -112,8 +188,17 @@ func (a *application) loadImage(f *fileWorkspace, v *imageTab) {
 	f.imageLoads++
 	v.generation++
 	gen, path, root := v.generation, v.path, f.root
+	readRoot := v.readRoot
 	go func() {
-		img, e := imageview.Load(root, path)
+		var img *imageview.Image
+		var e error
+		if readRoot != "" {
+			root = readRoot
+			e = validateLocalFile(path)
+		}
+		if e == nil {
+			img, e = imageview.Load(root, path)
+		}
 		a.post(func() {
 			f.imageLoads--
 			defer func() {
@@ -130,6 +215,28 @@ func (a *application) loadImage(f *fileWorkspace, v *imageTab) {
 				return
 			}
 			v.loading = false
+			if request := v.preview; request != nil {
+				col := v.previewColumn
+				v.preview, v.previewColumn = nil, nil
+				keepTree := a.fileSpace() == f && a.previewListFocused() && !request.keep
+				if col.previewPending != request || e != nil {
+					if col.previewPending == request {
+						col.previewPending = nil
+					}
+					a.closeImage(f, v)
+					if e != nil {
+						a.reportError("Image: " + e.Error())
+					}
+					if keepTree {
+						a.keepExplorerFocus(f)
+					}
+					return
+				}
+				a.finishPreviewOpen(f, col, columnTab{image: v}, request)
+				if keepTree {
+					a.keepExplorerFocus(f)
+				}
+			}
 			if e != nil {
 				v.err = e.Error()
 				a.reportError("Image: " + e.Error())
@@ -156,17 +263,37 @@ func (a *application) closeImage(f *fileWorkspace, v *imageTab) {
 	v.loading, v.again = false, false
 	v.pending = false
 	f.images = slices.DeleteFunc(f.images, func(candidate *imageTab) bool { return candidate == v })
-	f.tree.Unwatch(v.path)
-	if f.activeImage == v {
-		f.activeImage = nil
-		if len(f.images) > 0 {
-			a.selectImage(f, f.images[len(f.images)-1])
-		} else if col := f.currentColumn(); col != nil && col.terminalActive && col.terminal != nil {
-			a.activateColumn(f, col, true)
-		} else if f.active != nil {
-			f.active.Focus()
-		}
+	if !slices.ContainsFunc(f.images, func(other *imageTab) bool { return other.path == v.path }) {
+		f.tree.Unwatch(v.path)
 	}
+	previous := f.currentColumn()
+	for _, col := range slices.Clone(f.columns) {
+		if col.transient.image == v {
+			col.transient = columnTab{}
+		}
+		at := slices.Index(col.orderedTabs(), columnTab{image: v})
+		if at < 0 {
+			continue
+		}
+		col.images = slices.DeleteFunc(col.images, func(other *imageTab) bool { return other == v })
+		if col.image == v {
+			col.image = nil
+			tabs := col.orderedTabs()
+			if len(tabs) > 0 {
+				col.selectTab(tabs[min(at, len(tabs)-1)])
+			}
+		}
+		f.pruneDiffColumn(col)
+	}
+	if slices.Contains(f.columns, previous) {
+		a.activateColumn(f, previous, f.activeImage == v)
+	} else if len(f.columns) > 0 {
+		a.activateColumn(f, f.currentColumn(), true)
+	} else {
+		f.activeImage = nil
+	}
+	v.image = nil
+	v.view.ReleaseBitmap()
 }
 
 func (a *application) imageTabs(c *ui.Context, f *fileWorkspace) {
@@ -186,6 +313,9 @@ func (a *application) imageView(c *ui.Context, f *fileWorkspace, v *imageTab) {
 	}
 	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 		label := f.tree.Rel(v.path)
+		if v.readRoot != "" && layoutRelative(f.root, v.path) == "" {
+			label = v.path
+		}
 		if v.image != nil {
 			label = fmt.Sprintf("%s · %d × %d · %d bytes", label, v.image.Width, v.image.Height, v.image.Bytes)
 		}
@@ -213,6 +343,9 @@ func (a *application) imageView(c *ui.Context, f *fileWorkspace, v *imageTab) {
 		v.focus = false
 	}
 	if pane.Focused() {
+		if col := f.currentColumn(); col != nil && col.image == v {
+			f.columnFocus = false
+		}
 		a.keys.focus = placeViewer
 	}
 	if len(a.keys.mapping.Bindings) > 0 {

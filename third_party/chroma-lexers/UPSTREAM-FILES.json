@@ -1,0 +1,1485 @@
+[
+  {
+    "path": "lexers/caddyfile.go",
+    "sha256": "226ACDA89894832925389BF9958438F2D1D68C456A09AF6A5B6DB0BDA4AC4D7A"
+  },
+  {
+    "path": "lexers/cl.go",
+    "sha256": "1CEFDC0031976772F58F5C6AD650700A9B9FF2CB768A88FC03072B3218C358D8"
+  },
+  {
+    "path": "lexers/dns.go",
+    "sha256": "6DB7DE8E422952C6B268EED42F5D21A91F1E8366AA568205DE3811BC525021D8"
+  },
+  {
+    "path": "lexers/emacs.go",
+    "sha256": "663970DE5C101CEE81343F8C6FACAB976A12A83BF1808087EA2AF5F93741504D"
+  },
+  {
+    "path": "lexers/erb.go",
+    "sha256": "E9B437E28080D9D361F647D3C76ADB863351BE53E63A83B8B7BBC0815E6DF984"
+  },
+  {
+    "path": "lexers/gemtext.go",
+    "sha256": "DAD77ECCFBDB275C8FD17FF8B3DA9650927C375FFD372A57DD478E1DCC9E8853"
+  },
+  {
+    "path": "lexers/genshi.go",
+    "sha256": "502EB37AF67C905B624CE47A496212075838BA5003E027D35B8E7D49CFC47B05"
+  },
+  {
+    "path": "lexers/go.go",
+    "sha256": "3FBDA9ADC1172A91E5080E52D96695BC9265B8E0106AA7FBCC08AACB52831263"
+  },
+  {
+    "path": "lexers/haxe.go",
+    "sha256": "E454E78A55194F8D233F0B6AEB0CE7851F7F74D37ABC1BA40D247A1B86C67A4D"
+  },
+  {
+    "path": "lexers/html.go",
+    "sha256": "7CBF684A76AE7A88B4EFA27CA0F6734928777D0F384F480920661C1026496D37"
+  },
+  {
+    "path": "lexers/http.go",
+    "sha256": "2B1FF4E42A982B7172C9FE6CD75B26126202DA245EF110EEBB4284A965651CFA"
+  },
+  {
+    "path": "lexers/lexers.go",
+    "sha256": "C77FE8CCF12A296451235E9F1E78ADFCF2432268D31AD2B25C80BD1C05B4BF9E"
+  },
+  {
+    "path": "lexers/markdown.go",
+    "sha256": "295B0E1D59D47F944E0E5625AA8E1628660A41E5C1384C6E03433217CE6CB58E"
+  },
+  {
+    "path": "lexers/markless.go",
+    "sha256": "5E111D01485889E60204E21397B410EBDA6E663C72609264D645405D6862AE65"
+  },
+  {
+    "path": "lexers/mysql.go",
+    "sha256": "39A6757DAAA7482B7C16FDCB445B4AB01D9031F03C454513401E740F0F339C27"
+  },
+  {
+    "path": "lexers/php.go",
+    "sha256": "E0D1B5EE7867BB0436C5D6CE2830FF67D4918EE281732FB932D4936BB202F948"
+  },
+  {
+    "path": "lexers/raku.go",
+    "sha256": "BC045BD6A33892EFA038BFACAAAA0049684356464A4FB9ADDE6894EB806DE7A5"
+  },
+  {
+    "path": "lexers/rst.go",
+    "sha256": "30CB6DDE5478A2C102EA8AFE976A53FA161274480414DA900D992E23E70A8A1A"
+  },
+  {
+    "path": "lexers/svelte.go",
+    "sha256": "7D38463DC1D6A18A4B968171C8463229CE808FE1F011FCAAA68A172EA2E96B09"
+  },
+  {
+    "path": "lexers/typoscript.go",
+    "sha256": "9F3EB28628EF22967C9EA90DD69B37C3D128C9E1BF856C1A7E8A05DAF7749291"
+  },
+  {
+    "path": "lexers/yaml_jinja.go",
+    "sha256": "BC78FF9F1AB613309EF0D228A3546DCF299A1C12032F4CA6978CAC6AE0EE86AF"
+  },
+  {
+    "path": "lexers/zed.go",
+    "sha256": "93532636656673D6F766E8B5F0830246DA93F219B5D4BD4EB10AB971026F2BA0"
+  },
+  {
+    "path": "lexers/embedded/abap.xml",
+    "bytes": 9503,
+    "sha256": "7CD0608DC9E559073B732420D6B17120E734E620CEDCB4960947AD391A0C3258"
+  },
+  {
+    "path": "lexers/embedded/abnf.xml",
+    "bytes": 1814,
+    "sha256": "4F862A6E723F21FE77A2E79644BFFB70E0E9AB821461923A85CF1B21EB68C441"
+  },
+  {
+    "path": "lexers/embedded/actionscript_3.xml",
+    "bytes": 5413,
+    "sha256": "F1990501A6E46BC571ACE3047622F824B1DA437265D1720D38A15268F46DFC43"
+  },
+  {
+    "path": "lexers/embedded/actionscript.xml",
+    "bytes": 4980,
+    "sha256": "C0FDF80047FD06445EF586FBE8051E30C63C9E93681E55605DCCC9DA6A952B1F"
+  },
+  {
+    "path": "lexers/embedded/ada.xml",
+    "bytes": 9479,
+    "sha256": "99CF3E40980C47A64ECA3716CE9CFA9B05FD5AB15E3FDAD154074577B413F5C9"
+  },
+  {
+    "path": "lexers/embedded/agda.xml",
+    "bytes": 6570,
+    "sha256": "E66E56F830DBA276A23F47E55903E11ADC88679B4DF635DE9B676ED1E14DCABC"
+  },
+  {
+    "path": "lexers/embedded/al.xml",
+    "bytes": 4546,
+    "sha256": "01162EC071CD58C1AA6157C4E80E49C624BC7EE1D6CD4CF9F3312FF063BD56D1"
+  },
+  {
+    "path": "lexers/embedded/alloy.xml",
+    "bytes": 3467,
+    "sha256": "575A29E8757C631B8CDA6B4881DB79489BCF0DA92B75948C0F8462023D597DF0"
+  },
+  {
+    "path": "lexers/embedded/ampl.xml",
+    "bytes": 3597,
+    "sha256": "14363E82234412CCFDFE5EB4000590C9EC9E28F0CFDF1286A0B36A26BD3582D9"
+  },
+  {
+    "path": "lexers/embedded/angular2.xml",
+    "bytes": 3292,
+    "sha256": "2F4EBC75908A998027DF53DB91AB84E91B355FF2582EC5E737EAF2A4CB88F7C6"
+  },
+  {
+    "path": "lexers/embedded/antlr.xml",
+    "bytes": 9365,
+    "sha256": "3F241EDD3DAA7A6E4B52B4FE3345E71A71869159F02D9E43241E9389E2743833"
+  },
+  {
+    "path": "lexers/embedded/apacheconf.xml",
+    "bytes": 2132,
+    "sha256": "E53F9BCD5250FE2721200B6C9916320F0013DB09B190A0AD1033ACEDFC6F21AD"
+  },
+  {
+    "path": "lexers/embedded/apl.xml",
+    "bytes": 1963,
+    "sha256": "0A0C5D311C50ACEE3B3675CBE60C75D6E177A56556A80D2D9FF1A6BA64696AC7"
+  },
+  {
+    "path": "lexers/embedded/applescript.xml",
+    "bytes": 13906,
+    "sha256": "661F43DE005C9B55D4D1B371C78EF4C0C5456E38FE7C4158B6E9966A226B59F8"
+  },
+  {
+    "path": "lexers/embedded/arangodb_aql.xml",
+    "bytes": 7787,
+    "sha256": "A5A2390893AD4A8CD363036107FCAB907228D8760EF9380A14EC06880E839F73"
+  },
+  {
+    "path": "lexers/embedded/arduino.xml",
+    "bytes": 15657,
+    "sha256": "3415E3D5F82D5BFC9345EE7FF5229C3EF219EA23674B1D0DE7E47FF4F8BC2ECC"
+  },
+  {
+    "path": "lexers/embedded/armasm.xml",
+    "bytes": 3419,
+    "sha256": "BE6D7E046DB60A08E74E81F18EE8E322EF7C5853F8E2C9FB43223A2C5BAEF878"
+  },
+  {
+    "path": "lexers/embedded/arturo.xml",
+    "bytes": 9184,
+    "sha256": "035DBC6E404262393527A90F78EEA9BE516D6359669EC3A3DF73FC38F89AFB23"
+  },
+  {
+    "path": "lexers/embedded/atl.xml",
+    "bytes": 4851,
+    "sha256": "A99E6A1DF9C9C33768196D518B8687A648CDA85642E372CC3F122DCA4A321135"
+  },
+  {
+    "path": "lexers/embedded/autohotkey.xml",
+    "bytes": 9220,
+    "sha256": "01BC7616122DA2A093216F573ED1B4EABC195EE71286391C1BB145AAB62B8E1D"
+  },
+  {
+    "path": "lexers/embedded/autoit.xml",
+    "bytes": 9819,
+    "sha256": "D0CFC170C8532F4CC8A7731AE52BFF6CE75F5C18CE9CB610A2CA12C89012755F"
+  },
+  {
+    "path": "lexers/embedded/awk.xml",
+    "bytes": 3239,
+    "sha256": "A1A36E5592D552F1D6C5E06221A7750DF054569A436C4B9CF2A8CB817E7A6E96"
+  },
+  {
+    "path": "lexers/embedded/ballerina.xml",
+    "bytes": 3375,
+    "sha256": "D78F3087F164EBFF63C91B40E81B9874769C7B77A3D23CD5F0E367A5A5E07D67"
+  },
+  {
+    "path": "lexers/embedded/bash_session.xml",
+    "bytes": 635,
+    "sha256": "91C0BC4E25D3BA7BE42045DC2D9BA8675C5EDF4F36BC72CBE4CCC2F0254CD68C"
+  },
+  {
+    "path": "lexers/embedded/bash.xml",
+    "bytes": 6417,
+    "sha256": "1C6A428F37ADE5ADDDBB7A30E0F2C3699039168527B59E6136018F618EE806D0"
+  },
+  {
+    "path": "lexers/embedded/batchfile.xml",
+    "bytes": 33206,
+    "sha256": "1D0921F5DF891CA9E9F3145852CAF7A88503730B3EECAF3DF42AE83BC4E805EA"
+  },
+  {
+    "path": "lexers/embedded/beef.xml",
+    "bytes": 4101,
+    "sha256": "F890751A9FBB4F0C2A8102B48696896C873E6CF2A3C040458E6F7816650A5713"
+  },
+  {
+    "path": "lexers/embedded/bibtex.xml",
+    "bytes": 4060,
+    "sha256": "DB710375B6471DC538DF790FC22F0029DF740E084873CC2234662389B5A22617"
+  },
+  {
+    "path": "lexers/embedded/bicep.xml",
+    "bytes": 2372,
+    "sha256": "DDC94F4B8B8B79F11B7F168931FBA02B5FEC6525F012B71AE8EAFD08C61138B7"
+  },
+  {
+    "path": "lexers/embedded/blitzbasic.xml",
+    "bytes": 4641,
+    "sha256": "56ECC6893757C48826BEFA43BFF716F068E61B5E29F2599A79DE310261EC30A2"
+  },
+  {
+    "path": "lexers/embedded/bnf.xml",
+    "bytes": 645,
+    "sha256": "89B1BC5A958743B986DD307DB03F81D2FCC3F4BAD9509EE1B170021A83B99112"
+  },
+  {
+    "path": "lexers/embedded/bqn.xml",
+    "bytes": 2589,
+    "sha256": "DCF1B741D3693C1A531F55394EFDD626BBCD8E9C4756B8DC14A162721E1C2DD1"
+  },
+  {
+    "path": "lexers/embedded/brainfuck.xml",
+    "bytes": 1170,
+    "sha256": "1BB397143658A77059C0937A1A349DDF748E31E2973D49CB1575BEEDB1B75A47"
+  },
+  {
+    "path": "lexers/embedded/c.xml",
+    "bytes": 8020,
+    "sha256": "0EE4D36F7C4AA046E9214D389517E4BAF349BF213DB22A27D2EDD8CBEDD1ECA9"
+  },
+  {
+    "path": "lexers/embedded/c#.xml",
+    "bytes": 4060,
+    "sha256": "1183E04B14AA795C881765F5F73B6B1BA866B460F16F50879F76BEF922E16DCE"
+  },
+  {
+    "path": "lexers/embedded/c++.xml",
+    "bytes": 10683,
+    "sha256": "F3FA8B3F2EE65D2DD033F71A3ED736D8551EECD444FFD840752415FA97C589AF"
+  },
+  {
+    "path": "lexers/embedded/c3.xml",
+    "bytes": 19038,
+    "sha256": "6E1A7C15DBC57C404BDA041CC7D8EEAA379C25D76C61D6CC1CE7042197AA538B"
+  },
+  {
+    "path": "lexers/embedded/cap_n_proto.xml",
+    "bytes": 2969,
+    "sha256": "9D02C0E8981B60AF0E5715DF9DA8A093C04FC73D6236BA4B147D54C95B23EDB0"
+  },
+  {
+    "path": "lexers/embedded/cassandra_cql.xml",
+    "bytes": 5033,
+    "sha256": "35CF6A284F9DDFC4943A43F40EE687649E930E1F9F73C376AA6234D561EDD574"
+  },
+  {
+    "path": "lexers/embedded/ceylon.xml",
+    "bytes": 4851,
+    "sha256": "6757C631B96522C9AB5811096AA2A8E7F6FC779F46DAFFBBCB8C562BBC92652E"
+  },
+  {
+    "path": "lexers/embedded/cfengine3.xml",
+    "bytes": 5409,
+    "sha256": "2E4B09B08AF6F123E090BBC19FC3BE16B2D76DC077DEEAE20142D0B581231D41"
+  },
+  {
+    "path": "lexers/embedded/cfstatement.xml",
+    "bytes": 2783,
+    "sha256": "48E7E7C409072D1DF28E7F8E2575D2A4E286483685C20364AF061E1EFC247E23"
+  },
+  {
+    "path": "lexers/embedded/chaiscript.xml",
+    "bytes": 3904,
+    "sha256": "0660382CF4CBAD086945AB078558BB61155ADA794C885E1A118A92EE8F061013"
+  },
+  {
+    "path": "lexers/embedded/chapel.xml",
+    "bytes": 4977,
+    "sha256": "7517EA42ACD9F1D72D9B63C8C24164AF317B266B631351E2B40B4F3D6E5BF201"
+  },
+  {
+    "path": "lexers/embedded/cheetah.xml",
+    "bytes": 1776,
+    "sha256": "B95FA9B1B98CCA881A8018D831DE4B0FC42EC0692995DFE3D66A5DA8DF25DAC9"
+  },
+  {
+    "path": "lexers/embedded/clojure.xml",
+    "bytes": 4541,
+    "sha256": "0BB3D04721AF61C7FB96A6C8FC6FA573A729C783220AAC1398DB034AA399C20D"
+  },
+  {
+    "path": "lexers/embedded/cmake.xml",
+    "bytes": 2325,
+    "sha256": "89C41B7C480846F30EE04FA6B81ED458270650524F44B7D7F989719E0E2D68C6"
+  },
+  {
+    "path": "lexers/embedded/cobol.xml",
+    "bytes": 7719,
+    "sha256": "B6F9ADAA5036BEB897AE7A0BD576AA7B1EF9768CCD585B190C82CD217408453D"
+  },
+  {
+    "path": "lexers/embedded/coffeescript.xml",
+    "bytes": 6446,
+    "sha256": "C47DE504F40ECC78BB3BA5150FB89FE426E8DF610A2209FA865DA601FB54E0DF"
+  },
+  {
+    "path": "lexers/embedded/common_lisp.xml",
+    "bytes": 6046,
+    "sha256": "4F4685C822C6E79E9E19BF236D5F1D64955090D8BDEB31F36CECCC74C29FCF69"
+  },
+  {
+    "path": "lexers/embedded/coq.xml",
+    "bytes": 5322,
+    "sha256": "3A168A1CE91DA296CF7BD690FC0896B41610F20C5096749EE1314C2A6DC9A2F5"
+  },
+  {
+    "path": "lexers/embedded/core.xml",
+    "bytes": 2399,
+    "sha256": "A005BED919F6932EFD70EF9D3342EC48C598266BF906893FD8927E3F066259EA"
+  },
+  {
+    "path": "lexers/embedded/crystal.xml",
+    "bytes": 23763,
+    "sha256": "CE62936347FE373F2D2ECB38D58C0A82C0775966ED1B1320303CB37474460A30"
+  },
+  {
+    "path": "lexers/embedded/css.xml",
+    "bytes": 28035,
+    "sha256": "47FB28BCDE4BFBC8F240412A43B2A967DA74F7277BCDA4DB72440A8E85B2A9F9"
+  },
+  {
+    "path": "lexers/embedded/csv.xml",
+    "bytes": 1663,
+    "sha256": "40A4DC94C52C88E747DDD1D0ED7FF21A34422F8592E3D7D8EDE82E98EB35C292"
+  },
+  {
+    "path": "lexers/embedded/cue.xml",
+    "bytes": 2529,
+    "sha256": "DA4158051F3DD4A796119325D1E71A2800778045AC30A3998EC117DF8E82A54A"
+  },
+  {
+    "path": "lexers/embedded/cython.xml",
+    "bytes": 11727,
+    "sha256": "511927B0FB7273CC1BFA68DA6A65AEEEE524B573544FE47FAF8B0FD0C1E1EB55"
+  },
+  {
+    "path": "lexers/embedded/d.xml",
+    "bytes": 4931,
+    "sha256": "735864FEEACB9F2F503BDAC1759CD7126AE1E407167AE5C37F6E1A9962680FA2"
+  },
+  {
+    "path": "lexers/embedded/dart.xml",
+    "bytes": 6408,
+    "sha256": "A55255CC32BB615088F48A4525457D9A2818C3B9B897B123D39B943CDAAD09AA"
+  },
+  {
+    "path": "lexers/embedded/dax.xml",
+    "bytes": 5303,
+    "sha256": "D6B1E496DC5B2109E9CC2EC626FA58F4EFE6E80C5CDFD38070C4C3C64C134794"
+  },
+  {
+    "path": "lexers/embedded/desktop_entry.xml",
+    "bytes": 909,
+    "sha256": "CF29E921A43356EB0974C7FD55E6E48C40892B659423FDBBDADAA2769CD7C12B"
+  },
+  {
+    "path": "lexers/embedded/devicetree.xml",
+    "bytes": 6804,
+    "sha256": "3D039FC73A5DF48940915DD68383030D42DCDE0DC4509FACF9B3F2360F59383F"
+  },
+  {
+    "path": "lexers/embedded/diff.xml",
+    "bytes": 1360,
+    "sha256": "7CAF94743DD4DCEE50EB310306F045BE3695833D4F210EC7B48771652D889DAC"
+  },
+  {
+    "path": "lexers/embedded/django_jinja.xml",
+    "bytes": 4633,
+    "sha256": "D744F56AC9C899DD5E83941A242BE755033AD69261349E4AF21FC7D2A89FB9CE"
+  },
+  {
+    "path": "lexers/embedded/dns.xml",
+    "bytes": 2519,
+    "sha256": "B355529CF3474218249B9EA61FA690CEDD802671BEBB2AD4DF3C160749A31C83"
+  },
+  {
+    "path": "lexers/embedded/docker.xml",
+    "bytes": 2120,
+    "sha256": "021C8B1517C351285792ABD82D9EE37AF2BC82145CEA46E1E1F1B5D59FB3B620"
+  },
+  {
+    "path": "lexers/embedded/dtd.xml",
+    "bytes": 4522,
+    "sha256": "39283B901E197247DEF96F23E292D31B5FFCF4FC448B9316F1F6B7E61081D082"
+  },
+  {
+    "path": "lexers/embedded/dylan.xml",
+    "bytes": 5325,
+    "sha256": "95A0F7F6EBC9DAFB1D674A21FDCFEDFAC7C7405733A256928621578A2C6B1C65"
+  },
+  {
+    "path": "lexers/embedded/ebnf.xml",
+    "bytes": 2193,
+    "sha256": "9110BB02882638C5AFEDFCBA8E30B47748C53FFC4F13302D1FF26ABC1371AE19"
+  },
+  {
+    "path": "lexers/embedded/elixir.xml",
+    "bytes": 21891,
+    "sha256": "ECB8B948F93DFC65AB68C1B4BC07B34A7B3C60BF79C6028B2593326E486C7F47"
+  },
+  {
+    "path": "lexers/embedded/elm.xml",
+    "bytes": 3495,
+    "sha256": "1670145262DD6ACCE4940952903A64C9A5639FFCE179FD2D6093C6C3857ED214"
+  },
+  {
+    "path": "lexers/embedded/emacslisp.xml",
+    "bytes": 4321,
+    "sha256": "EAF16E67731D162E86E7918CB6A44DEA14C2665D23321913747A03993ED0CFC8"
+  },
+  {
+    "path": "lexers/embedded/erb.xml",
+    "bytes": 939,
+    "sha256": "4A6C1F19B99FBEBA03BC8B1450BCDD657A5243085C93B2A80A7BCE83C04F9EA8"
+  },
+  {
+    "path": "lexers/embedded/erlang.xml",
+    "bytes": 6614,
+    "sha256": "2012AEF14843DBE3ADF51C5967E3765AF7A32AC73336340F128B8EF346F2D398"
+  },
+  {
+    "path": "lexers/embedded/factor.xml",
+    "bytes": 19592,
+    "sha256": "6037D8D164421904867C3223794834B0DEA54CDA6DD6488828CE32B9D8A47D3C"
+  },
+  {
+    "path": "lexers/embedded/fennel.xml",
+    "bytes": 4059,
+    "sha256": "18A8D41D2764AFF4D842037389499AE324894AA04A7CCC579919614F85434A3A"
+  },
+  {
+    "path": "lexers/embedded/fish.xml",
+    "bytes": 5425,
+    "sha256": "D1A49EDADE83139145BC0B4400F65D54EE15ED2316B81947FC8D061BF4F326AB"
+  },
+  {
+    "path": "lexers/embedded/forth.xml",
+    "bytes": 5043,
+    "sha256": "21E51695F4665EA52C03D8FA30D59932DAE1765C6660DD69137765852D31BF66"
+  },
+  {
+    "path": "lexers/embedded/fortran.xml",
+    "bytes": 6609,
+    "sha256": "3B575387CF4B330590BB55CEB0B3BB5C0F5BD4CC86148B382982A81C4942E20A"
+  },
+  {
+    "path": "lexers/embedded/fortranfixed.xml",
+    "bytes": 1812,
+    "sha256": "1800B36D72B2BF85E4C94697F5C96CD24C36A7DC87F8D671EBDFEE690C8C1E3B"
+  },
+  {
+    "path": "lexers/embedded/fsharp.xml",
+    "bytes": 7975,
+    "sha256": "0BC9680382EA2C48F18FD0BF70D05F6B2527BA69E95E861287A04F6F89B6AE98"
+  },
+  {
+    "path": "lexers/embedded/gas.xml",
+    "bytes": 4525,
+    "sha256": "8DBC633E6DCC54C1AE5F5CE2F581F60A48069EE401639A42F2B7A511D23EDB35"
+  },
+  {
+    "path": "lexers/embedded/gdscript.xml",
+    "bytes": 25076,
+    "sha256": "D64E72495B705AB4D40506F38C982795AC196C356A1589E31AF3229AA3BB33EF"
+  },
+  {
+    "path": "lexers/embedded/gdscript3.xml",
+    "bytes": 13441,
+    "sha256": "A4EE9A3E9E603BA01B0C4AFCC27784A2C14AD7563030608C73E6AB84381BDA2B"
+  },
+  {
+    "path": "lexers/embedded/gemfile_lock.xml",
+    "bytes": 2253,
+    "sha256": "7EFD9DEC17EF002CFCB77C5C010974A841435DCFD12E1312D23520513EA54DF0"
+  },
+  {
+    "path": "lexers/embedded/gettext.xml",
+    "bytes": 1258,
+    "sha256": "0F1C67F1D9AD14CAF5C11FF281A9BC7AB9543EF934D1C34E9CA62DBCFF19890F"
+  },
+  {
+    "path": "lexers/embedded/gherkin.xml",
+    "bytes": 16836,
+    "sha256": "FE575A082BD0893047565E39D19D6A2747345CC047989B4CF0CC5D4E25751387"
+  },
+  {
+    "path": "lexers/embedded/gleam.xml",
+    "bytes": 2960,
+    "sha256": "B0EA59A76031ED2CC637D5A885FA4FC995C27A994E3FD2258FAE61B9C374DDB1"
+  },
+  {
+    "path": "lexers/embedded/glsl.xml",
+    "bytes": 2506,
+    "sha256": "521CC5F2ED5484F5C97931F14660503A776A57025C4035F4A3361212D5590588"
+  },
+  {
+    "path": "lexers/embedded/gnuplot.xml",
+    "bytes": 14241,
+    "sha256": "47EBBC5B461A331F759BFE11C2B5E08C7B43CD83C0BD151443711DC9A9FF8EED"
+  },
+  {
+    "path": "lexers/embedded/go_template.xml",
+    "bytes": 3442,
+    "sha256": "2ECDDB065BB482682B8F60A12C39595108915A2F8B387D5ABC6710D22E86F46A"
+  },
+  {
+    "path": "lexers/embedded/graphql.xml",
+    "bytes": 3002,
+    "sha256": "F0F976518F574925AA65129D2B0120B11565EC07ECEF4E8D78F36713F9F8E4E4"
+  },
+  {
+    "path": "lexers/embedded/groff.xml",
+    "bytes": 2243,
+    "sha256": "3F10239FAC7F91A594568C1C7CEBD453EE7AE7391C90045E1C907A43C8ABA47F"
+  },
+  {
+    "path": "lexers/embedded/groovy.xml",
+    "bytes": 4243,
+    "sha256": "FF9A514D3E4209A74ABF3DFDC93DC8002483F5C8EE4F4D5E7A66BE2380E0069B"
+  },
+  {
+    "path": "lexers/embedded/handlebars.xml",
+    "bytes": 4001,
+    "sha256": "E13A0FE5B381B35548A81AC7E9587D1CD66219D1E1E1D47CC2C5999CA7FBE2BE"
+  },
+  {
+    "path": "lexers/embedded/hare.xml",
+    "bytes": 3377,
+    "sha256": "5E54262C01CD8B34388317989FC6B57E891AC3F50068B2FA99FE8F9E6CB44583"
+  },
+  {
+    "path": "lexers/embedded/haskell.xml",
+    "bytes": 8236,
+    "sha256": "FE74B2B021531FAE7CB73848BDC8C0FD6E2538C1E8D8608B57EE912FB3AB5814"
+  },
+  {
+    "path": "lexers/embedded/hcl.xml",
+    "bytes": 3511,
+    "sha256": "2BB6B1F2638DA94F2AD4EEA56CB7057CAB60661F57E80CB8CCBE106C50A6DD9B"
+  },
+  {
+    "path": "lexers/embedded/hexdump.xml",
+    "bytes": 5180,
+    "sha256": "88B9A4343F1E706242783553E8F092AD021AC2F3C4A345CB525CE758D96AFC12"
+  },
+  {
+    "path": "lexers/embedded/hlb.xml",
+    "bytes": 4056,
+    "sha256": "831A0CED8754035C836F37D965F264503592AE9D77B31C6DEB9C30369601FB8B"
+  },
+  {
+    "path": "lexers/embedded/hlsl.xml",
+    "bytes": 7439,
+    "sha256": "F99D97A629F2D53935AB0F1847A0641A5F9AD230F5EE56453003F101A7729867"
+  },
+  {
+    "path": "lexers/embedded/holyc.xml",
+    "bytes": 7726,
+    "sha256": "2C2517A671627B32A1344BB24F6555BFA218051878EA919397B6A06158ED7A4D"
+  },
+  {
+    "path": "lexers/embedded/html.xml",
+    "bytes": 4555,
+    "sha256": "32950F63E6D7E5C8D7F5FDBB8FA57C26EA26CAB4A6668E63D445B1B4B00D4B9F"
+  },
+  {
+    "path": "lexers/embedded/hy.xml",
+    "bytes": 4839,
+    "sha256": "94FE67D730A2A742A8F7D596B8162E1F6D38AF50C6F7FE4A70FAD2CF6ABD2F59"
+  },
+  {
+    "path": "lexers/embedded/idris.xml",
+    "bytes": 6533,
+    "sha256": "7CFA73724D4DF7373FEFE30A623436174493E5F0F33F9B508C8671A513561C6F"
+  },
+  {
+    "path": "lexers/embedded/igor.xml",
+    "bytes": 22963,
+    "sha256": "8283316B2E497715F1765888FA7037DEF73F917D6844B8DADA83AA1ECD856C71"
+  },
+  {
+    "path": "lexers/embedded/ini.xml",
+    "bytes": 1482,
+    "sha256": "699583A064D55B7D3CB005ED916D6BE9FFF0A771B6B6C3B1D97F063E434F4045"
+  },
+  {
+    "path": "lexers/embedded/io.xml",
+    "bytes": 2050,
+    "sha256": "B2212188730DE845EC1BC4CF881704CFB531AE7CF97959A25BA880A8C66E3519"
+  },
+  {
+    "path": "lexers/embedded/iscdhcpd.xml",
+    "bytes": 3002,
+    "sha256": "0E7AF2788E50ACAEE3CC66C7F26B45F231B6F8E4BA891389B6F5A7D9987696C3"
+  },
+  {
+    "path": "lexers/embedded/j.xml",
+    "bytes": 4886,
+    "sha256": "5287BF323C22725CBDC7D6E80F6AB176F7448516469D22A76C5229F35776FF0A"
+  },
+  {
+    "path": "lexers/embedded/janet.xml",
+    "bytes": 9314,
+    "sha256": "A449E4577883C95F51753789B97FE7E7D0FC8F3C549FF20677DA2BF1F3491641"
+  },
+  {
+    "path": "lexers/embedded/java.xml",
+    "bytes": 6640,
+    "sha256": "5EC71D70DC08D27F228461115D2C42EF42B09D8E7561FD6D55600A394EF85BDD"
+  },
+  {
+    "path": "lexers/embedded/javascript.xml",
+    "bytes": 5372,
+    "sha256": "95F8CFC030909B28864A3091D61F537BB9DF367CD27485C51D388D8141919025"
+  },
+  {
+    "path": "lexers/embedded/json.xml",
+    "bytes": 2969,
+    "sha256": "86A7D358DB77C261EE7B651BCC5E600000A9335E6B8DCA7A1AF32D8E2C802D2D"
+  },
+  {
+    "path": "lexers/embedded/jsonata.xml",
+    "bytes": 2811,
+    "sha256": "64B19491EF837BAA40AF6805FBC3E1BC3D23F946F5A0305A94C49E28F189A279"
+  },
+  {
+    "path": "lexers/embedded/jsonnet.xml",
+    "bytes": 7528,
+    "sha256": "8FD0F5D620A6108464C340F0909963BD1EFEFF8617C250EB80CEA134A3D6E6B6"
+  },
+  {
+    "path": "lexers/embedded/julia.xml",
+    "bytes": 25377,
+    "sha256": "DCBD6563072BA5267A4AEE206C3601FCDF7B4EEE4C7C3DF858938846DD75A02D"
+  },
+  {
+    "path": "lexers/embedded/jungle.xml",
+    "bytes": 2615,
+    "sha256": "D1568FFD7189833986A0C7BDA06E58FD8A265B268B1B26F6E7A66E901BEFA819"
+  },
+  {
+    "path": "lexers/embedded/kakoune.xml",
+    "bytes": 6749,
+    "sha256": "D2F82A45174EB3E1FEA120F0D9BC030974FE674F67C7A50CFC5B89A2998A0F92"
+  },
+  {
+    "path": "lexers/embedded/kdl.xml",
+    "bytes": 5283,
+    "sha256": "A8035D695038221C109816F06270B31BFC8552CEDBCEC0A8A9CB0DD37D447572"
+  },
+  {
+    "path": "lexers/embedded/kotlin.xml",
+    "bytes": 7573,
+    "sha256": "5C40D62E83496A8BCD4D5FF92351FA8E50A555F140848366F795E6A76294D3F6"
+  },
+  {
+    "path": "lexers/embedded/lateralus.xml",
+    "bytes": 6247,
+    "sha256": "5E746ECDFF2946692944D1CB492626AC27F7B2A9CB7D2663E7C22DA446FCAD6E"
+  },
+  {
+    "path": "lexers/embedded/lean.xml",
+    "bytes": 4061,
+    "sha256": "75002F686BF3F97058C0F9A6E35663294625117E32FD043ADF92E1507FC33D6F"
+  },
+  {
+    "path": "lexers/embedded/lighttpd_configuration_file.xml",
+    "bytes": 1115,
+    "sha256": "305A109655E8E1DE64683AAB2815B33EA8A42D2858B11133594A42B534AA5E46"
+  },
+  {
+    "path": "lexers/embedded/lilypond.xml",
+    "bytes": 41864,
+    "sha256": "3C3431916B2573682EE5B4067ACC730E951AD1D72FE25F663D15395B274441DE"
+  },
+  {
+    "path": "lexers/embedded/llvm.xml",
+    "bytes": 4475,
+    "sha256": "DF1A2F31784D39D3C11A00BE4989D58D813A38169996DBA196710A7E8DA599C8"
+  },
+  {
+    "path": "lexers/embedded/lox.xml",
+    "bytes": 2238,
+    "sha256": "E3D44D9172B0A210DD667667093B9D2AA88922257F2DD31549B9C96E0274A860"
+  },
+  {
+    "path": "lexers/embedded/lua.xml",
+    "bytes": 4464,
+    "sha256": "FC14BA097CA538A8065E1A23EB2477F17B63AD040ECC66D308A2E72FE9403DB5"
+  },
+  {
+    "path": "lexers/embedded/luau.xml",
+    "bytes": 11738,
+    "sha256": "E548F77CF9974EB9BD2E57AD811E5BAA356B1A53CA84CD924042280A231548D2"
+  },
+  {
+    "path": "lexers/embedded/makefile.xml",
+    "bytes": 3520,
+    "sha256": "9987FCA52B915BEC22625CE681E7E89682F42A37DF32F06F0F2789CBEAE9A312"
+  },
+  {
+    "path": "lexers/embedded/mako.xml",
+    "bytes": 3992,
+    "sha256": "BF80C18C0B902D94B2DE037281DD3A146CE61E6D4F70EDFE4C38BABC5E1D0DC2"
+  },
+  {
+    "path": "lexers/embedded/mason.xml",
+    "bytes": 3103,
+    "sha256": "F43E45685C5F53CF583EEA751A337FCFD93090CCD0D07C930F8C2F5C74378C39"
+  },
+  {
+    "path": "lexers/embedded/materialize_sql_dialect.xml",
+    "bytes": 9439,
+    "sha256": "0D6C0B6BDDB4DF2C37F0F750A2743867CE44B238BA4C8CB16A92D8A6B87A9BD8"
+  },
+  {
+    "path": "lexers/embedded/mathematica.xml",
+    "bytes": 1880,
+    "sha256": "F2F940CDB837F58F1449B0E94104EB5E59D1C330B67EE6F7A1A114A51E5BFF4B"
+  },
+  {
+    "path": "lexers/embedded/matlab.xml",
+    "bytes": 4502,
+    "sha256": "D6B68FEDA07CBF7F064BC86CC8A6FD2389D2F9AD7BDF874D3F4FB1A5B18108BB"
+  },
+  {
+    "path": "lexers/embedded/mcfunction.xml",
+    "bytes": 7219,
+    "sha256": "684F32A7B68570D1762FE3ABF3F6B0BC2430A8970EF5C9989F427A79BFA86468"
+  },
+  {
+    "path": "lexers/embedded/meson.xml",
+    "bytes": 3048,
+    "sha256": "FC965B37620C86F3489401AAAB360D3A5A4C17688F33BE81DEAE8CD38568B515"
+  },
+  {
+    "path": "lexers/embedded/metal.xml",
+    "bytes": 8306,
+    "sha256": "290D165B2022F957E41172E9DBC624FEB22816DCA66F8B60FEFCBC55619606EC"
+  },
+  {
+    "path": "lexers/embedded/microcad.xml",
+    "bytes": 3406,
+    "sha256": "465517D2B140BA1D5B516E736E196DDE3876497D834EA3338BA67FD19DD4F836"
+  },
+  {
+    "path": "lexers/embedded/minizinc.xml",
+    "bytes": 2968,
+    "sha256": "5F8A202B6F9EF626700D1E0AA5733E77560E8C54C88E2AC1140214E2DA3E7D9C"
+  },
+  {
+    "path": "lexers/embedded/mlir.xml",
+    "bytes": 1977,
+    "sha256": "E55EE8998F34E1D0336BC2D6CE98E1F025EC80337FC38785CC0A16B0254F4F3E"
+  },
+  {
+    "path": "lexers/embedded/modelica.xml",
+    "bytes": 3012,
+    "sha256": "828B94B3F4C7078B4F6374B79F347A68405E47E1959603FD1EB3A8366D5706F0"
+  },
+  {
+    "path": "lexers/embedded/modula-2.xml",
+    "bytes": 6573,
+    "sha256": "81837BF6865A7943602B63E86EC99A2EC44DA0F5D8B67682309CDEF612EAFEC1"
+  },
+  {
+    "path": "lexers/embedded/mojo.xml",
+    "bytes": 18723,
+    "sha256": "F3A10D797DB8B75D04286711C6CB8E03DB33A19AF7148D0566516681CF93D432"
+  },
+  {
+    "path": "lexers/embedded/monkeyc.xml",
+    "bytes": 4924,
+    "sha256": "87808CF5AC17AB75B0B923A55B4F00FBA7B520F132DC0A1E52DCF58A01802779"
+  },
+  {
+    "path": "lexers/embedded/moonbit.xml",
+    "bytes": 5651,
+    "sha256": "09540494161AE8DDFFF7432E90EAE82A18238FE82984E3A4AA6E905B0D719989"
+  },
+  {
+    "path": "lexers/embedded/moonscript.xml",
+    "bytes": 6713,
+    "sha256": "F3B7141DEF31114F054479BDCF4BEE72658D95661689516B0973D35A89F3D889"
+  },
+  {
+    "path": "lexers/embedded/morrowindscript.xml",
+    "bytes": 11279,
+    "sha256": "C7EF973F7CC728112F27C89E201456622E2403A3B24E630FB44650C9A34FECF8"
+  },
+  {
+    "path": "lexers/embedded/myghty.xml",
+    "bytes": 2738,
+    "sha256": "74F8C3B08000E9EFB8338B214ED9B7BC7959CAAAB936087CB7D05B4362C5A27A"
+  },
+  {
+    "path": "lexers/embedded/mysql.xml",
+    "bytes": 5377,
+    "sha256": "36156F1EC799D67D8E3B31CCD7BDDC8A212F8F73B5CAB47950A7BB49C8B7172C"
+  },
+  {
+    "path": "lexers/embedded/nasm.xml",
+    "bytes": 3897,
+    "sha256": "B0F33EB1419B191E4D8FFB5BE7C7CF09EAAC8969417DF32273A03ED23AA4DB53"
+  },
+  {
+    "path": "lexers/embedded/natural.xml",
+    "bytes": 5782,
+    "sha256": "2D006596AEA5B7C1494FBEEB3D459D3633155CE238F601E22686E8422C423F9E"
+  },
+  {
+    "path": "lexers/embedded/ndisasm.xml",
+    "bytes": 3739,
+    "sha256": "D5B96B18A156A1623357939BE0A2056D3842ABCBF2E6210C10301A29B11AEE7E"
+  },
+  {
+    "path": "lexers/embedded/newspeak.xml",
+    "bytes": 3364,
+    "sha256": "F25F911DB6C8F3119EAC79B7A8FE9AE82AB83C083A9423BCF8C0EC6A19DBB5D7"
+  },
+  {
+    "path": "lexers/embedded/nginx_configuration_file.xml",
+    "bytes": 2612,
+    "sha256": "AF3D6AA9DC787AAEDDE8EC2777050F8A72FB727C27EB41ACE687B43EA63FDCEB"
+  },
+  {
+    "path": "lexers/embedded/nim.xml",
+    "bytes": 7308,
+    "sha256": "BAD6005EF43A2244A191818F893CE04C9C93790EA6FE1269EB733E98CE18AF83"
+  },
+  {
+    "path": "lexers/embedded/nix.xml",
+    "bytes": 7115,
+    "sha256": "C1D41400345D3E48933756683C6FDFA2C943CBC250D542A6AF9A9881ED3805DB"
+  },
+  {
+    "path": "lexers/embedded/nsis.xml",
+    "bytes": 6465,
+    "sha256": "3F4EFB45820D4FFF0C99BBB29123606367C3252483B92E58BA0A1989815F9CCD"
+  },
+  {
+    "path": "lexers/embedded/nu.xml",
+    "bytes": 9364,
+    "sha256": "1A13ED65EB4E81A071577E8850EF51396EAF97C8C8C7B698E60CC361D15E439A"
+  },
+  {
+    "path": "lexers/embedded/objective-c.xml",
+    "bytes": 15437,
+    "sha256": "2D6A26317C21AF1F39293BE02FBF282B91D2AA948D0C1C1426E97C0FB869710B"
+  },
+  {
+    "path": "lexers/embedded/objectpascal.xml",
+    "bytes": 6893,
+    "sha256": "E6DA4CCC5153FC428ABCFCCB26720F1FCCC39648F543C5EDA64A97DC27D54B7E"
+  },
+  {
+    "path": "lexers/embedded/ocaml.xml",
+    "bytes": 4870,
+    "sha256": "97062CC95105704A8253C7214533C482F99D19390CDCAEC9A82AC9F566FAEE0F"
+  },
+  {
+    "path": "lexers/embedded/octave.xml",
+    "bytes": 12981,
+    "sha256": "83976F5CE6ECC229EDD6220FBE2D91BF04512589FEC65F3382CDEDC8DC8B2AD0"
+  },
+  {
+    "path": "lexers/embedded/odin.xml",
+    "bytes": 5097,
+    "sha256": "36CF56A646123DC834F490429D9923BE9EA03838D6A7206C7F3C2754D9184BFC"
+  },
+  {
+    "path": "lexers/embedded/onesenterprise.xml",
+    "bytes": 3468,
+    "sha256": "85C1EE6454F6F8FC9839742548AF82C43883FE57B181988EA7A0A8B2D24DDFB8"
+  },
+  {
+    "path": "lexers/embedded/openedge_abl.xml",
+    "bytes": 34062,
+    "sha256": "BB21E88A585983BA32ED6FF14D32ACE977F80B1700A8D2F6B1CDA114BE929494"
+  },
+  {
+    "path": "lexers/embedded/openscad.xml",
+    "bytes": 3266,
+    "sha256": "65C05B689B36860BAC8AB8AC4DE5FA9D3DE25A0140F4736FABC89D407BF4F1E9"
+  },
+  {
+    "path": "lexers/embedded/org_mode.xml",
+    "bytes": 9938,
+    "sha256": "83B69D1C9BF177BDBDAAEDDA1B98A93EAAD8E8F882918442EC1AE72F9D2401CA"
+  },
+  {
+    "path": "lexers/embedded/pacmanconf.xml",
+    "bytes": 915,
+    "sha256": "3AD9C8C2FC83D197D0FDC0460A38A3451871860AB25C351BB194F95A44A9C0D1"
+  },
+  {
+    "path": "lexers/embedded/perl.xml",
+    "bytes": 14126,
+    "sha256": "DA58A32D2576549033A51E0E7B3B506D2BE5B4840E86B614C86B81C2EE597307"
+  },
+  {
+    "path": "lexers/embedded/php.xml",
+    "bytes": 8451,
+    "sha256": "71C0269524A86F378DC2B4C16BBBCE2A16E40ECC8A338F8220879C73B5E3367E"
+  },
+  {
+    "path": "lexers/embedded/pig.xml",
+    "bytes": 3353,
+    "sha256": "617770A60A623FAD967998A2EA3BD881B5DDEF09321D0D03996CC342CCAAFF9A"
+  },
+  {
+    "path": "lexers/embedded/pkgconfig.xml",
+    "bytes": 1727,
+    "sha256": "251EC1FD861932AA2BEE25F0F6BA7E2861A9033205469714F01BF4D33D31FA01"
+  },
+  {
+    "path": "lexers/embedded/pl_pgsql.xml",
+    "bytes": 7118,
+    "sha256": "9D70339BDA8C3AE3191FC6563062C4DBE6BC9DA7EF798D789851F5482213F288"
+  },
+  {
+    "path": "lexers/embedded/plaintext.xml",
+    "bytes": 440,
+    "sha256": "34B73BA2BE837237654248E9981A425DF512B95064F07F3D1823F0BEEBBCDFA8"
+  },
+  {
+    "path": "lexers/embedded/plutus_core.xml",
+    "bytes": 3531,
+    "sha256": "1099CE660277C4797850468537110AE1ADB353F2F980A617C51D7A5B54DFB9A9"
+  },
+  {
+    "path": "lexers/embedded/pony.xml",
+    "bytes": 4578,
+    "sha256": "5215C7B74CAC57A5291850E5F229B158BA33D2EC56BF7DA84C8CDEDFED4B3CB3"
+  },
+  {
+    "path": "lexers/embedded/postgresql_sql_dialect.xml",
+    "bytes": 8663,
+    "sha256": "2BF4C03ACCF0706176DFAE581499B9728157D9A0D225CF02B1BEEA5F8B408E3F"
+  },
+  {
+    "path": "lexers/embedded/postscript.xml",
+    "bytes": 3742,
+    "sha256": "6FF5E3DE9395910B9DE04D432BA64C3B15526BB67D76D504C101A65A36C41698"
+  },
+  {
+    "path": "lexers/embedded/povray.xml",
+    "bytes": 4662,
+    "sha256": "5AEA12A77E21D92FA17B0AEB14CA287DDFE70B9A5CF9975CF152562F43B39459"
+  },
+  {
+    "path": "lexers/embedded/powerquery.xml",
+    "bytes": 1682,
+    "sha256": "36A3F6E783F35CEBD5BE6A457F06DC9A858228623EAB3F2C06FBC1B1832B065B"
+  },
+  {
+    "path": "lexers/embedded/powershell.xml",
+    "bytes": 8999,
+    "sha256": "0E15C7F6E1797B9E5C9594C9073F02D266128CFE557FB90B505112A090A9C1A5"
+  },
+  {
+    "path": "lexers/embedded/prolog.xml",
+    "bytes": 3538,
+    "sha256": "C7E96749D00D3641BD468470103F9B378ACB60D94E548437B18C64C80BA50BC9"
+  },
+  {
+    "path": "lexers/embedded/promela.xml",
+    "bytes": 9927,
+    "sha256": "89336F76870498CFF0ED11DA44C2175FD5A528FEACF9E29DBA26144E9FCD90B7"
+  },
+  {
+    "path": "lexers/embedded/promql.xml",
+    "bytes": 3893,
+    "sha256": "98755486F0229D7BF54EF9E57220D031E1FF6D4B6C419488EDEC4CA53EAAB409"
+  },
+  {
+    "path": "lexers/embedded/properties.xml",
+    "bytes": 1270,
+    "sha256": "9059547FA8AC5BDD025D7B6176CF43ABE66438EF6EA59E501B83FB4529B4EA76"
+  },
+  {
+    "path": "lexers/embedded/protocol_buffer.xml",
+    "bytes": 3636,
+    "sha256": "31E77E3DE8BCC52EB4DF9760FC43779C3449B9D10807D330211FA548A91EE91E"
+  },
+  {
+    "path": "lexers/embedded/prql.xml",
+    "bytes": 11138,
+    "sha256": "6C81703FE3EC0CC51010869262009EA276D9CE556E68969866684D2BD5EF89D9"
+  },
+  {
+    "path": "lexers/embedded/psl.xml",
+    "bytes": 6029,
+    "sha256": "EB893BA5D570E2B696EAF97D805F306BAD7F2DCD4B74B08FAA3ECEFC7F080F6E"
+  },
+  {
+    "path": "lexers/embedded/puppet.xml",
+    "bytes": 3617,
+    "sha256": "6603D35A6A3CE8A38DBBDD5892A038329B02A01C28FE4462C1FD5843A7E5ABF0"
+  },
+  {
+    "path": "lexers/embedded/python_2.xml",
+    "bytes": 12671,
+    "sha256": "6841D6F36B30F16AA83475820ADB7157A61F2AB5A8649746B283477A7DC93B6B"
+  },
+  {
+    "path": "lexers/embedded/python.xml",
+    "bytes": 20450,
+    "sha256": "31429B0C61F75B9F5F9D959E122DF407897A83C4E6FDE41D4FE63CE19296AD21"
+  },
+  {
+    "path": "lexers/embedded/qbasic.xml",
+    "bytes": 6617,
+    "sha256": "E266B20404762AFB3F55ECF1B9554797B317CDDDF3666AB7EF0E88F3D3B7B04C"
+  },
+  {
+    "path": "lexers/embedded/qml.xml",
+    "bytes": 3928,
+    "sha256": "484DE217ED0ECEFBC94A88A2D2C296DC443D2D9FC75F38B5BF65CFB21E02B8E6"
+  },
+  {
+    "path": "lexers/embedded/r.xml",
+    "bytes": 3754,
+    "sha256": "45F91FFEE93153798074A51C8D993AD1912EE03760AF36800F85CE33D510CE00"
+  },
+  {
+    "path": "lexers/embedded/racket.xml",
+    "bytes": 49461,
+    "sha256": "D4A8FE9E50119E74071A98CA0DCDEC6A1928CEFBB6F8818574453573A2DA5F82"
+  },
+  {
+    "path": "lexers/embedded/ragel.xml",
+    "bytes": 4149,
+    "sha256": "379C6FFACF89FE699F8DFF7B1A13CC0F93A885E31C9B89F840A8E5C7FECF0A30"
+  },
+  {
+    "path": "lexers/embedded/react.xml",
+    "bytes": 7261,
+    "sha256": "56770EDE222C7DDD55445F647604A42332F3FEAC28CFD1F3E920B1B1D5D67E89"
+  },
+  {
+    "path": "lexers/embedded/reasonml.xml",
+    "bytes": 4706,
+    "sha256": "76C2DE1AD5AEDE47F847B4E2F3219E2B831EDB20B8D4AF3BF99F1E368504F20D"
+  },
+  {
+    "path": "lexers/embedded/reg.xml",
+    "bytes": 1847,
+    "sha256": "355CC02CC055C6FCDCEE79ABEC90BCD0B3F512C06CF09A1F56EBBEED563427D1"
+  },
+  {
+    "path": "lexers/embedded/rego.xml",
+    "bytes": 2841,
+    "sha256": "E9474467E0922A7C80B826BEA5126966F8D2E331F11C02D098A170A1E70C3790"
+  },
+  {
+    "path": "lexers/embedded/rexx.xml",
+    "bytes": 4220,
+    "sha256": "2A144B7127EA2C0CBDC4AFE312DEE71FE50F510D21D2F60922BD208E6090C8EA"
+  },
+  {
+    "path": "lexers/embedded/rgbasm.xml",
+    "bytes": 8628,
+    "sha256": "85FEEE12D647E29364E3FDE014E048E56305A98DCA6D5566B65056D39B7CFB2B"
+  },
+  {
+    "path": "lexers/embedded/ring.xml",
+    "bytes": 7750,
+    "sha256": "61BB12FB834A9509873F394B9A4C7419AB49442209DAF45AD28BBDC88C657365"
+  },
+  {
+    "path": "lexers/embedded/rpgle.xml",
+    "bytes": 14805,
+    "sha256": "327C7358050C943BFE46EE89D440800594E6E81A73DD5D515EE55ECC2C5D04A7"
+  },
+  {
+    "path": "lexers/embedded/rpm_spec.xml",
+    "bytes": 3623,
+    "sha256": "E2C44B0ED3363194DF7B215C379A4BF78F9E9CB2C8A2C9CDB255393F4AC9DFB4"
+  },
+  {
+    "path": "lexers/embedded/ruby.xml",
+    "bytes": 23146,
+    "sha256": "D25C1D220C8CF449188DFD4C423C00E64926085C7D461C925FCB47D083EF2242"
+  },
+  {
+    "path": "lexers/embedded/rust.xml",
+    "bytes": 11533,
+    "sha256": "58668B7AF2E0C86D896E752DEA319921C8D06E47B72C1E6DF02B11A83666BB65"
+  },
+  {
+    "path": "lexers/embedded/sas.xml",
+    "bytes": 7989,
+    "sha256": "AC1E6FE053987EE83B4C53B051DC715BACEE736868E3C02ACB5ACD99CA82FA17"
+  },
+  {
+    "path": "lexers/embedded/sass.xml",
+    "bytes": 18197,
+    "sha256": "07D141AF88EC90CB881A24636207F3730C2403441C624E3904C6B00479BE2C7D"
+  },
+  {
+    "path": "lexers/embedded/scala.xml",
+    "bytes": 20762,
+    "sha256": "7B617262674B514730D662F4B1FD1BB9E37F26717CAF306483E4577170888A2A"
+  },
+  {
+    "path": "lexers/embedded/scdoc.xml",
+    "bytes": 3179,
+    "sha256": "1C9335BAA6BAA17E23CE1C12C05D67082BBD55DFBFB4E679D723D0978B98194A"
+  },
+  {
+    "path": "lexers/embedded/scheme.xml",
+    "bytes": 5644,
+    "sha256": "1B91ED5475B50898D22A025F3AC43EC171EE2977BE441ACEFBC599B53BE49D78"
+  },
+  {
+    "path": "lexers/embedded/scilab.xml",
+    "bytes": 32525,
+    "sha256": "988DFD45EBB0A683ADFDD736E81745D7BD7EA7FB7F7C5B17AE6E4B0011A682B1"
+  },
+  {
+    "path": "lexers/embedded/scss.xml",
+    "bytes": 29344,
+    "sha256": "3508A4F40CB372ED064120A37C2EED2ADFC2E92727B64DB60C82BA7C3B1384E5"
+  },
+  {
+    "path": "lexers/embedded/sed.xml",
+    "bytes": 2851,
+    "sha256": "01D06CEF5E528877D5631136E40B9458347DC6F58816499015A183C3A23245CC"
+  },
+  {
+    "path": "lexers/embedded/sieve.xml",
+    "bytes": 2046,
+    "sha256": "EA82940DDE58210FC999442A66BC83E5F85A248156FED6B556C8FBF1954975A0"
+  },
+  {
+    "path": "lexers/embedded/smali.xml",
+    "bytes": 3936,
+    "sha256": "D2DE4A47AB884CC1E475C649B161C4A8B0B8EEC5B1FDE42D7E6146EC7102158E"
+  },
+  {
+    "path": "lexers/embedded/smalltalk.xml",
+    "bytes": 8610,
+    "sha256": "FB5A2A27416589464BA1318E19B074B40B34F3FFBA5FD83DA9D60094218AA05B"
+  },
+  {
+    "path": "lexers/embedded/smarty.xml",
+    "bytes": 2262,
+    "sha256": "7314F55AEBF2F9332B1619D8DAFB1BB45E604FB3FC073AFA3C055C513246F440"
+  },
+  {
+    "path": "lexers/embedded/snbt.xml",
+    "bytes": 2689,
+    "sha256": "E1E9B584BFC2304BE21B87B3D99B79B6105E2C678A5F1676BAD7366E3FFB95CB"
+  },
+  {
+    "path": "lexers/embedded/snobol.xml",
+    "bytes": 2749,
+    "sha256": "AEDEDAB5310B00E5DE040AF44F6797299A3FCEF68E7CB664E1791C5E7B7C025E"
+  },
+  {
+    "path": "lexers/embedded/solidity.xml",
+    "bytes": 61396,
+    "sha256": "11F4FC4CCED0322042C513E5205D589547391B4C6C705EAF88844E809DC84268"
+  },
+  {
+    "path": "lexers/embedded/sourcepawn.xml",
+    "bytes": 4154,
+    "sha256": "BAFCA3D2FD0B763A5012C2B8B03FF838B3C1BC0217362B9EFA82406FACACE778"
+  },
+  {
+    "path": "lexers/embedded/spade.xml",
+    "bytes": 8238,
+    "sha256": "2FBA064F7447195DDDE26BB11346B1CB31E5A6B2697D92A0D1D9A08BCFED924F"
+  },
+  {
+    "path": "lexers/embedded/sparql.xml",
+    "bytes": 5761,
+    "sha256": "286F77A6D23DFE6B768B75A9E481083B607112DE20520F454D43CCC6DBDBAEC7"
+  },
+  {
+    "path": "lexers/embedded/sql.xml",
+    "bytes": 6950,
+    "sha256": "DB052F8DBBD3EA6F02CAA09A64EC6B26A23D0BD6E5DA0C45FC8E2EF068E95192"
+  },
+  {
+    "path": "lexers/embedded/squidconf.xml",
+    "bytes": 5949,
+    "sha256": "8F58B0A82842A793A9DFF291740C37E9D2C751531314D54EAC85AA029FE92808"
+  },
+  {
+    "path": "lexers/embedded/standard_ml.xml",
+    "bytes": 16011,
+    "sha256": "3752A0C51F0A724278DCC1E595AB7B9CBD09097220265571468B02FEE477E21C"
+  },
+  {
+    "path": "lexers/embedded/stas.xml",
+    "bytes": 2679,
+    "sha256": "A91690C432B852821DA74677489226BEF8227A74104A1334FF9B5F8C56F6C358"
+  },
+  {
+    "path": "lexers/embedded/stylus.xml",
+    "bytes": 14175,
+    "sha256": "4B7DC4BDAEBC751CF086269B05B8ECBBBACFF61C3DEA7E8826292B1E85B7D11A"
+  },
+  {
+    "path": "lexers/embedded/swift.xml",
+    "bytes": 10342,
+    "sha256": "0BC4C3246DCD98353367438DBD95532DDC305B9FC8330A8BC69914C9169FC214"
+  },
+  {
+    "path": "lexers/embedded/systemd.xml",
+    "bytes": 1706,
+    "sha256": "E8128EF055723A5178C712B13A801BF58B6139E918DC339AB6F872507D1B5EBB"
+  },
+  {
+    "path": "lexers/embedded/systemverilog.xml",
+    "bytes": 8275,
+    "sha256": "00F839417272EB79ECEA8F150FB23208E7CD90381401ABF286B3EF923586B81F"
+  },
+  {
+    "path": "lexers/embedded/tablegen.xml",
+    "bytes": 1913,
+    "sha256": "9AEE1AB75FD0A8E6866AC135F917D25118F8469BA7E8A87008AB77A19B3FE7EB"
+  },
+  {
+    "path": "lexers/embedded/tal.xml",
+    "bytes": 2270,
+    "sha256": "C0181C93B136F6515BD38D3AE8B02608AB5032B294365DC5F7BC94B3C4691E9F"
+  },
+  {
+    "path": "lexers/embedded/tasm.xml",
+    "bytes": 4134,
+    "sha256": "97D544FDAFE56F34E531CB5038D11E931618C207E8EFC229419AA9242E70A6B7"
+  },
+  {
+    "path": "lexers/embedded/tcl.xml",
+    "bytes": 9813,
+    "sha256": "306314603D10080B2BA2A9ED15F10D8B024A09171BE97A89A1D589BD997E47A3"
+  },
+  {
+    "path": "lexers/embedded/tcsh.xml",
+    "bytes": 3684,
+    "sha256": "262043BD25DD42D6BD8B4D6FD7B561963A751961340BA7F09549F032EB3C5CDB"
+  },
+  {
+    "path": "lexers/embedded/templ.xml",
+    "bytes": 9788,
+    "sha256": "B315937F09E58886ADDAF0BA138D89CBA5177C431B7F5BC0810191B4D357D5CE"
+  },
+  {
+    "path": "lexers/embedded/termcap.xml",
+    "bytes": 1792,
+    "sha256": "43497C664B84191C404759339A86DA036FCB49EDE1B26A4A64B6692E62C92FE0"
+  },
+  {
+    "path": "lexers/embedded/terminfo.xml",
+    "bytes": 2036,
+    "sha256": "41905144193FA3180D3592819D864FE9AE9F7619493E49D297D972CB3896AA80"
+  },
+  {
+    "path": "lexers/embedded/terraform.xml",
+    "bytes": 5034,
+    "sha256": "919030D6A2BA2215B0958FEBF203E483A57A7E71BE3E65CB758D813F64D59544"
+  },
+  {
+    "path": "lexers/embedded/tex.xml",
+    "bytes": 2834,
+    "sha256": "F7B8E3D150C2767849B21172167FC360CB7260EF2AE976D3C134F5825E90E045"
+  },
+  {
+    "path": "lexers/embedded/thrift.xml",
+    "bytes": 5248,
+    "sha256": "6DCB94B4BED5C0B117B27C7DCD3660DD6DA6348C84E20D9422EFF7DF5FF176E1"
+  },
+  {
+    "path": "lexers/embedded/toml.xml",
+    "bytes": 1298,
+    "sha256": "DF568414BD3D012D70ECD1E15F3D7DFF48214A37CEEC3F6E0E2781AA2820E110"
+  },
+  {
+    "path": "lexers/embedded/tradingview.xml",
+    "bytes": 5711,
+    "sha256": "65DDD1CC560B7F5AA91ACBE4E2081C61FFCD4821B4AFFAED8A30F0DC1988DC15"
+  },
+  {
+    "path": "lexers/embedded/transact-sql.xml",
+    "bytes": 10293,
+    "sha256": "B8FD66E46347FA1BBFAA0EE4105C16EAAE3FF77C35B924E4D20BB68953FD2664"
+  },
+  {
+    "path": "lexers/embedded/turing.xml",
+    "bytes": 3151,
+    "sha256": "788758834CFAB53FAAFC50F0FB200C11D3CCB87474A62C63A8EE0E6A6D95CE53"
+  },
+  {
+    "path": "lexers/embedded/turtle.xml",
+    "bytes": 5218,
+    "sha256": "4A75D419843CE1377276804124323BC5082F049D4CE735C36C9CC01B4E8221C4"
+  },
+  {
+    "path": "lexers/embedded/twig.xml",
+    "bytes": 4889,
+    "sha256": "608B96C90819B90435A07CD3BFC2EF325200B86F358C7E702CFB017631FA8BDE"
+  },
+  {
+    "path": "lexers/embedded/txtpb.xml",
+    "bytes": 4786,
+    "sha256": "2F4A9C85346B997589AE0B0E003B7E0B5689BE45643F3DDC8A116860A9F84F24"
+  },
+  {
+    "path": "lexers/embedded/typescript.xml",
+    "bytes": 9159,
+    "sha256": "F1E98C84599D189795115A0D968B47878D965D808A26AB6522483FB021CDC6F4"
+  },
+  {
+    "path": "lexers/embedded/typoscript.xml",
+    "bytes": 6163,
+    "sha256": "B20D8C79629C6F13A628C3D69AC14DF31603F950559F7A589DBCEAC6EB406853"
+  },
+  {
+    "path": "lexers/embedded/typoscriptcssdata.xml",
+    "bytes": 1613,
+    "sha256": "9C53EEC0DC0B24604BC66A3533E0045DF9634D5500FAF01393B3C27A346BC662"
+  },
+  {
+    "path": "lexers/embedded/typoscripthtmldata.xml",
+    "bytes": 1570,
+    "sha256": "EDEB9E20D46AA12D40903FFB6CC833BCD1AED432590F63313BB2407D97FE1372"
+  },
+  {
+    "path": "lexers/embedded/typst.xml",
+    "bytes": 7819,
+    "sha256": "F1E6280DE71001A84F53EBECED64B36D0F1994A9193592FB12EC620BEE8F21DD"
+  },
+  {
+    "path": "lexers/embedded/ucode.xml",
+    "bytes": 4431,
+    "sha256": "7A1AD5A114856315DB301BDF83DEDCB52B2E608E045396BC0F4C598296BC6DB6"
+  },
+  {
+    "path": "lexers/embedded/v_shell.xml",
+    "bytes": 16063,
+    "sha256": "613A6D5398C23273A7C68791EAEEBE223773EECC1F0B22419C5BBBCB51DF0814"
+  },
+  {
+    "path": "lexers/embedded/v.xml",
+    "bytes": 13763,
+    "sha256": "88A28F6954F8AAF1E540394D26E26DC6DBEB981282F75216E0DABF5262F30DF2"
+  },
+  {
+    "path": "lexers/embedded/vala.xml",
+    "bytes": 4798,
+    "sha256": "3B7F8CC81583C2B51A040EFE6B52A073FC1AD25B157C7557277CA4AB5AB8264F"
+  },
+  {
+    "path": "lexers/embedded/vb_net.xml",
+    "bytes": 5638,
+    "sha256": "F5C235045FA33176F45182B2FFFF454B13D7D3CB93534E970BAAF296B2534313"
+  },
+  {
+    "path": "lexers/embedded/verilog.xml",
+    "bytes": 6238,
+    "sha256": "F539F6B6B81F5E8C74AE4A3D9009851E4B6E447E50558FDE03B0A7B0297B4ADF"
+  },
+  {
+    "path": "lexers/embedded/vhdl.xml",
+    "bytes": 5552,
+    "sha256": "185E83870EF924BA0F94F3AF16E36ADBAC729C109245615C929CDD7791677D9A"
+  },
+  {
+    "path": "lexers/embedded/vhs.xml",
+    "bytes": 1386,
+    "sha256": "C59E48C618CE05E5DA49574CDEEAD639DC5190B900CCA0703A72AF2F30BBAC42"
+  },
+  {
+    "path": "lexers/embedded/viml.xml",
+    "bytes": 2601,
+    "sha256": "3860D734727D4F521AB2E90A2A276ECED3CD4A30DB4CB4C750B633FE613B3EB3"
+  },
+  {
+    "path": "lexers/embedded/vue.xml",
+    "bytes": 9077,
+    "sha256": "94472076D88AA93F1308020B2F3DCB7AA02C1AD02954C8FB23CD6458E6A25FDC"
+  },
+  {
+    "path": "lexers/embedded/wat.xml",
+    "bytes": 5883,
+    "sha256": "A6BB4201EBC94690FD94F92ADAA20B058009D7BFD1BE101BE447855ED756C8AF"
+  },
+  {
+    "path": "lexers/embedded/wdte.xml",
+    "bytes": 1117,
+    "sha256": "519651E7A4D4D4D37289DF817A46B06C94849EFBB22AD9B8AC673209FEBF46D5"
+  },
+  {
+    "path": "lexers/embedded/webgpu_shading_language.xml",
+    "bytes": 32655,
+    "sha256": "290B460970880C7C99D7A0E4427F92702F8A8CAF08B7097E6C3CF97BAFEC5615"
+  },
+  {
+    "path": "lexers/embedded/webvtt.xml",
+    "bytes": 9202,
+    "sha256": "068838F5FB43B4DFEB6B770DA48890F7E29342C846012A5943E2C28C8D330090"
+  },
+  {
+    "path": "lexers/embedded/whiley.xml",
+    "bytes": 1783,
+    "sha256": "448012DB7ADC8EB8E991B8FB3AC5BD663C783E826A697FF4254F38B9786F54C2"
+  },
+  {
+    "path": "lexers/embedded/xml.xml",
+    "bytes": 2600,
+    "sha256": "65212E5AFC39F4483D6925A33AE94C6585ED76B81F23E43AA7AAD2EA9D03E6C2"
+  },
+  {
+    "path": "lexers/embedded/xorg.xml",
+    "bytes": 937,
+    "sha256": "587CBB1ED294757F7C16026B43E5ACE23E486358FB2772FC8104CEEF5FFC611D"
+  },
+  {
+    "path": "lexers/embedded/yaml.xml",
+    "bytes": 3930,
+    "sha256": "E9EF8667B99CE8ED5D2BB14ACA2203A0075D9A506693CD08931A7A57AF73CD8F"
+  },
+  {
+    "path": "lexers/embedded/yang.xml",
+    "bytes": 3698,
+    "sha256": "F33CD5FE2A5DA18386E8C7041DE641949701FB03EB8215DA516B58B8AC4F4DBF"
+  },
+  {
+    "path": "lexers/embedded/z80_assembly.xml",
+    "bytes": 2316,
+    "sha256": "FB581E00EB28883193071DE4B4571ED64F7DD0EDC019A52E5023181B345AF8D2"
+  },
+  {
+    "path": "lexers/embedded/zed.xml",
+    "bytes": 1372,
+    "sha256": "C88FF190A3F2795B38455A2748A49F46E8F6B8FC55DB7564CA9B5C2ACFA41668"
+  },
+  {
+    "path": "lexers/embedded/zig.xml",
+    "bytes": 6202,
+    "sha256": "20C6AE84E64250385FBA8E5050891213293699CE4D24DEC00B40BD1E813EFAB0"
+  }
+]

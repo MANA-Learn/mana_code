@@ -9,6 +9,7 @@ require (
 	github.com/yuin/goldmark v1.7.13
 	golang.org/x/crypto v0.58.0
 	golang.org/x/sys v0.49.0
+	mana.local/chroma-lexers v0.0.0
 )
 
 require (
@@ -21,3 +22,6 @@ require (
 
 // Pinned sorrycc/mygo f58e5a0d8ba9 with Windows/Linux Tab layout fixes; see UPSTREAM.md.
 replace github.com/egoist/mygo => ./third_party/mygo
+
+// Chroma v2.27.0 lexer subpackage with losslessly compressed XML; see UPSTREAM.md.
+replace mana.local/chroma-lexers => ./third_party/chroma-lexers

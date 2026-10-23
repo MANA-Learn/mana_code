@@ -122,15 +122,40 @@ func (a *area) edited(b *buffer, first int, old []paragraph, after int) {
 // which a new width or style changes.
 func (a *area) sync(b *buffer, params text.Params) {
 	if params != a.params {
-		for i := range b.paras {
-			b.paras[i].layout, b.paras[i].h = nil, 0
+		previous := a.params
+		previous.Width = params.Width
+		// Width does not shape an unwrapped paragraph. Left-aligned lines
+		// keep the same glyph and caret positions; Start also does for LTR.
+		// RTL Start still needs its new right edge, as do other alignments.
+		widthOnly := params.NoWrap && previous == params && (params.Align == text.Left || params.Align == text.Start)
+		if widthOnly {
+			if params.Align == text.Start {
+				for i := range b.paras {
+					pr := &b.paras[i]
+					if pr.layout == nil {
+						continue
+					}
+					for _, line := range pr.layout.Lines {
+						if line.RTL {
+							pr.layout = nil
+							a.laid = max(0, a.laid-1)
+							break
+						}
+					}
+				}
+			}
+			a.params = params
+		} else {
+			for i := range b.paras {
+				b.paras[i].layout, b.paras[i].h = nil, 0
+			}
+			a.laid = 0
+			a.params = params
+			a.version = 0
+			empty := params
+			empty.Text = ""
+			a.line = textSystem().Layout(empty).Lines[0]
 		}
-		a.laid = 0
-		a.params = params
-		a.version = 0
-		empty := params
-		empty.Text = ""
-		a.line = textSystem().Layout(empty).Lines[0]
 	}
 	if a.version != b.version || len(a.hs.measured) != len(b.paras)+1 {
 		if a.version != b.version {
@@ -173,7 +198,15 @@ func (a *area) paraLayout(ed *editor, p int) *text.Layout {
 		t = strings.Clone(t)
 	}
 	params.Text, params.Spans = t, spans
-	l := textSystem().Shape(params)
+	var l *text.Layout
+	// Recreated indexed views can reuse short committed paragraphs. The
+	// existing shared cache owns its strings and bounds memory/entry count;
+	// large paragraphs, passwords and IME preedit remain caller-owned.
+	if b.indexed && compose == "" && !ed.password && len(params.Text) <= 4096 {
+		l = textSystem().Layout(params)
+	} else {
+		l = textSystem().Shape(params)
+	}
 	if pr.layout == nil {
 		a.laid++
 	}

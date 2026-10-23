@@ -1,7 +1,7 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/workspace/tree.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: import namespace and lazy local-file watcher for mixed remote tabs; see UPSTREAM.md.
 
 // Package workspace is the folder Mayoi has open: its file tree, read a
 // directory at a time as the user opens them and kept up to date as files
@@ -431,11 +431,25 @@ func (t *Tree) flush() {
 // outside the directories the tree read; a remote tree stats the file
 // itself.
 func (t *Tree) Watch(path string) {
-	if t.remote {
+	t.mu.Lock()
+	closed := t.closed
+	t.mu.Unlock()
+	if closed {
+		return
+	}
+	if t.remote && remote.Is(path) {
 		if _, ok := t.stamps[path]; !ok {
 			t.stamps[path] = nil
 		}
 		return
+	}
+	// A remote workspace may explicitly open a local file. Its directory
+	// must remain observable even while the remote connection is offline.
+	if t.remote && t.watcher == nil {
+		if w, err := fsnotify.NewWatcher(); err == nil {
+			t.watcher = w
+			go t.watch()
+		}
 	}
 	dir := filepath.Dir(path)
 	if t.watcher == nil || t.watched[dir] {

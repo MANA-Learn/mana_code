@@ -11,6 +11,7 @@ import (
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/imageview"
 	"mana/internal/mayoi/linediff"
+	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/settings"
 	tree "mana/internal/mayoi/workspace"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 // Each source repository and session worktree owns its own buffers and tree.
 type fileWorkspace struct {
 	root                string
+	loose               bool
 	tree                *tree.Tree
 	outline             ui.OutlineState[string]
 	treeRow             int
@@ -28,7 +30,10 @@ type fileWorkspace struct {
 	docs                []*editor.Document
 	active              *editor.Document
 	pendingClose        *editor.Document
+	tabClose            *tabCloseBatch
+	revealPath          string
 	opening             map[string]bool
+	fileBatch           *fileOpenBatch
 	checking            map[*editor.Document]bool
 	checkAgain          map[*editor.Document]bool
 	index               []string
@@ -41,6 +46,9 @@ type fileWorkspace struct {
 	find                map[*editor.Document]*findState
 	autoSave            map[*editor.Document]*autoSave
 	scm                 *scmState
+	diffTabs            []*diffTab
+	nextDiff            int
+	gitMetadata         *gitMetadataState
 	panel               *settings.TerminalPanel
 	panelDragging       bool
 	focusTerminal       bool
@@ -60,6 +68,9 @@ type fileWorkspace struct {
 	terminals           []*sessionView
 	panelTerminal       *sessionView
 	nextTerminal        int
+	copyProgress        *remote.Progress
+	copyRemote          bool
+	downloaded          string
 	terminalClosing     func(*sessionView)
 	sidebar             *settings.Layout
 	sidebarDragging     bool
@@ -73,6 +84,9 @@ type fileWorkspace struct {
 func (a *application) fileRoot() string {
 	if a.selected != nil {
 		return a.selected.data.Dir
+	}
+	if a.project == "" {
+		return a.looseID()
 	}
 	return a.project
 }
@@ -88,8 +102,13 @@ func (a *application) fileSpace() *fileWorkspace {
 		return f
 	}
 	f := &fileWorkspace{root: root, treeRow: -1, opening: map[string]bool{}, checking: map[*editor.Document]bool{}, checkAgain: map[*editor.Document]bool{}, stale: true}
-	f.tree = tree.NewTree(root, a.post)
-	f.terminalClosing = func(s *sessionView) { a.trackTerminal(s.data.Dir, s.term) }
+	f.loose = root == a.looseID()
+	treeRoot := root
+	if f.loose {
+		treeRoot = ""
+	}
+	f.tree = tree.NewTree(treeRoot, a.post)
+	f.terminalClosing = func(s *sessionView) { a.trackTerminal(s.terminalDirectory(), s.term) }
 	f.tree.OnChange = func(changed, removed []string) {
 		f.invalidateBlame()
 		if f.scm != nil {
@@ -98,7 +117,9 @@ func (a *application) fileSpace() *fileWorkspace {
 		f.stale = true
 		a.scheduleSearch(f)
 		for _, d := range f.docs {
-			a.checkDisk(f, d, false)
+			if sshOnline(d.Root) {
+				a.checkDisk(f, d, false)
+			}
 		}
 		for _, v := range f.images {
 			if slices.Contains(changed, v.path) || slices.Contains(removed, v.path) {
@@ -106,12 +127,22 @@ func (a *application) fileSpace() *fileWorkspace {
 			}
 		}
 	}
-	f.tree.Load(root)
+	if !f.loose {
+		f.tree.Load(root)
+	}
 	a.files[root] = f
 	return f
 }
 func (f *fileWorkspace) close() {
 	f.closed = true
+	if f.copyProgress != nil {
+		f.copyProgress.Cancel()
+	}
+	f.resetGitMetadata()
+	f.stopLiveSCM()
+	for _, tab := range f.diffTabs {
+		tab.close()
+	}
 	f.clearEditorStagePreview()
 	f.invalidateBlame()
 	for _, s := range f.terminals {
@@ -166,20 +197,32 @@ func (f *fileWorkspace) close() {
 	}
 }
 func (a *application) dirtyRoot(root string) bool {
-	f := a.files[root]
-	if f != nil {
+	dirty := false
+	identity := fileIdentity(root)
+	a.eachWindow(func(owner *application) {
+		for _, f := range owner.files {
+			if f.closed {
+				continue
+			}
+			owned := f.root == root || fileIdentity(f.root) == identity
+			for _, d := range f.docs {
+				if (d.Dirty() || d.Saving) && (owned || pathWithin(root, d.Path())) {
+					dirty = true
+				}
+			}
+		}
+	})
+	return dirty
+}
+func (a *application) anyDirty() bool {
+	for _, f := range a.files {
+		if f.closed {
+			continue
+		}
 		for _, d := range f.docs {
 			if d.Dirty() || d.Saving {
 				return true
 			}
-		}
-	}
-	return false
-}
-func (a *application) anyDirty() bool {
-	for root := range a.files {
-		if a.dirtyRoot(root) {
-			return true
 		}
 	}
 	return false
@@ -195,9 +238,29 @@ func (a *application) anySaving() bool {
 	return false
 }
 func (a *application) openFile(f *fileWorkspace, path string) {
+	a.openFileRoot(f, path, "")
+}
+
+// A nonempty readRoot is granted only by an explicit native file choice.
+// Ordinary tree/search/command opens retain workspace containment.
+func (a *application) openFileRoot(f *fileWorkspace, path, readRoot string, explorer ...bool) {
+	fromTree := len(explorer) > 0 && explorer[0]
 	if f == nil || f.closed {
 		a.reportError("Open: workspace closed")
 		return
+	}
+	keepSCM := a.scmVisible && a.fileSpace() == f && f.scm != nil
+	showInSCM := func() {
+		if keepSCM && a.scmVisible && a.fileSpace() == f {
+			if !f.scm.editor {
+				f.scm.stopLive()
+				if f.scm.review != nil {
+					f.scm.review.reviewBuild++
+					f.scm.review.reviewLoading = false
+				}
+			}
+			f.scm.editor = true
+		}
 	}
 	if a.sourcePathLocked(path) {
 		a.reportError("Wait for the SCM index operation to finish.")
@@ -205,19 +268,38 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 	}
 	a.cancelLayoutRestore(f)
 	a.cancelReopen(f)
+	targetColumn := a.imageOpenColumn(f)
+	request := a.beginPreviewOpen(targetColumn, path, fromTree)
 	if imageview.IsImage(path) {
-		a.openImage(f, path)
+		a.openImageRoot(f, path, readRoot, request)
+		if keepSCM {
+			a.scmVisible = true
+			showInSCM()
+		}
+		if fromTree {
+			a.keepExplorerFocus(f)
+		}
 		return
 	}
-	f.activeImage = nil
 	a.closePreferences()
-	a.scmVisible = false
-	targetColumn := a.fileOpenColumn(f)
+	if !keepSCM {
+		a.scmVisible = false
+	}
 	for _, d := range f.docs {
 		if d.Path() == path {
+			existing := slices.ContainsFunc(targetColumn.tabs, func(v *editor.Document) bool { return v.SameBuffer(d) })
 			shown := a.showDocumentIn(f, targetColumn, d, true)
+			showInSCM()
+			if !fromTree {
+				a.keepPreviewTab(f, targetColumn, columnTab{doc: shown})
+			} else if !existing {
+				a.finishPreviewOpen(f, targetColumn, columnTab{doc: shown}, request)
+			}
 			a.finishOpen(f, shown)
 			shown.Focus()
+			if fromTree {
+				a.keepExplorerFocus(f)
+			}
 			a.showFiles = true
 			a.tabTerminal = false
 			return
@@ -229,7 +311,16 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 	f.opening[path] = true
 	focusColumn := f.currentColumn()
 	go func() {
-		d, err := editor.Open(f.root, path, func() { a.post(func() {}) })
+		root := f.root
+		var d *editor.Document
+		var err error
+		if readRoot != "" {
+			root = readRoot
+			err = validateLocalFile(path)
+		}
+		if err == nil {
+			d, err = editor.Open(root, path, func() { a.post(func() {}) })
+		}
 		a.post(func() {
 			delete(f.opening, path)
 			if f.closed {
@@ -238,7 +329,18 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 				}
 				return
 			}
+			if request != nil && targetColumn.previewPending != request {
+				delete(f.afterOpen, path)
+				if d != nil {
+					d.Close()
+				}
+				return
+			}
 			if err != nil {
+				if targetColumn.previewPending == request {
+					targetColumn.previewPending = nil
+				}
+				f.pruneDiffColumn(targetColumn)
 				a.reportError("Open: " + err.Error())
 				return
 			}
@@ -253,11 +355,17 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 				col = f.columns[0]
 			}
 			focus := focusColumn == f.currentColumn()
+			keepTree := fromTree && (request == nil || !request.keep) && a.fileSpace() == f && a.previewListFocused()
 			f.docs = append(f.docs, d)
 			shown := a.showDocumentIn(f, col, d, focus)
+			showInSCM()
+			a.finishPreviewOpen(f, col, columnTab{doc: shown}, request)
 			a.finishOpen(f, shown)
 			if !focus {
 				shown.ClearFocus()
+			}
+			if keepTree {
+				a.keepExplorerFocus(f)
 			}
 			f.tree.Watch(path)
 			a.status = "Opened " + f.tree.Rel(path)
@@ -267,7 +375,11 @@ func (a *application) openFile(f *fileWorkspace, path string) {
 	a.tabTerminal = false
 }
 func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
-	if d == nil || d.Saving || a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()) {
+	if d == nil || d.Saving || a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root || !d.Untitled() && a.sourcePathLocked(d.Path()) {
+		return
+	}
+	if d.Untitled() {
+		a.queueUntitledSave(f, d)
 		return
 	}
 	r, err := d.PrepareSave()
@@ -299,6 +411,9 @@ func (a *application) saveFile(f *fileWorkspace, d *editor.Document) {
 	}()
 }
 func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool) {
+	if d == nil || d.Untitled() {
+		return
+	}
 	d = d.Primary()
 	if f.closed || !f.containsDocument(d) {
 		return
@@ -314,9 +429,9 @@ func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool
 	f.checking[d] = true
 	version := d.Version()
 	fingerprint := d.DiskFingerprint()
-	path := d.Path()
+	path, readRoot, expectedPath := d.Path(), d.Root, d.DiskPath()
 	go func() {
-		data, err := editor.ReadDisk(f.root, path)
+		data, err := editor.ReadDisk(readRoot, path, expectedPath)
 		a.post(func() {
 			delete(f.checking, d)
 			if f.closed || !f.containsDocument(d) {
@@ -342,7 +457,10 @@ func (a *application) checkDisk(f *fileWorkspace, d *editor.Document, force bool
 	}()
 }
 func (a *application) closeFile(f *fileWorkspace, d *editor.Document) {
-	if d.Saving || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()) {
+	if f == nil || f.closed || d == nil {
+		return
+	}
+	if d.Saving || a.fileBusyRoot == f.root || !d.Untitled() && a.sourcePathLocked(d.Path()) {
 		return
 	}
 	if f.viewCount(d) > 1 {
@@ -385,7 +503,9 @@ func (a *application) discardFile(f *fileWorkspace, d *editor.Document) {
 			break
 		}
 	}
-	f.tree.Unwatch(d.Path())
+	if !d.Untitled() {
+		f.tree.Unwatch(d.Path())
+	}
 	if s := f.find[d]; s != nil {
 		s.open = false
 		s.generation++
@@ -413,27 +533,6 @@ func (a *application) fileView(c *ui.Context) {
 		}
 	}()
 	ui.Column(c.Key("files:" + f.root)).Grow(1).MinHeight(0).Gap(6).Children(func() {
-		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "FILES · "+filepath.Base(a.project)).SingleLine().MaxWidth(180).Tooltip(f.root).Grow(1).MinWidth(0).FontSize(11).TextColor(muted)
-			ui.Button(c, "Quick open").OnClick(a.openQuick)
-			ui.Button(c, "Files").OnClick(func() { a.showSearch = false; a.showFileSidebar(f) })
-			ui.Button(c, "Search").OnClick(a.openSearch)
-			label := "Hide sidebar"
-			if a.fileSidebarLayout(f).SidebarClosed {
-				label = "Show sidebar"
-			}
-			ui.Button(c, label).OnClick(a.toggleFileSidebar)
-			a.iconButton(c, iconFilePlus, "New file").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New file", "") })
-			a.iconButton(c, iconFolderPlus, "New folder").Disabled(a.busy).OnClick(func() { a.askFileAction(f, "New folder", "") })
-			a.iconButton(c, iconRefresh, "Refresh files").OnClick(func() {
-				a.refreshFolderCapability(a.project)
-				f.tree.Refresh()
-				f.stale = true
-				for _, d := range f.docs {
-					a.checkDisk(f, d, false)
-				}
-			})
-		})
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			if !a.settings.SidebarRight {
 				a.fileSidebarView(c.Key("file-sidebar:"+f.root), f)
@@ -459,6 +558,21 @@ func (a *application) openQuick() {
 	a.refreshIndex(f)
 }
 func (a *application) refreshIndex(f *fileWorkspace) {
+	if f.loose {
+		f.index = []string{}
+		for _, d := range f.docs {
+			if !d.Untitled() {
+				f.index = append(f.index, d.Path())
+			}
+		}
+		for _, v := range f.images {
+			if !slices.Contains(f.index, v.path) {
+				f.index = append(f.index, v.path)
+			}
+		}
+		f.stale, f.indexing = false, false
+		return
+	}
 	if f.indexing || (!f.stale && f.index != nil) {
 		return
 	}
@@ -494,7 +608,12 @@ func (a *application) quickView(c *ui.Context) {
 	results := tree.Fuzzy(f.index, a.quickQuery, 40)
 	choose := func(i int) {
 		if i >= 0 && i < len(results) {
-			a.openFile(f, filepath.Join(f.root, filepath.FromSlash(f.index[results[i].Index])))
+			path := f.index[results[i].Index]
+			if f.loose {
+				a.openFileRoot(f, path, filepath.Dir(path))
+			} else {
+				a.openFile(f, filepath.Join(f.root, filepath.FromSlash(path)))
+			}
 			a.settingsOpen = false
 			a.quickOpen = false
 		}

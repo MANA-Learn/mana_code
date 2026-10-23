@@ -6,8 +6,6 @@ package markdown
 
 import (
 	"cmp"
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/egoist/mygo/ui"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -16,6 +14,7 @@ import (
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 	"html"
+	lexers "mana.local/chroma-lexers"
 	"mana/internal/mayoi/highlight"
 	"mana/internal/mayoi/vfs"
 	"net/url"
@@ -449,7 +448,7 @@ func markdownCode(code, language string) []markdownInline {
 	if language != "" {
 		lexer := lexers.Get(language)
 		if lexer != nil {
-			lexer = chroma.Coalesce(lexer)
+			lexer = highlight.Coalesce(lexer)
 		}
 		lines = highlight.Lex(lexer, strings.TrimSuffix(code, "\n"))
 	} else {

@@ -13,6 +13,7 @@ import (
 	"mana/internal/mayoi/settings"
 	"mana/internal/mayoi/theme"
 	"mana/internal/mayoi/vfs"
+	"mana/internal/physicalpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,6 +50,9 @@ type documentState struct {
 	primary                   *Document
 	closed                    bool
 	changes                   gitmarks.Marks
+	scopePath                 string
+	scopeRoot                 string
+	scopeErr                  error
 }
 
 // ReviewHint is supplied by the application; rendering never scans files.
@@ -68,11 +72,12 @@ func (d *Document) SetReviewHints(hints []ReviewHint, open func(string), add fun
 }
 
 type SaveRequest struct {
-	Root, Path string
-	Data       []byte
-	Expected   [32]byte
-	Snapshot   ui.TextSnapshot
-	CRLF       bool
+	Root, Path   string
+	Data         []byte
+	Expected     [32]byte
+	Snapshot     ui.TextSnapshot
+	CRLF         bool
+	expectedPath string
 }
 
 func (d *Document) SetReadOnly(value bool) { d.readOnly = value }
@@ -109,60 +114,108 @@ func (d *Document) Configure(p settings.Prefs, pal *theme.Palette) {
 }
 
 func Open(root, path string, notify func()) (*Document, error) {
-	if _, e := ValidatePath(root, path); e != nil {
-		return nil, e
-	}
-	d, e := readDocument(0, path, notify)
+	actualRoot, actual, e := validateDocumentPath(root, path)
 	if e != nil {
 		return nil, e
 	}
-	view := &Document{editor: newEditor(d), documentState: &documentState{Root: root}}
+	d, e := readDocument(0, actual, notify)
+	if e != nil {
+		return nil, e
+	}
+	d.path = path // UI/layout identity is distinct from the validated IO target.
+	state := &documentState{Root: root}
+	if !remote.Is(root) {
+		state.scopePath = actual
+		state.scopeRoot = actualRoot
+	}
+	view := &Document{editor: newEditor(d), documentState: state}
 	view.primary = view
 	return view, nil
 }
+
+// NewUntitled reuses Mayoi's in-memory document/editor, with no disk identity.
+func NewUntitled(root, title string, notify func()) *Document {
+	d := newDocument(0, "", "", highlight.New(nil, notify))
+	d.title, d.notify = title, notify
+	view := &Document{editor: newEditor(d), documentState: &documentState{Root: root}}
+	view.primary = view
+	return view
+}
+
+func (d *Document) Untitled() bool { return d.path == "" }
+func (d *Document) Name() string   { return d.name() }
+func (d *Document) Key() string {
+	if d.Untitled() {
+		return d.title
+	}
+	return d.path
+}
 func ValidatePath(root, path string) (string, error) {
+	_, actual, err := validateDocumentPath(root, path)
+	return actual, err
+}
+
+// Capture both identities from the same validation, including workspaces
+// containing an ordinary directory alias. Do not infer the root from a file.
+func validateDocumentPath(root, path string) (string, string, error) {
 	if remote.Is(root) {
-		return vfs.ResolveUnder(root, path, false)
+		actual, err := vfs.ResolveUnder(root, path, false)
+		return "", actual, err
 	}
-	realRoot, e := filepath.EvalSymlinks(root)
+	realRoot, e := physicalpath.Resolve(root)
 	if e != nil {
-		return "", e
+		return "", "", e
 	}
-	real, e := filepath.EvalSymlinks(path)
+	real, e := physicalpath.Resolve(path)
 	if e != nil {
-		return "", e
+		return "", "", e
 	}
 	rel, e := filepath.Rel(realRoot, real)
 	if e != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", errors.New("file is outside the current workspace")
+		return "", "", errors.New("file is outside the current workspace")
 	}
 	for _, p := range strings.Split(filepath.ToSlash(rel), "/") {
 		if strings.EqualFold(p, ".git") {
-			return "", errors.New("Git metadata is not editable here")
+			return "", "", errors.New("Git metadata is not editable here")
 		}
 	}
 	info, e := os.Lstat(path)
 	if e != nil {
-		return "", e
+		return "", "", e
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.New("only regular files can be edited")
+		return "", "", errors.New("only regular files can be edited")
 	}
-	return real, nil
+	return realRoot, real, nil
 }
-func ReadDisk(root, path string) ([]byte, error) {
-	if _, e := ValidatePath(root, path); e != nil {
+func ReadDisk(root, path string, expectedPath ...string) ([]byte, error) {
+	actual, e := ValidatePath(root, path)
+	if e != nil {
 		return nil, e
 	}
-	info, e := vfs.Stat(path)
+	if len(expectedPath) > 0 && expectedPath[0] != "" && !sameDiskPath(actual, expectedPath[0]) {
+		return nil, errors.New("file location changed; original buffer preserved")
+	}
+	info, e := vfs.Stat(actual)
 	if e != nil {
 		return nil, e
 	}
 	if info.Size() > maxOpenBytes {
 		return nil, errors.New("file is too large to open")
 	}
-	return vfs.ReadFileLimit(path, maxOpenBytes)
+	return vfs.ReadFileLimit(actual, maxOpenBytes)
 }
+func sameDiskPath(a, b string) bool {
+	if filepath.Separator == '\\' {
+		return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// DiskPath is the local physical identity captured on open/relocate. Capture it
+// on the UI thread before scheduling ReadDisk; remote IO uses its own guards.
+func (d *Document) DiskPath() string          { return d.scopePath }
+func (d *Document) DiskRoot() string          { return d.scopeRoot }
 func (d *Document) Path() string              { return d.path }
 func (d *Document) Text() string              { return d.buf.String() }
 func (d *Document) Version() uint64           { return d.buf.Version() }
@@ -206,12 +259,18 @@ func (d *Document) GoTo(line, col int) {
 	d.Focus()
 }
 func (d *Document) PrepareSave() (SaveRequest, error) {
+	if d.Untitled() {
+		return SaveRequest{}, errors.New("choose a path with Save As before saving")
+	}
 	if d.Conflict || d.Missing {
 		return SaveRequest{}, errors.New("file changed on disk; reload or resolve the conflict before saving")
 	}
+	if d.scopeErr != nil {
+		return SaveRequest{}, d.scopeErr
+	}
 	d.observe()
 	snap, data := d.encode()
-	return SaveRequest{d.Root, d.path, data, d.diskHash, snap, d.crlf}, nil
+	return SaveRequest{Root: d.Root, Path: d.path, Data: data, Expected: d.diskHash, Snapshot: snap, CRLF: d.crlf, expectedPath: d.scopePath}, nil
 }
 
 // ExportSave permits rescuing a conflicted buffer to a new, exclusive path.
@@ -219,7 +278,7 @@ func (d *Document) PrepareSave() (SaveRequest, error) {
 func (d *Document) ExportSave() SaveRequest {
 	d.observe()
 	snap, data := d.encode()
-	return SaveRequest{d.Root, d.path, data, d.diskHash, snap, d.crlf}
+	return SaveRequest{Root: d.Root, Path: d.path, Data: data, Expected: d.diskHash, Snapshot: snap, CRLF: d.crlf}
 }
 
 // Relocate runs on the UI thread after a validated filesystem rename/save-as.
@@ -233,6 +292,10 @@ func (d *Document) Relocate(root, path string) {
 		d.hl = highlight.New(highlight.Lexer(path), d.notify)
 	}
 	d.Root, d.path = root, path
+	d.scopeRoot, d.scopePath, d.scopeErr = "", "", nil
+	if !remote.Is(root) {
+		d.scopeRoot, d.scopePath, d.scopeErr = validateDocumentPath(root, path)
+	}
 	d.Missing, d.Conflict = false, false
 	d.Focus()
 }
@@ -251,15 +314,7 @@ func WriteSave(r SaveRequest) error {
 		_, e = c.WriteFileIf(rp, r.Data, info.Stamp())
 		return e
 	}
-	current, e := ReadDisk(r.Root, r.Path)
-	if e != nil {
-		return e
-	}
-	if sha256.Sum256(current) != r.Expected {
-		return errors.New("file changed on disk; save refused to preserve external changes")
-	}
-	_, e = vfs.WriteFile(r.Path, r.Data, 0644)
-	return e
+	return writeLocalSaveWithRetry(r)
 }
 func (d *Document) Saved(r SaveRequest) {
 	d.wrote(r.Snapshot, r.CRLF)

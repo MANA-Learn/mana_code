@@ -109,7 +109,7 @@ func (a *application) macroPromptOpen() bool {
 		if f.pendingClose != nil || f.search.replacePrompt != nil || f.editorStagePreview != nil {
 			return true
 		}
-		if g := f.scm; g != nil && (g.operationPreview != nil || g.commitPreview != nil || g.undoCommitPreview != nil || g.discardPreview != nil || g.needsStage) {
+		if g := f.scm; g != nil && (g.operationPreview != nil || g.commitPreview != nil || g.undoCommitPreview != nil || g.discardPreview != nil || g.discardBatch != nil || g.needsStage) {
 			return true
 		}
 	}
@@ -195,6 +195,9 @@ func (a *application) pumpCommandMacro(c *ui.Context) {
 		if g.stale {
 			a.followSCM(f)
 		}
+		if tab := a.activeDiffTab(); tab != nil {
+			g = tab.state
+		}
 		if g.running || g.reviewRunning || g.revealPath != "" || g.review != nil && (g.review.reviewLoading || a.scmVisible && g.review.reviewRevealPath != "") {
 			c.After(50 * time.Millisecond)
 			return
@@ -232,6 +235,9 @@ func (a *application) pumpCommandMacro(c *ui.Context) {
 	chain.ready = false
 	ok := a.runBinding(step.name, step.args, step.where)
 	chain.executing = false
+	if a.keys == nil || a.keys.chain != chain {
+		return // Project activation/close can retire this macro's owner.
+	}
 	if f := a.fileSpace(); f != nil {
 		chain.column = f.currentColumn()
 	}
@@ -264,5 +270,6 @@ func (a *application) commandMacroView(c *ui.Context) {
 	if a.macroPromptOpen() {
 		label += " · waiting for input"
 	}
-	ui.Button(c, fmt.Sprintf("Macro %d · Cancel", chain.done)).Tooltip(label).OnClick(a.cancelCommandMacro)
+	ui.Button(c, fmt.Sprintf("Macro %d · Cancel", chain.done)).Label("Cancel command macro").Tooltip(label).
+		MaxWidthPercent(100).MinWidth(0).Height(22).FontSize(11).SingleLine().OnClick(a.cancelCommandMacro)
 }

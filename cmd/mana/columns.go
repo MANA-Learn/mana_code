@@ -14,6 +14,10 @@ import (
 )
 
 type fileColumn struct {
+	transient      columnTab
+	previewPending *previewOpen
+	order          []columnTab
+	stripTabs      []columnTab
 	id             int
 	tabs           []*editor.Document
 	active         *editor.Document
@@ -24,6 +28,14 @@ type fileColumn struct {
 	terminals      []*sessionView
 	terminalActive bool
 	terminalView   ui.Handle
+	diffs          []*diffTab
+	diff           *diffTab
+	diffActive     bool
+	images         []*imageTab
+	image          *imageTab
+	revealed       columnTab
+	filesOver      bool
+	fileZones      bool
 }
 
 func (f *fileWorkspace) containsDocument(d *editor.Document) bool {
@@ -44,9 +56,7 @@ func (a *application) activateColumn(f *fileWorkspace, col *fileColumn, focus bo
 		return
 	}
 	changed := f.column != i || f.active != col.active || focus
-	if f.column != i {
-		f.activeImage = nil
-	}
+	f.activeImage = col.image
 	f.column, f.active = i, col.active
 	if col.terminalActive {
 		a.keyTerm = col.terminal
@@ -72,7 +82,9 @@ func (a *application) activateColumn(f *fileWorkspace, col *fileColumn, focus bo
 		}
 		if col.terminalActive && col.terminal != nil && col.terminal.term != nil {
 			col.terminalView.Focus()
-		} else if col.active != nil {
+		} else if col.image != nil {
+			col.image.focus = true
+		} else if col.active != nil && !col.diffActive {
 			col.active.Focus()
 		} else {
 			col.body.Focus()
@@ -92,12 +104,18 @@ func (a *application) showDocumentIn(f *fileWorkspace, col *fileColumn, d *edito
 		f.activeImage = nil
 	}
 	if col == nil {
-		f.active = d
-		a.bindLayoutView(f, d)
-		a.scheduleFileLayout(f)
-		return d
+		col = a.fileOpenColumn(f)
 	}
-	col.terminalActive = false
+	if col == nil {
+		f.nextColumn++
+		col = &fileColumn{id: f.nextColumn, weight: 1, tabs: slices.Clone(f.docs), active: f.active}
+		f.columns = []*fileColumn{col}
+		f.column = 0
+		f.fileColumn = col
+	}
+	insertAt := slices.Index(col.orderedTabs(), col.activeTab()) + 1
+	col.terminalActive, col.diffActive = false, false
+	col.image = nil
 	for _, v := range col.tabs {
 		if v.SameBuffer(d) {
 			a.bindLayoutView(f, v)
@@ -123,6 +141,7 @@ func (a *application) showDocumentIn(f *fileWorkspace, col *fileColumn, d *edito
 		return nil
 	}
 	col.tabs = append(col.tabs, shown)
+	col.placeTab(columnTab{doc: shown}, insertAt)
 	a.bindLayoutView(f, shown)
 	col.active = shown
 	a.scheduleFileLayout(f)
@@ -133,8 +152,34 @@ func (a *application) showDocumentIn(f *fileWorkspace, col *fileColumn, d *edito
 }
 
 func (a *application) splitFileRight() {
+	if s := a.activeTerminalTab(); s != nil {
+		a.splitTerminalRight(a.fileSpace(), s)
+		return
+	}
+	if v := a.activeImage(); v != nil {
+		a.splitImageRight(a.fileSpace(), v)
+		return
+	}
+	if tab := a.activeDiffTab(); tab != nil {
+		f := a.fileSpace()
+		if f.closed || a.busy {
+			return
+		}
+		if len(f.columns) >= 8 {
+			a.reportError("At most eight columns can be open")
+			return
+		}
+		from := f.currentColumn()
+		from.weight /= 2
+		f.nextColumn++
+		col := &fileColumn{id: f.nextColumn, weight: from.weight}
+		f.columns = slices.Insert(f.columns, f.column+1, col)
+		copy := a.addDiffTab(f, col, tab.state.choice, tab.viewState(f))
+		a.showDiffTab(f, col, copy)
+		return
+	}
 	f, d := a.activeDocument()
-	if f == nil || d == nil || a.busy || a.scmVisible || a.tabTerminal {
+	if f == nil || d == nil || a.busy || a.scmReviewVisible() || a.tabTerminal {
 		return
 	}
 	if len(f.columns) >= 8 {
@@ -182,6 +227,12 @@ func (f *fileWorkspace) viewCount(d *editor.Document) int {
 }
 
 func (a *application) releaseColumnView(f *fileWorkspace, col *fileColumn, d *editor.Document) {
+	if col.transient.doc == d {
+		col.transient = columnTab{}
+	}
+	if col.revealed.doc == d {
+		col.revealed = columnTab{}
+	}
 	defer a.scheduleFileLayout(f)
 	previous := f.currentColumn()
 	a.closeViewState(f, d)
@@ -193,9 +244,11 @@ func (a *application) releaseColumnView(f *fileWorkspace, col *fileColumn, d *ed
 			col.active = col.tabs[len(col.tabs)-1]
 		} else if col.terminal != nil {
 			col.terminalActive = true
+		} else if col.diff != nil {
+			col.diffActive = true
 		}
 	}
-	if len(col.tabs) == 0 && col.terminal == nil && !col.locked && !slices.ContainsFunc(f.columns, func(c *fileColumn) bool { return c != col && c.locked }) {
+	if len(col.tabs) == 0 && len(col.images) == 0 && col.terminal == nil && len(col.diffs) == 0 && !col.locked && !slices.ContainsFunc(f.columns, func(c *fileColumn) bool { return c != col && c.locked }) {
 		f.columns = slices.DeleteFunc(f.columns, func(c *fileColumn) bool { return c == col })
 	}
 	if len(f.columns) > 0 {
@@ -210,57 +263,30 @@ func (a *application) releaseColumnView(f *fileWorkspace, col *fileColumn, d *ed
 }
 
 func (a *application) moveFileTab(by int) {
-	if s := a.activeTerminalTab(); s != nil {
-		f := a.fileSpace()
-		at := f.column + by
-		if at < 0 || at > len(f.columns) || at == len(f.columns) && len(f.columns) >= 8 {
-			return
-		}
-		if at == len(f.columns) {
-			from := f.currentColumn()
-			from.weight /= 2
-			f.nextColumn++
-			f.columns = append(f.columns, &fileColumn{id: f.nextColumn, weight: from.weight})
-		}
-		a.terminalToColumn(f, s, f.columns[at])
-		return
-	}
-	f, d := a.activeDocument()
-	if f == nil || d == nil {
+	f := a.fileSpace()
+	if f == nil || f.closed {
 		return
 	}
 	from := f.currentColumn()
-	toIndex := f.column + by
-	if from == nil || toIndex < 0 || toIndex >= len(f.columns) {
+	if from == nil {
 		return
 	}
-	to := f.columns[toIndex]
-	for _, v := range to.tabs {
-		if v.SameBuffer(d) {
-			a.releaseColumnView(f, from, d)
-			to.active = v
-			to.terminalActive = false
-			a.activateColumn(f, to, true)
+	tab := from.activeTab()
+	at := f.column + by
+	if at < 0 || at > len(f.columns) {
+		return
+	}
+	if at == len(f.columns) {
+		if tab.doc != nil || len(f.columns) >= 8 {
 			return
 		}
+		f.nextColumn++
+		from.weight /= 2
+		f.columns = append(f.columns, &fileColumn{id: f.nextColumn, weight: from.weight})
 	}
-	from.tabs = slices.DeleteFunc(from.tabs, func(v *editor.Document) bool { return v == d })
-	if len(from.tabs) == 0 && from.terminal == nil && !from.locked && !slices.ContainsFunc(f.columns, func(c *fileColumn) bool { return c != from && c.locked }) {
-		f.columns = slices.DeleteFunc(f.columns, func(c *fileColumn) bool { return c == from })
-	} else if len(from.tabs) > 0 {
-		from.active = from.tabs[len(from.tabs)-1]
-	} else {
-		from.active = nil
-		if from.terminal != nil {
-			from.terminalActive = true
-		}
-	}
-	to.tabs = append(to.tabs, d)
-	to.active = d
-	to.terminalActive = false
-	a.activateColumn(f, to, true)
+	to := f.columns[at]
+	a.dropMixedTab(f, to, tab, len(to.orderedTabs()))
 }
-
 func (a *application) closeViewState(f *fileWorkspace, d *editor.Document) {
 	if m := f.previews[d]; m != nil {
 		m.cancel()
@@ -291,10 +317,12 @@ func cancelBufferPreviews(f *fileWorkspace, d *editor.Document) {
 }
 
 func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
+	a.finishPendingTabClose(f)
+	a.advanceTabClose(f)
 	a.beginFileLayout(f)
 	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
 		a.fileLayoutBanner(c, f)
-		if len(f.columns) == 0 || f.activeImage != nil {
+		if len(f.columns) == 0 {
 			a.editorColumnView(c, f, nil)
 			return
 		}
@@ -309,27 +337,18 @@ func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
 		ui.Row(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			for i, col := range f.columns {
 				box := ui.Column(c.Key(col.id)).Bind(&col.body).Basis(0).Grow(col.weight).MinWidth(0).MinHeight(0).Clip().Label(fmt.Sprintf("Editor column %d", col.id))
-				if col.active == nil || col.terminalActive && col.terminal != nil && col.terminal.term == nil {
+				over := a.takeColumnFiles(box, f, col)
+				col.filesOver = col.filesOver || over
+				if col.diffActive || col.active == nil || col.terminalActive && col.terminal != nil && col.terminal.term == nil {
 					box = box.Focusable()
 				}
 				if col == f.currentColumn() {
 					box.BorderWidth(1, 0, 0, 0).BorderColor(accent.Alpha(0.5))
 				}
 				box.Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						name := "Working column"
-						if col.locked {
-							name = "Locked column"
-						}
-						ui.Text(c, name).TextColor(muted).FontSize(10).Grow(1)
-						label := "Lock column"
-						if col.locked {
-							label = "Unlock column"
-						}
-						ui.Button(c, label).OnClick(func() { a.toggleColumnLock(f, col) })
-					})
 					a.editorColumnView(c, f, col)
-					if col == f.currentColumn() && (col.terminalActive && col.terminalView.Focused(c) || !col.terminalActive && col.active != nil && col.active.Focused(c) || (col.active == nil || col.terminalActive && col.terminal != nil && col.terminal.term == nil) && col.body.Focused(c)) {
+					a.mixedDropZones(c, f, col)
+					if col == f.currentColumn() && (col.diffActive && col.body.FocusWithin(c) || col.terminalActive && col.terminalView.Focused(c) || !col.terminalActive && !col.diffActive && col.active != nil && col.active.Focused(c) || (col.active == nil || col.terminalActive && col.terminal != nil && col.terminal.term == nil) && col.body.Focused(c)) {
 						f.columnFocus = false
 					}
 					if i+1 < len(f.columns) {

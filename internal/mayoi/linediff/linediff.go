@@ -1,7 +1,7 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/linediff/linediff.go
-// MANA adaptation: source attribution only.
+// MANA adaptation: preserve Myers decisions; preallocate the backtracked script.
 // Package linediff compares two texts line by line, for the marks of the
 // lines changed since a version of a file and for showing the changes.
 package linediff
@@ -231,7 +231,12 @@ func myers(a, b []string) ([]op, bool) {
 // backtrack walks the trace of myers back from the end, and returns the
 // script from the start.
 func backtrack(trace [][]int, n, m int) []op {
+	// A shortest script has d edits and (n+m-d)/2 equal operations.
+	// Reserve its exact length to avoid copying long unchanged runs as it grows.
 	var ops []op
+	if size := (n + m + len(trace) - 1) / 2; size > 0 {
+		ops = make([]op, 0, size)
+	}
 	x, y := n, m
 	for d := len(trace) - 1; d > 0; d-- {
 		prev := trace[d-1] // v of step d-1, from k = -d to d

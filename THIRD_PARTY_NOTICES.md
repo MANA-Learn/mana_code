@@ -10,9 +10,22 @@ The Go runtime and linked Go dependencies are governed by their respective licen
 
 MANA Code's original source is distributed under the MIT license in LICENSE. Existing third-party copyright and license notices remain applicable to their respective code and assets.
 
+Source-only benchmark data in `testdata/mayoi/editor.go.txt` reproduces Mayoi's
+`cmd/mayoi/editor.go` at `119343b4458453c0a52f9bce8238fc5903cd9eff` verbatim.
+Copyright (c) 2026 chencheng <sorrycc@gmail.com>; its original MIT license is
+retained beside the fixture. This data is not compiled into the application.
+
 Prototype 0.6 incorporates Mayoi's workspace tree, file index, fuzzy matcher, highlighting, VFS/remote dependencies and extracted document/editing algorithms under internal/mayoi, plus its gotoLine parser, local workspace search matching/previews, line/word diff algorithms, paired-line alignment and unchanged-context folding, hunk overlap/inversion helpers and StageText (adapted to a guarded alternate index). Copyright (c) 2026 chencheng <sorrycc@gmail.com>. Mayoi is licensed under MIT; the complete original notice is included in licenses/Mayoi-LICENSE.txt. Derived source files retain their notices and provenance. Exact paths, revision and adaptations are recorded in UPSTREAM.md, included with the distribution. Prototype 0.6 also reuses Mayoi Markdown parsing/native rendering, image reading helpers, Vim engine, bracket matching and corresponding tests. Goldmark v1.7.13 is MIT licensed; its original license is included in the distribution. No Mayoi artwork or branding was imported. MANA Code is independently maintained and is not an official Mayoi release.
 
 Syntax highlighting uses Chroma v2 (MIT) and regexp2 (MIT); their original licenses are bundled alongside other linked Go dependencies.
+
+MANA includes the Chroma v2.27.0 lexer subpackage at commit
+`a6d00fe2cdfc88da0b91396e577da16c75c9c7fb` in `third_party/chroma-lexers`.
+Its 279 XML resources are stored with lossless gzip compression; language rules
+and handwritten lexers are retained. The original copyright and full license are
+in that directory's `COPYING` and in the distribution's dependency license files.
+Original paths/checksums and the small registry/filesystem changes are documented
+in `UPSTREAM.md` and `third_party/chroma-lexers/UPSTREAM-FILES.json`.
 
 Prototype 0.7 exposes the imported Mayoi SSH/VFS with Windows transport, guarded remote editing and MANA session integration. Test-only loopback SSH uses golang.org/x/crypto (BSD-3-Clause); it is not linked into the application. Original notices remain intact; see UPSTREAM.md.
 

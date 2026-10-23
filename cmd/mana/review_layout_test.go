@@ -14,11 +14,12 @@ func TestReviewAutomaticLayoutResizeFontAndExplicitChoice(t *testing.T) {
 	if e := tt.Click("Changes: code.txt"); e != nil {
 		t.Fatal(e)
 	}
-	g := f.sourceControl()
-	pump(func() bool { return g.review != nil && !g.reviewRunning && g.review.reviewModel != nil })
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
 	tt.Frame()
 	tt.Frame()
-	s := g.review
+	s := scmDisplayed(a, f).review
 	if !s.reviewAuto || s.reviewRenderedSplit {
 		t.Fatal("narrow window did not choose inline")
 	}

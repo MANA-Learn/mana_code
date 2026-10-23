@@ -8,6 +8,7 @@ package imageview
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"io"
 	"os"
@@ -62,8 +63,17 @@ func Load(root, path string) (*Image, error) {
 }
 
 func readImage(path string) ([]byte, error) {
+	return ReadLimit(path, MaxBytes)
+}
+
+// ReadLimit shares the regular-file/nonblocking IO guard with project logos.
+// Image viewers retain their existing limit; logos use the upstream 64 MiB.
+func ReadLimit(path string, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, errors.New("invalid image read limit")
+	}
 	if remote.Is(path) {
-		return vfs.ReadFileLimit(path, MaxBytes)
+		return vfs.ReadFileLimit(path, limit)
 	}
 	f, e := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if e != nil {
@@ -74,12 +84,12 @@ func readImage(path string) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	if !info.Mode().IsRegular() || info.Size() > MaxBytes {
-		return nil, errors.New("image must be a regular file of at most 32 MiB")
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, fmt.Errorf("image must be a regular file of at most %d MiB", limit>>20)
 	}
-	data, e := io.ReadAll(io.LimitReader(f, MaxBytes+1))
-	if len(data) > MaxBytes {
-		return nil, errors.New("image exceeds 32 MiB")
+	data, e := io.ReadAll(io.LimitReader(f, limit+1))
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("image exceeds %d MiB", limit>>20)
 	}
 	return data, e
 }

@@ -76,11 +76,11 @@ func TestReviewImmutableReferencesAndLayerSpecificInlineCards(t *testing.T) {
 	for _, n := range []*reviewnote.Note{staged, removed, history} {
 		a.goToReviewNote(root, n)
 		pump(func() bool {
-			return !a.busy && f.scm.review != nil && !f.scm.reviewRunning && f.scm.review.reviewModel != nil && f.scm.review.reviewRevealID == "" && tt.HasText(n.Text)
+			return !a.busy && scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil && scmDisplayed(a, f).review.reviewRevealID == "" && tt.HasText(n.Text)
 		})
 		for _, other := range []*reviewnote.Note{staged, removed, history} {
 			if other != n && tt.HasText(other.Text) {
-				t.Fatalf("comment leaked into another comparison %s/%s; status=%q modal=%q group=%v label=%q", n.ID, other.ID, a.status, a.reviewRoot, f.scm.choice.group, f.scm.review.reviewLabel)
+				t.Fatalf("comment leaked into another comparison %s/%s; status=%q modal=%q group=%v label=%q", n.ID, other.ID, a.status, a.reviewRoot, f.scm.choice.group, scmDisplayed(a, f).review.reviewLabel)
 			}
 		}
 		if out := os.Getenv("MANA_INLINE_REVIEW_SHOT"); out != "" && n == staged {
@@ -114,21 +114,23 @@ func TestReviewAnchorsMoveWithDiffAndKeepOutdatedSnippet(t *testing.T) {
 	g := f.sourceControl()
 	r := a.reviewSpace(root)
 	pump(func() bool {
-		return g.review != nil && !g.reviewRunning && g.review.reviewModel != nil && reviewAnchorsReady(g.review, r) && tt.HasText(n.Text)
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil && reviewAnchorsReady(scmDisplayed(a, f).review, r) && tt.HasText(n.Text)
 	})
 	if e := os.WriteFile(filepath.Join(root, "code.txt"), []byte("new first\ndisk\n"), 0644); e != nil {
 		t.Fatal(e)
 	}
 	g.stale = true
 	tt.Frame()
-	pump(func() bool { return !g.running && !g.reviewRunning && r.notes[0].From == 1 && tt.HasText(n.Text) })
+	pump(func() bool {
+		return !g.running && !scmDisplayed(a, f).reviewRunning && r.notes[0].From == 1 && tt.HasText(n.Text)
+	})
 	if e := os.WriteFile(filepath.Join(root, "code.txt"), []byte("replacement\n"), 0644); e != nil {
 		t.Fatal(e)
 	}
 	g.stale = true
 	tt.Frame()
 	pump(func() bool {
-		return !g.running && !g.reviewRunning && r.notes[0].Outdated && tt.HasText("outdated") && tt.HasText("+disk")
+		return !g.running && !scmDisplayed(a, f).reviewRunning && r.notes[0].Outdated && tt.HasText("outdated") && tt.HasText("+disk")
 	})
 }
 
@@ -162,10 +164,10 @@ func TestReviewNavigationRevealsOnlyItsFoldedContext(t *testing.T) {
 	}
 	a.goToReviewNote(root, n)
 	pump(func() bool {
-		return !a.busy && f.scm.review != nil && !f.scm.reviewRunning && f.scm.review.reviewModel != nil && f.scm.review.reviewRevealID == "" && tt.HasText(n.Text)
+		return !a.busy && scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil && scmDisplayed(a, f).review.reviewRevealID == "" && tt.HasText(n.Text)
 	})
 	opened := 0
-	for _, v := range f.scm.review.reviewOpen {
+	for _, v := range scmDisplayed(a, f).review.reviewOpen {
 		if v {
 			opened++
 		}
@@ -249,11 +251,13 @@ func TestReviewDiffShiftRangeCopiesAndCommentsMixedLines(t *testing.T) {
 	if e := tt.Click("Changes: code.txt"); e != nil {
 		t.Fatal(e)
 	}
-	pump(func() bool { return f.scm.review != nil && !f.scm.reviewRunning && f.scm.review.reviewModel != nil })
-	if e := tt.Click("Select review new line code.txt:1"); e != nil {
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
+	if e := tt.Click("Select review new line code.txt:1 [Unstaged]"); e != nil {
 		t.Fatal(e)
 	}
-	if e := tt.ClickWith(ui.Shift, "Select review new line code.txt:3"); e != nil {
+	if e := tt.ClickWith(ui.Shift, "Select review new line code.txt:3 [Unstaged]"); e != nil {
 		t.Fatal(e)
 	}
 	tt.Frame()
@@ -287,7 +291,7 @@ func TestReviewDiffShiftRangeCopiesAndCommentsMixedLines(t *testing.T) {
 	if e := tt.Click("Close review comments"); e != nil {
 		t.Fatal(e)
 	}
-	if e := tt.Click("Select review new line code.txt:1"); e != nil {
+	if e := tt.Click("Select review new line code.txt:1 [Unstaged]"); e != nil {
 		t.Fatal(e)
 	}
 	tt.Key(ui.Shift, ui.KeyDown)

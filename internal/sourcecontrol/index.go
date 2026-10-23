@@ -10,6 +10,7 @@ import (
 	"mana/internal/mayoi/git"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
+	"mana/internal/physicalpath"
 	"mana/internal/workspace"
 	"os"
 	"path/filepath"
@@ -43,6 +44,7 @@ type Plan struct {
 	paths                              []string
 	index                              image
 	text                               *string
+	symlinks                           map[string]string
 	editorExpanded, editorConfirmed    bool
 	editorBefore                       string
 }
@@ -100,11 +102,11 @@ func inspect(r *git.Repo, req Request) (Plan, error) {
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return p, errors.New("opened folder was redirected")
 		}
-		realRoot, e := filepath.EvalSymlinks(r.Root)
+		realRoot, e := physicalpath.Resolve(r.Root)
 		if e != nil {
 			return p, e
 		}
-		realScope, e := filepath.EvalSymlinks(req.Scope)
+		realScope, e := physicalpath.Resolve(req.Scope)
 		if e != nil {
 			return p, e
 		}
@@ -153,7 +155,12 @@ func inspect(r *git.Repo, req Request) (Plan, error) {
 	if len(paths) > 100000 {
 		return p, errors.New("too many selected paths")
 	}
+	entries := make(map[string]git.Entry, len(st.Entries))
+	for _, entry := range st.Entries {
+		entries[filepath.Clean(entry.Path)] = entry
+	}
 	fingerprints := make([]string, 0, len(paths))
+	symlinks := map[string]string{}
 	for _, file := range paths {
 		if !SameScope(req.Scope, file) {
 			return p, errors.New("selected file leaves opened folder")
@@ -164,7 +171,7 @@ func inspect(r *git.Repo, req Request) (Plan, error) {
 		}
 		// Use the same parent-link and Git-metadata protection as session/file IO,
 		// with the selected folder as the boundary, without granting Store ownership.
-		resolved, e := workspace.ResolvePath(req.Scope, filepath.ToSlash(rel))
+		resolved, e := workspace.ResolveEntryPath(req.Scope, filepath.ToSlash(rel))
 		if e != nil {
 			return p, e
 		}
@@ -178,6 +185,45 @@ func inspect(r *git.Repo, req Request) (Plan, error) {
 		}
 		if e != nil {
 			return p, e
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			// A gitlink replaced by a directory alias retains the existing
+			// refusal; this branch grants only opaque file-link publication.
+			if entries[filepath.Clean(file)].Submodule() || r.IndexGitlink(file) {
+				return p, errors.New("submodule worktree was redirected")
+			}
+			target, err := vfs.ReadlinkContext(r.Context(), file)
+			if err != nil {
+				return p, err
+			}
+			if len(target) > 64<<10 {
+				return p, errors.New("symlink text exceeds index preview limit")
+			}
+			symlinks[file] = target
+			fingerprints = append(fingerprints, file+"\x00symlink:"+sum([]byte(target)))
+			continue
+		}
+		if info.IsDir() {
+			entry := entries[filepath.Clean(file)]
+			if !entry.Submodule() && !entry.Untracked() {
+				return p, errors.New("selected directory is not a changed submodule or nested repository")
+			}
+			if e := validateGitlinkDirectory(req.Scope, file); e != nil {
+				return p, e
+			}
+			hash := ""
+			if !req.Unstage {
+				var exists bool
+				hash, exists, e = r.WorkSubproject(file, false)
+				if e != nil {
+					return p, e
+				}
+				if !exists {
+					return p, errors.New("submodule has no checked-out commit to stage")
+				}
+			}
+			fingerprints = append(fingerprints, file+"\x00gitlink:"+hash)
+			continue
 		}
 		if !info.Mode().IsRegular() {
 			return p, errors.New("staging this entry requires regular files")
@@ -200,7 +246,7 @@ func inspect(r *git.Repo, req Request) (Plan, error) {
 		fingerprints = paths
 	}
 	signature, _ := json.Marshal([]any{r.Root, r.Dir, req.Scope, st.Head, st.Branch, imageHash(idx), fingerprints})
-	return Plan{request: req, root: r.Root, dir: r.Dir, head: st.Head, branch: st.Branch, signature: sum(signature), paths: paths, index: idx}, nil
+	return Plan{request: req, root: r.Root, dir: r.Dir, head: st.Head, branch: st.Branch, signature: sum(signature), paths: paths, index: idx, symlinks: symlinks}, nil
 }
 func readIndex(file string) (image, error) {
 	info, e := vfs.Lstat(file)
@@ -261,7 +307,20 @@ func (m *Manager) Apply(r *git.Repo, p Plan) (checkpoint string, result error) {
 	} else if p.request.Unstage {
 		e = alt.Unstage(p.paths...)
 	} else {
-		e = alt.Stage(p.paths...)
+		var regular []string
+		for _, path := range p.paths {
+			if _, link := p.symlinks[path]; !link {
+				regular = append(regular, path)
+			}
+		}
+		if len(regular) > 0 {
+			e = alt.Stage(regular...)
+		}
+		for _, path := range p.paths {
+			if target, link := p.symlinks[path]; link && e == nil {
+				e = alt.StageSymlink(path, target)
+			}
+		}
 	}
 	if e != nil {
 		return "", e

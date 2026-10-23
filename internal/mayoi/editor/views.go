@@ -62,6 +62,13 @@ func (d *Document) CloseView() {
 
 func (d *Document) ClearFocus() { d.focusNext = false; d.vscroll.CancelFocus() }
 
+// Park follows pinned Mayoi view.go hideEditor before reparenting its frame.
+func (d *Document) Park() {
+	d.revealFrame = 0
+	d.resync = true
+	d.ClearFocus()
+}
+
 func (d *Document) SetViewChangeListener(changed func()) { d.onViewChange = changed }
 
 // ViewState/RestoreViewState adapt Mayoi rememberTabs/restoreEditor. Only
@@ -75,6 +82,7 @@ func (d *Document) ViewState() settings.Tab {
 }
 
 func (d *Document) RestoreViewState(s settings.Tab) {
+	d.revealFrame = 0
 	d.wrapOverride = nil
 	if s.Wrap != nil {
 		w := *s.Wrap

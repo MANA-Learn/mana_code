@@ -5,6 +5,7 @@ package vfs
 import (
 	"os"
 	"sync"
+	"syscall"
 )
 
 type localReadFile struct {
@@ -25,11 +26,22 @@ func (f *localReadFile) Close() error {
 }
 
 func openLocalRead(path string) (*localReadFile, error) {
+	return openLocalReadFlags(path, os.O_RDONLY)
+}
+
+// OpenLocalReadNonblocking coordinates a guarded regular-file preview with
+// editor-owned writes on Windows, while preserving nonblocking FIFO checks.
+// Callers validate scope/type/identity and must close the returned reader.
+func OpenLocalReadNonblocking(path string) (*localReadFile, error) {
+	return openLocalReadFlags(path, os.O_RDONLY|syscall.O_NONBLOCK)
+}
+
+func openLocalReadFlags(path string, flags int) (*localReadFile, error) {
 	lock := localPathLock(path)
 	if lock != nil {
 		lock.RLock()
 	}
-	file, err := os.Open(path)
+	file, err := os.OpenFile(path, flags, 0)
 	if err != nil {
 		if lock != nil {
 			lock.RUnlock()

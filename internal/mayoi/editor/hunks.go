@@ -14,7 +14,7 @@ import (
 )
 
 func (d *Document) RefreshChanges(post func(func())) {
-	if !d.ViewClosed() {
+	if !d.ViewClosed() && !d.Untitled() {
 		d.changes.Refresh(d.path, d.Snapshot(), post)
 	}
 }
@@ -171,7 +171,7 @@ func (d *Document) changeWidgets(c *ui.Context, g geometry, first, last int, gut
 		if line > last || end < first {
 			continue
 		}
-		top := max(float32(0), 8+g.top(line)-d.vscroll.Y)
+		top := max(float32(len(d.sticky))*d.font.lineH, 8+g.top(line)-d.vscroll.Y)
 		bottom := min(viewH, 8+g.top(end)-d.vscroll.Y)
 		if bottom <= top {
 			continue

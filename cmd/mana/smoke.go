@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/agent"
+	mremote "mana/internal/mayoi/remote"
 	"mana/internal/mayoi/search"
 	"mana/internal/workspace"
 	"os"
@@ -26,10 +28,12 @@ func (a *application) smoke(report string) {
 	go func() {
 		ticker := time.NewTicker(200 * time.Millisecond)
 		defer ticker.Stop()
-		deadline := time.Now().Add(70 * time.Second)
+		deadline := time.Now().Add(120 * time.Second)
 		stage := 0
 		var finished atomic.Bool
 		var liveA, liveB bool
+		var diffAckStarted bool
+		var liveALatency, liveBLatency int64
 		var liveTheme bool
 		var liveColumn, liveColumnReturned bool
 		var liveShellTabs bool
@@ -37,11 +41,43 @@ func (a *application) smoke(report string) {
 		var backgroundShell *sessionView
 		var firstShellTab, closedShellTab *sessionView
 		var beforeA, beforeB, probe string
+		var launchBefore uint64
+		var launchRoot string
+		var launchDone bool
+		var launchError error
+		var liveLaunchFile bool
+		var looseShell *sessionView
+		var liveLooseTerminal bool
+		var liveMixedLocal bool
+		var nativeWindowsStarted, nativeWindowsReady bool
+		var chromeStarted, chromeReady bool
+		var chrome nativeChromeProof
 		finish := func(result map[string]any) {
 			if result["passed"] == true {
+				result["live_diff_a_observation_ms"] = liveALatency
+				result["live_diff_b_observation_ms"] = liveBLatency
 				result["project_close_keeps_sessions"] = liveProjectClose
 				result["workspace_replace_auto_diff"] = liveWorkspaceReplace
 				result["commit_push_bound_repository"] = liveCommitPush
+				result["single_state_owner_forward"] = launchDone && launchError == nil && a.launchReceived > launchBefore
+				result["cli_file_position"] = liveLaunchFile
+				result["loose_terminal_home_attention"] = liveLooseTerminal
+				result["attention_requires_explicit_handling"] = liveProjectAttention && liveLooseTerminal
+				result["mixed_remote_local_files"] = liveMixedLocal
+				result["native_multiwindow_lifecycle"] = nativeWindowsReady
+				result["native_project_tabs_reparent"] = nativeWindowsReady
+				result["native_cross_owner_attention"] = nativeWindowsReady
+				result["native_reparent_terminal_capture"] = nativeWindowsReady
+				result["native_project_rail_move_close"] = nativeWindowsReady
+				result["native_project_command_navigation"] = nativeWindowsReady
+				if runtime.GOOS == "windows" {
+					result["native_system_menu_bar"] = chrome.menuBar
+					result["native_system_menu_popup"] = chrome.menuPopup
+					result["native_system_menu_popup_labels"] = chrome.popupLabels
+					result["native_system_menu_reachable"] = chrome.menuReachable()
+					result["native_caption_buttons"] = chrome.buttons
+					result["native_caption_actions"] = chrome.controls
+				}
 			}
 			if finished.Swap(true) {
 				return
@@ -53,12 +89,66 @@ func (a *application) smoke(report string) {
 			a.win.Close()
 		}
 		fail := func(e error) {
-			finish(map[string]any{"passed": false, "error": e.Error(), "stage": stage, "status": a.status})
+			result := map[string]any{"passed": false, "error": e.Error(), "stage": stage, "status": a.status}
+			if stage == 2 && len(a.sessions) >= 2 {
+				var sessions []map[string]any
+				for _, s := range a.sessions[len(a.sessions)-2:] {
+					preview := s.diff
+					if len(preview) > 4096 {
+						preview = preview[:4096]
+					}
+					detail := map[string]any{"name": s.data.Name, "running": s.running, "revision": s.watchRevision, "error": s.diffError, "diff": preview, "message": s.message}
+					if s.term != nil {
+						detail["terminal_text"] = s.term.Text()
+					}
+					sessions = append(sessions, detail)
+				}
+				result["live_diff_sessions"] = sessions
+			}
+			if looseShell != nil {
+				result["loose_directory"] = looseShell.terminalDirectory()
+				result["loose_running"] = looseShell.running
+				if looseShell.term != nil {
+					result["loose_terminal_text"] = looseShell.term.Text()
+				}
+			}
+			finish(result)
 		}
 		complete := func() {
+			if runtime.GOOS == "windows" && !chromeReady {
+				if !chromeStarted {
+					chromeStarted = true
+					a.smokeNativeChrome(func(proof nativeChromeProof, err error) {
+						a.post(func() {
+							if finished.Load() {
+								return
+							}
+							if err != nil {
+								fail(err)
+								return
+							}
+							chrome, chromeReady = proof, true
+						})
+					})
+				}
+				return
+			}
 			// Completion is reached only after editor save and undo update live diff.
-			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention || !liveProjectClose || !liveWorkspaceReplace || !liveCommitPush {
+			if !liveColumn || !liveColumnReturned || !liveShellTabs || !liveProjectAttention || !liveProjectClose || !liveWorkspaceReplace || !liveCommitPush || !liveLooseTerminal || !liveMixedLocal {
 				fail(fmt.Errorf("live terminal column round trip was not verified"))
+				return
+			}
+			if !nativeWindowsReady {
+				if !nativeWindowsStarted {
+					nativeWindowsStarted = true
+					a.smokeNativeWindows(report, func(err error) {
+						if err != nil {
+							fail(err)
+						} else {
+							nativeWindowsReady = true
+						}
+					})
+				}
 				return
 			}
 			finish(map[string]any{"project_rail_background_attention": liveProjectAttention, "editor_terminal_tabs_close_reopen": liveShellTabs, "standalone_shell_isolation": true, "terminal_locked_column_live_move": liveColumn && liveColumnReturned, "theme_settings_preserve_running_terminals": liveTheme, "passed": true, "native_window": true, "ghostty_terminals": 2, "real_bell_and_notify": true, "saved_profile_launch": true, "session_cwd": true, "auto_refresh_while_running": liveA && liveB, "background_auto_refresh": true, "rollback_auto_refresh": true, "undo_auto_refresh": true, "source_preserved": true, "installed_cli_probe": probe, "editor_save_auto_diff": true, "editor_undo_save_auto_diff": true, "native_tab_layout": true, "workspace_search": true, "session_split_diff": true, "hunk_stage_unstage_revert": true, "hunk_revert_undo": true, "editor_columns_shared_history": true, "svg_native_live_preview": true, "markdown_native_live_preview": true, "vim_mode_and_editor_undo": true})
@@ -101,6 +191,7 @@ func (a *application) smoke(report string) {
 							fail(e)
 							return
 						}
+						cmd = demoSmokeAckCommand(cmd)
 						id := fmt.Sprintf("smoke-agent-%s", s.data.ID)
 						next.Profiles = append(next.Profiles, agent.Profile{ID: id, Name: fmt.Sprintf("Smoke agent %d", i), Command: quoteCommand(cmd)})
 						_ = next.Bind(s.data.ID, s.data.Project, id)
@@ -109,7 +200,7 @@ func (a *application) smoke(report string) {
 					stage = 1
 					a.job("Smoke: saving profiles…", func() (func(), error) {
 						e := next.Save(a.store.Root)
-						return func() { a.agents = next; a.selected = x; a.project = x.data.Project; a.launchAgent(x) }, e
+						return func() { a.publishAgents(next); a.selected = x; a.project = x.data.Project; a.launchAgent(x) }, e
 					})
 				case 1:
 					a.launchAgent(y)
@@ -157,11 +248,38 @@ func (a *application) smoke(report string) {
 							liveColumnReturned = true
 						}
 					}
-					if x.running && strings.Contains(x.diff, "Hello from agent A") {
+					if !liveA && x.running && strings.Contains(x.diff, "Hello from agent A") {
 						liveA = true
+						if info, err := os.Stat(filepath.Join(x.data.Dir, "hello.go")); err == nil {
+							liveALatency = max(0, time.Since(info.ModTime()).Milliseconds())
+						}
 					}
-					if y.running && strings.Contains(y.diff, "Hello from agent B") {
+					if !liveB && y.running && strings.Contains(y.diff, "Hello from agent B") {
 						liveB = true
+						if info, err := os.Stat(filepath.Join(y.data.Dir, "hello.go")); err == nil {
+							liveBLatency = max(0, time.Since(info.ModTime()).Milliseconds())
+						}
+					}
+					if !diffAckStarted && liveA && liveB && liveTheme && liveColumn && liveColumnReturned && x.running && y.running {
+						for _, s := range []*sessionView{x, y} {
+							if filepath.Clean(filepath.Dir(filepath.Dir(s.data.Dir))) != filepath.Clean(a.store.Root) {
+								fail(fmt.Errorf("demo acknowledgement leaves isolated state owner"))
+								return
+							}
+						}
+						diffAckStarted = true
+						a.job("Smoke: acknowledging observed live diffs…", func() (func(), error) {
+							for _, s := range []*sessionView{x, y} {
+								path := demoSmokeAckPath(s.data.Dir)
+								if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+									return nil, err
+								}
+								if err := os.WriteFile(path, []byte("observed\n"), 0600); err != nil {
+									return nil, err
+								}
+							}
+							return nil, nil
+						})
 					}
 					if x.running || y.running {
 						return
@@ -229,7 +347,7 @@ func (a *application) smoke(report string) {
 						probe = name + " --version"
 						next := a.agents.Clone()
 						next.Profiles = append(next.Profiles, agent.Profile{ID: "smoke-installed-cli", Name: "Installed CLI probe", Command: quoteCommand([]string{path, "--version"})})
-						a.agents = next
+						a.publishAgents(next)
 						x.agentID = "smoke-installed-cli"
 						a.launchAgent(x)
 						return
@@ -642,9 +760,32 @@ func (a *application) smoke(report string) {
 						fail(fmt.Errorf("background project rail did not retain bell: tabs=%v running=%v count=%d foreground=%v message=%q output=%q", a.settings.ProjectTabs, backgroundShell.running, a.projectAttention(root), a.fileRoot() == root, backgroundShell.message, text))
 						return
 					}
-					a.nextAttention()
-					if a.fileRoot() != root || a.currentTerminal() != backgroundShell || a.projectAttention(root) != 0 {
-						fail(fmt.Errorf("project rail attention did not select its terminal"))
+					// Earlier agent bells remain pending under explicit handling.
+					// Traverse the real queue instead of assuming shell priority.
+					pending, _ := a.attentionTargets()
+					counts := map[*sessionView]int{}
+					for _, target := range pending {
+						counts[target.session] = target.session.attention
+					}
+					for attempt := 0; attempt < len(pending); attempt++ {
+						a.nextAttention()
+						if a.fileRoot() == root && a.currentTerminal() == backgroundShell {
+							break
+						}
+					}
+					for target, count := range counts {
+						if target.attention < count {
+							fail(fmt.Errorf("attention navigation acknowledged pending work"))
+							return
+						}
+					}
+					if a.fileRoot() != root || a.currentTerminal() != backgroundShell || a.projectAttention(root) == 0 {
+						fail(fmt.Errorf("project rail attention did not select its terminal: pending=%d actual=%q wanted=%q", len(pending), a.fileRoot(), root))
+						return
+					}
+					a.markTerminalHandled(backgroundShell)
+					if a.projectAttention(root) != 0 {
+						fail(fmt.Errorf("explicit handling did not clear the project reminder"))
 						return
 					}
 					liveProjectAttention = true
@@ -764,6 +905,138 @@ func (a *application) smoke(report string) {
 						return
 					}
 					liveCommitPush = true
+					launchBefore, launchRoot = a.launchReceived, f.root
+					stage = 43
+					go func() {
+						exe, err := os.Executable()
+						if err == nil {
+							ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+							defer cancel()
+							err = exec.CommandContext(ctx, exe, "--state", a.store.Root, "--repo", launchRoot).Run()
+						}
+						a.post(func() { launchDone, launchError = true, err })
+					}()
+				case 43:
+					if !launchDone {
+						return
+					}
+					if launchError != nil {
+						fail(fmt.Errorf("second launch did not forward: %w", launchError))
+						return
+					}
+					if a.launchReceived <= launchBefore || len(a.launchFolders) > 0 || a.project != launchRoot {
+						return
+					}
+					launchDone = false
+					stage = 44
+					go func() {
+						exe, err := os.Executable()
+						if err == nil {
+							ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+							defer cancel()
+							err = exec.CommandContext(ctx, exe, "--state", a.store.Root, "--goto", filepath.Join(launchRoot, "code.txt")+":1:3").Run()
+						}
+						a.post(func() { launchDone, launchError = true, err })
+					}()
+				case 44:
+					if !launchDone {
+						return
+					}
+					if launchError != nil {
+						fail(fmt.Errorf("file launch did not forward: %w", launchError))
+						return
+					}
+					f := a.fileSpace()
+					if a.launchReceived <= launchBefore+1 || len(a.launchFolders) > 0 || f.fileBatch != nil || f.active == nil || f.active.Path() != filepath.Join(launchRoot, "code.txt") {
+						return
+					}
+					if f.active.Dirty() || f.active.Text() != "native commit push\n" || f.active.ViewState().Sel != ([2]int{2, 2}) {
+						fail(fmt.Errorf("CLI file position or buffer differs"))
+						return
+					}
+					liveLaunchFile = true
+					a.openLooseFiles()
+					looseShell = a.createShell()
+					if looseShell == nil {
+						fail(fmt.Errorf("no-folder shell unavailable"))
+						return
+					}
+					stage = 45
+				case 45:
+					if looseShell.term == nil || !looseShell.running {
+						fail(fmt.Errorf("no-folder shell did not start"))
+						return
+					}
+					looseShell.term.Send([]byte("pwd\r"))
+					stage = 46
+				case 46:
+					home, err := os.UserHomeDir()
+					if err != nil || looseShell.terminalDirectory() != home {
+						fail(fmt.Errorf("no-folder shell cwd differs: %v", err))
+						return
+					}
+					if !strings.Contains(looseShell.term.Text(), home) {
+						return
+					}
+					f := a.fileSpace()
+					if !f.loose || a.project != "" || f.tree.Root != "" || f.tree.Loaded("") || f.gitMetadata != nil || f.indexing {
+						fail(fmt.Errorf("no-folder shell created a project or scanner"))
+						return
+					}
+					a.showProject(launchRoot)
+					stage = 47
+				case 47:
+					a.eachTerminal(func(s *sessionView) { s.attention = 0 })
+					a.alert(looseShell, "Smoke no-folder attention")
+					a.nextAttention()
+					if a.project != "" || a.fileRoot() != a.looseID() || a.currentTerminal() != looseShell || looseShell.attention != 1 {
+						fail(fmt.Errorf("no-folder attention changed ownership"))
+						return
+					}
+					a.markTerminalHandled(looseShell)
+					if looseShell.attention != 0 {
+						fail(fmt.Errorf("explicit handling did not clear the loose reminder"))
+						return
+					}
+					a.closeShell(looseShell)
+					if a.knownTerminal(looseShell) || !slices.Contains(a.projects, launchRoot) {
+						fail(fmt.Errorf("closing no-folder shell changed project"))
+						return
+					}
+					liveLooseTerminal = true
+					// An offline remote container still owns explicitly opened
+					// local files. Never connect this synthetic smoke host.
+					a.project, a.selected = mremote.Path("mana-smoke-offline", "/workspace"), nil
+					a.openFileBatch(a.fileSpace(), []string{filepath.Join(launchRoot, "code.txt")}, nil, 0, 0)
+					stage = 48
+				case 48:
+					f := a.fileSpace()
+					if f.fileBatch != nil || len(f.docs) == 0 {
+						return
+					}
+					d := f.docs[0]
+					if !mremote.Is(f.root) || d.Root != launchRoot || d.Path() != filepath.Join(launchRoot, "code.txt") || f.copyProgress != nil {
+						fail(fmt.Errorf("mixed local open used remote IO or upload"))
+						return
+					}
+					d.SetText("native mixed local saved\n")
+					a.saveFile(f, d)
+					stage = 49
+				case 49:
+					f := a.fileSpace()
+					d := f.docs[0]
+					if d.Saving {
+						return
+					}
+					data, err := os.ReadFile(filepath.Join(launchRoot, "code.txt"))
+					if err != nil || string(data) != "native mixed local saved\n" || d.Dirty() {
+						fail(fmt.Errorf("offline remote container failed local save: %v", err))
+						return
+					}
+					liveMixedLocal = true
+					stage = 50
+					complete()
+				case 50:
 					complete()
 				}
 			})

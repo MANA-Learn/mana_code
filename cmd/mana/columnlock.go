@@ -63,7 +63,7 @@ func (a *application) toggleColumnLock(f *fileWorkspace, col *fileColumn) {
 			f.fileColumn = nil
 		}
 		a.fileOpenColumn(f)
-	} else if len(col.tabs) == 0 && col.terminal == nil && len(f.columns) > 1 {
+	} else if len(col.tabs) == 0 && len(col.images) == 0 && col.terminal == nil && len(col.diffs) == 0 && len(f.columns) > 1 {
 		previous := f.currentColumn()
 		f.columns = slices.DeleteFunc(f.columns, func(c *fileColumn) bool { return c == col })
 		if slices.Contains(f.columns, previous) {

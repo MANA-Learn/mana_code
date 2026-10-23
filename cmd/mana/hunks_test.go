@@ -139,7 +139,10 @@ func testReviewOperations(t *testing.T, stageUnit string) {
 	}
 	click("Staged changes")
 	pump(func() bool { return s.reviewModel != nil && !s.reviewLoading })
-	click("Unified diff")
+	click("Review layout")
+	if err := tt.ChooseMenuItem("Unified diff"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	click("Unstage " + stageUnit)
 	pump(func() bool {

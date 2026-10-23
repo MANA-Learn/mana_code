@@ -15,6 +15,15 @@ import (
 	"testing"
 )
 
+func requireChangesTab(t *testing.T, a *application) *scmState {
+	t.Helper()
+	tab := a.activeDiffTab()
+	if tab == nil || a.scmVisible {
+		t.Fatal("Open Changes did not select an editor diff tab")
+	}
+	return tab.state
+}
+
 func TestDiffScrollsToTheFileChosenUpstream(t *testing.T) {
 	root := t.TempDir()
 	scmFixture(t, root)
@@ -43,15 +52,12 @@ func TestDiffScrollsToTheFileChosenUpstream(t *testing.T) {
 	a, f, tt, pump := commitHarness(t, root)
 	var original *sessionView
 	for _, name := range []string{"f25.txt", "f05.txt"} {
-		if e := tt.Click("Back to files"); e != nil {
-			t.Fatal(e)
-		}
 		a.openFile(f, filepath.Join(root, name))
 		pump(func() bool { return f.active != nil && filepath.Base(f.active.Path()) == name })
 		if !a.runCommand("git.openChanges") {
 			t.Fatal("missing Open Changes")
 		}
-		g := f.sourceControl()
+		g := requireChangesTab(t, a)
 		pump(func() bool {
 			return !g.running && !g.reviewRunning && g.review != nil && !g.review.reviewLoading && g.review.reviewModel != nil && g.revealPath == "" && g.review.reviewRevealPath == ""
 		})
@@ -63,6 +69,11 @@ func TestDiffScrollsToTheFileChosenUpstream(t *testing.T) {
 		}
 		if len(g.review.reviewModel.Files) != 31 {
 			t.Fatal("missing staged/unstaged sections", len(g.review.reviewModel.Files))
+		}
+		if name == "f25.txt" {
+			if far := g.live.byKey["false\x00f02.txt"]; far == nil || far.loaded || far.running {
+				t.Fatal("file far from reveal was eagerly read")
+			}
 		}
 		rows := g.review.reviewRows()
 		at := g.review.reviewCursor
@@ -111,11 +122,11 @@ func TestOpenChangesRevealsActiveFileAndReturnsSelectedLinePreservingBuffer(t *t
 		if !a.runCommand("git.openChanges") {
 			t.Fatal("Open Changes unavailable from editor")
 		}
-		g := f.sourceControl()
+		g := requireChangesTab(t, a)
 		pump(func() bool {
 			return !g.running && !g.reviewRunning && g.review != nil && !g.review.reviewLoading && g.review.reviewModel != nil && g.revealPath == "" && g.review.reviewRevealPath == ""
 		})
-		if !a.scmVisible || !g.choice.all {
+		if a.scmVisible || a.activeDiffTab() == nil || !g.choice.all {
 			t.Fatal("did not open all changes")
 		}
 		rows := g.review.reviewRows()
@@ -124,14 +135,14 @@ func TestOpenChangesRevealsActiveFileAndReturnsSelectedLinePreservingBuffer(t *t
 		}
 		setReviewLayout(g.review, layout)
 		tt.Frame()
-		if e := tt.Click("Select review new line z-file.txt:2"); e != nil {
+		if e := tt.Click("Select review new line z-file.txt:2 [Unstaged]"); e != nil {
 			t.Fatal(e)
 		}
 		if !a.runCommand("git.openChanges") {
 			t.Fatal("Open Changes unavailable from diff")
 		}
 		tt.Frame()
-		if a.scmVisible || f.active != d || d.Text() != unsaved || !d.Dirty() || !strings.HasPrefix(d.Status(), "Ln 2, Col 1") {
+		if a.scmVisible || a.activeDiffTab() != nil || f.active != d || d.Text() != unsaved || !d.Dirty() || !strings.HasPrefix(d.Status(), "Ln 2, Col 1") {
 			t.Fatal("did not return to preserved buffer/line", d.Status(), a.status)
 		}
 	}
@@ -142,17 +153,23 @@ func TestOpenChangesRevealsActiveFileAndReturnsSelectedLinePreservingBuffer(t *t
 	if got, e := os.ReadFile(path); e != nil || string(got) != "one\nTWO saved\nthree\nfour\n" {
 		t.Fatal("read navigation wrote buffer to disk", e)
 	}
-	// No saved changes: retain dirty text and report the absent saved target.
+	// Even with no saved change, the dirty editor remains part of the diff.
 	if e := os.WriteFile(path, []byte(base), 0644); e != nil {
 		t.Fatal(e)
 	}
 	a.runCommand("git.openChanges")
-	g := f.sourceControl()
+	g := requireChangesTab(t, a)
 	pump(func() bool {
 		return !g.running && !g.reviewRunning && !g.review.reviewLoading && g.revealPath == "" && g.review.reviewRevealPath == ""
 	})
-	if !strings.Contains(a.status, "No saved Git changes for z-file.txt") || d.Text() != unsaved {
-		t.Fatal("missing saved target was not explained", a.status)
+	foundBuffer := false
+	for _, in := range g.review.reviewModel.Files {
+		if in.Path == "z-file.txt" && in.New == unsaved {
+			foundBuffer = true
+		}
+	}
+	if !foundBuffer || d.Text() != unsaved {
+		t.Fatal("unsaved-only target vanished", a.status)
 	}
 }
 
@@ -255,7 +272,90 @@ func TestOpenChangesMacroWaitsForModelAndReveal(t *testing.T) {
 	d.SetText("keep unsaved\n")
 	startMacro(t, a, `["git.openChanges","git.openChanges"]`, placeEditor)
 	pump(func() bool { return a.keys.chain == nil })
-	if a.failures != 0 || a.scmVisible || f.active != d || d.Text() != "keep unsaved\n" || a.status != "Command macro complete" {
+	if a.failures != 0 || a.scmVisible || a.activeDiffTab() != nil || f.active != d || d.Text() != "keep unsaved\n" || a.status != "Command macro complete" {
 		t.Fatal("macro did not wait for diff model/target", a.status)
+	}
+}
+
+func TestOpenChangesReusesUnlockedTabAndLeavesLockedReference(t *testing.T) {
+	root := t.TempDir()
+	_, entry, _ := scmFixture(t, root)
+	a, f, tt, pump := commitHarness(t, root)
+	open := func() *diffTab {
+		t.Helper()
+		a.openFile(f, entry.Path)
+		pump(func() bool { return f.active != nil && a.activeDiffTab() == nil })
+		if !a.runCommand("git.openChanges") {
+			t.Fatal("Open Changes unavailable")
+		}
+		tab := a.activeDiffTab()
+		if tab == nil {
+			t.Fatal("no editor diff tab")
+		}
+		tt.Frame()
+		pump(func() bool {
+			g := tab.state
+			return g.review != nil && !g.reviewRunning && !g.review.reviewLoading && g.revealPath == "" && g.review.reviewRevealPath == ""
+		})
+		return tab
+	}
+	first := open()
+	locked := f.currentColumn()
+	a.toggleColumnLock(f, locked)
+	second := open()
+	if first == second || f.currentColumn() == locked || locked.diff != first || !locked.diffActive || len(f.diffTabs) != 2 {
+		t.Fatal("automatic reveal replaced a locked reference")
+	}
+	if third := open(); third != second || len(f.diffTabs) != 2 {
+		t.Fatal("unlocked changes tab was not reused")
+	}
+}
+
+func TestOpenChangesCleanFileReportsNoChangesWithoutWriting(t *testing.T) {
+	root := t.TempDir()
+	scmFixture(t, root)
+	a, f, tt, pump := commitHarness(t, root)
+	path := filepath.Join(root, "clean.txt")
+	if err := os.WriteFile(path, []byte("clean\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "clean.txt"}, {"commit", "-m", "clean target"}} {
+		if _, err := workspace.Git(root, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.openFile(f, path)
+	pump(func() bool { return f.active != nil })
+	d := f.active
+	if !a.runCommand("git.openChanges") {
+		t.Fatal("Open Changes unavailable")
+	}
+	g := requireChangesTab(t, a)
+	tt.Frame()
+	pump(func() bool {
+		return g.review != nil && !g.reviewRunning && g.revealPath == "" && g.review.reviewRevealPath == ""
+	})
+	if a.status != "No Git changes for clean.txt." || d.Dirty() || d.Text() != "clean\n" {
+		t.Fatal("clean reveal changed buffer or misreported status", a.status)
+	}
+}
+
+func TestOpenChangesMacroStopsWhenFolderIsNotARepository(t *testing.T) {
+	t.Setenv("GIT_CEILING_DIRECTORIES", os.TempDir())
+	a, _, _, _, pump := keyEditor(t)
+	root := t.TempDir()
+	path := filepath.Join(root, "plain.txt")
+	if err := os.WriteFile(path, []byte("plain\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	a.project = root
+	f := a.fileSpace()
+	defer f.close()
+	a.openFile(f, path)
+	pump(func() bool { return f.active != nil })
+	startMacro(t, a, `["git.openChanges","git.openChanges"]`, placeEditor)
+	pump(func() bool { return a.keys.chain == nil })
+	if a.failures == 0 || !strings.Contains(a.status, "Git state") {
+		t.Fatal("non-repository reveal left macro waiting or hid the error", a.status)
 	}
 }

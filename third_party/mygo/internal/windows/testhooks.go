@@ -495,7 +495,10 @@ func popupLabels(h uintptr) []string {
 	n, _, _ := procGetMenuItemCount.Call(hmenu)
 	labels := []string{}
 	for i := range int(int32(n)) {
-		if state, _, _ := procGetMenuState.Call(hmenu, uintptr(i), mfByPosition); state&mfSeparator != 0 {
+		// GetMenuState packs a submenu's item count into the high byte;
+		// that byte can overlap MF_SEPARATOR. Only leaf items can be separators.
+		sub, _, _ := procGetSubMenu.Call(hmenu, uintptr(i))
+		if state, _, _ := procGetMenuState.Call(hmenu, uintptr(i), mfByPosition); sub == 0 && state&mfSeparator != 0 {
 			labels = append(labels, "-")
 			continue
 		}

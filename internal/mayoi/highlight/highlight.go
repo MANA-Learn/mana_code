@@ -1,7 +1,8 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/highlight/highlight.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: import namespace and bounded non-advancing lexer fallback;
+// see UPSTREAM.md.
 
 // Package highlight colors source code with Chroma's lexers, off the main
 // thread, a window of lines at a time.
@@ -21,7 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
+	lexers "mana.local/chroma-lexers"
 )
 
 // Kind is the class of a token, which a palette colors.
@@ -80,12 +81,12 @@ func Lexer(path string) chroma.Lexer {
 	case "go.mod", "go.work", "go.sum":
 		return nil
 	case "brewfile":
-		return chroma.Coalesce(lexers.Get("ruby"))
+		return Coalesce(lexers.Get("ruby"))
 	case ".npmrc":
-		return chroma.Coalesce(lexers.Get("ini"))
+		return Coalesce(lexers.Get("ini"))
 	}
 	if strings.EqualFold(filepath.Ext(name), ".sql") {
-		return chroma.Coalesce(lexers.Get("sql"))
+		return Coalesce(lexers.Get("sql"))
 	}
 	l := lexers.Match(name)
 	if l == nil {
@@ -99,7 +100,7 @@ func Lexer(path string) chroma.Lexer {
 	if l == nil {
 		return nil
 	}
-	return chroma.Coalesce(l)
+	return Coalesce(l)
 }
 
 // Name returns the lexer's name to show, "Plain Text" for nil.
@@ -169,7 +170,19 @@ func lex(l chroma.Lexer, text string, done func(row int, lines []Line) bool) ([]
 		return done != nil && done(row, lines)
 	}
 	row, col := 0, 0
+	emptyTokens := 0
 	for tok := it(); tok != chroma.EOF; tok = it() {
+		// Some upstream rules (including JSONata/Jungle on invalid input)
+		// repeatedly emit an empty token without advancing. Keep the valid
+		// prefix and leave the remainder plain instead of pinning the worker.
+		if tok.Value == "" {
+			emptyTokens++
+			if emptyTokens >= maxEmptyTokens {
+				break
+			}
+			continue
+		}
+		emptyTokens = 0
 		kind := classify(tok.Type)
 		v := tok.Value
 		for v != "" {

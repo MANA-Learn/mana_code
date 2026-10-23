@@ -44,6 +44,7 @@ type Model struct {
 	Files          []File
 	Split, Unified []Row
 	Key            string
+	DisplayColumns int // computed with the model, never by scanning every frame
 }
 
 // UnifiedLines reuses the imported row builder and an already computed hunk
@@ -64,6 +65,11 @@ func Build(inputs []Input, full bool, open map[string]bool) *Model {
 	for _, in := range inputs {
 		fmt.Fprintf(hash, "%q %q %q %q %q %v %v", in.Path, in.Layer, in.Old, in.New, in.Note, in.OldExists, in.NewExists)
 		f := File{Input: in, OldLines: splitLines(in.Old, in.OldExists), NewLines: splitLines(in.New, in.NewExists)}
+		for _, lines := range [][]string{f.OldLines, f.NewLines} {
+			for _, line := range lines {
+				m.DisplayColumns = max(m.DisplayColumns, displayColumns(line))
+			}
+		}
 		f.Hunks = linediff.Hunks(f.OldLines, f.NewLines)
 		f.TrailingNewlineChanged = in.OldExists && in.NewExists && strings.HasSuffix(in.Old, "\n") != strings.HasSuffix(in.New, "\n")
 		i := len(m.Files)

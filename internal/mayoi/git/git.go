@@ -45,6 +45,14 @@ func (r *Repo) Context() context.Context {
 	return r.ctx
 }
 
+// WithContext retains the resolved repository and alternate-index selection
+// while giving an independent read its own cancellation/deadline.
+func (r *Repo) WithContext(ctx context.Context) *Repo {
+	copy := *r
+	copy.ctx = ctx
+	return &copy
+}
+
 // Open finds the work tree that dir is in.
 func Open(dir string) (*Repo, error) {
 	return OpenContext(context.Background(), dir)
@@ -363,9 +371,9 @@ func (r *Repo) Show(rev, path string) (text string, ok bool, err error) {
 // gitlink returns the commit a submodule at path is at in rev, "" when
 // path is not a submodule there.
 func (r *Repo) gitlink(rev, path string) string {
-	args := []string{"ls-tree", rev, "--", r.Rel(path)}
+	args := []string{"--literal-pathspecs", "ls-tree", "-z", rev, "--", r.Rel(path)}
 	if rev == "" {
-		args = []string{"ls-files", "-s", "--", r.Rel(path)}
+		args = []string{"--literal-pathspecs", "ls-files", "-s", "-z", "--", r.Rel(path)}
 	}
 	out, err := r.run(nil, args...)
 	if err != nil {
@@ -373,12 +381,18 @@ func (r *Repo) gitlink(rev, path string) string {
 	}
 	// "160000 commit <hash>\t<path>" of a tree, "160000 <hash> 0\t<path>"
 	// of the index.
-	f := strings.Fields(string(out))
-	switch {
-	case rev != "" && len(f) >= 3 && f[0] == "160000":
-		return f[2]
-	case rev == "" && len(f) >= 2 && f[0] == "160000":
-		return f[1]
+	for _, record := range bytes.Split(out, []byte{0}) {
+		header, name, ok := bytes.Cut(record, []byte{'\t'})
+		if !ok || string(name) != r.Rel(path) {
+			continue
+		}
+		f := strings.Fields(string(header))
+		switch {
+		case rev != "" && len(f) == 3 && f[0] == "160000" && f[1] == "commit":
+			return f[2]
+		case rev == "" && len(f) == 3 && f[0] == "160000" && f[2] == "0":
+			return f[1]
+		}
 	}
 	return ""
 }
@@ -395,11 +409,17 @@ func subproject(hash string, dirty bool) string {
 // tree: the commit it has checked out, and whether its files differ from
 // it. ok is false when it is not checked out.
 func (r *Repo) WorkSubproject(path string, dirty bool) (text string, ok bool, err error) {
+	if err := r.Context().Err(); err != nil {
+		return "", false, err
+	}
+	if !r.Contains(path) {
+		return "", false, errors.New("submodule is outside repository")
+	}
 	// Without its own .git, git in the folder would find this repository.
 	if _, err := vfs.Lstat(filepath.Join(path, ".git")); err != nil {
 		return "", false, nil
 	}
-	out, err := run(path, nil, "rev-parse", "--verify", "-q", "HEAD")
+	out, err := runContext(r.Context(), path, nil, "rev-parse", "--verify", "-q", "HEAD")
 	if err != nil {
 		return "", false, err
 	}

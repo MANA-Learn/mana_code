@@ -28,7 +28,9 @@ func TestSCMFileRevertConfirmCancelUndoAndLaterEditControls(t *testing.T) {
 		return string(data)
 	}
 	click("Changes: code.txt")
-	pump(func() bool { return g.review != nil && !g.reviewRunning && g.review.reviewModel != nil })
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
 	click("Revert SCM file")
 	pump(func() bool { return !a.busy && g.discardPreview != nil })
 	if read() != "disk\n" {

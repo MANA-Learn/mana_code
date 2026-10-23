@@ -1,11 +1,13 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/highlight/highlight_test.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: import namespace and pinned benchmark fixture; see UPSTREAM.md.
 
 package highlight
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"slices"
@@ -248,7 +250,13 @@ func TestHighlighterSettlesOnLexingAll(t *testing.T) {
 // BenchmarkRelexTyping lexes a 6,000-line Go file again after a letter is
 // typed in its middle, as each keystroke does.
 func BenchmarkRelexTyping(b *testing.B) {
-	src, _ := os.ReadFile("../../cmd/mayoi/editor.go")
+	src, err := os.ReadFile("../../../testdata/mayoi/editor.go.txt")
+	if err != nil {
+		b.Fatal(err)
+	}
+	if got := fmt.Sprintf("%x", sha256.Sum256(src)); got != "59f17e66cb50f3f8bf804374cd757c3d78fcf5b70b1ca122aaa62025e09a5325" {
+		b.Fatalf("pinned Mayoi benchmark fixture changed: %s", got)
+	}
 	lines := strings.Split(strings.Repeat(string(src), 10), "\n")
 	l := Lexer("x.go")
 	s := newSource(lines, 1)

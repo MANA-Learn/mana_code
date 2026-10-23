@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/egoist/mygo/ui"
 	"image/png"
+	"mana/internal/mayoi/remote"
 	"mana/internal/workspace"
 	"os"
 	"path/filepath"
@@ -102,7 +103,9 @@ func TestSCMCommitDisclosesStagedPathsOutsideOpenedFolder(t *testing.T) {
 		}
 	}
 	click("Staged Changes: inside.txt")
-	pump(func() bool { return g.review != nil && !g.reviewRunning && g.review.reviewModel != nil })
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
 	click("Commit Message")
 	tt.Type("scope commit")
 	tt.Frame()
@@ -156,7 +159,16 @@ func commitHarness(t *testing.T, root string) (*application, *fileWorkspace, *ui
 	tt := ui.NewTester(a.view, width, height)
 	pump := func(until func() bool) {
 		t.Helper()
-		deadline := time.NewTimer(20 * time.Second)
+		// The loopback POSIX host on Windows launches Git Bash for each SSH
+		// request. Reversible multi-file operations deliberately revalidate
+		// paths and fingerprints before publishing; retain those assertions
+		// and give this integration harness a bounded remote IO budget.
+		budget := 20 * time.Second
+		if remote.Is(root) {
+			budget = 90 * time.Second
+		}
+		started := time.Now()
+		deadline := time.NewTimer(budget)
 		defer deadline.Stop()
 		for !until() {
 			select {
@@ -164,8 +176,11 @@ func commitHarness(t *testing.T, root string) (*application, *fileWorkspace, *ui
 				fn()
 				tt.Frame()
 			case <-deadline.C:
-				t.Fatal("commit UI timeout", a.status)
+				t.Fatal("commit UI timeout after", time.Since(started), a.status)
 			}
+		}
+		if elapsed := time.Since(started); elapsed > 20*time.Second {
+			t.Logf("remote UI operation completed after %s: %s", elapsed.Round(time.Millisecond), a.status)
 		}
 		tt.Frame()
 	}

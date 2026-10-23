@@ -36,7 +36,7 @@ func (a *application) activeDocument() (*fileWorkspace, *editor.Document) {
 	if f.activeImage != nil {
 		return f, nil
 	}
-	if col := f.currentColumn(); col != nil && col.terminalActive && col.terminal != nil {
+	if col := f.currentColumn(); col != nil && (col.image != nil || col.diffActive || col.terminalActive && col.terminal != nil) {
 		return f, nil
 	}
 	return f, f.active
@@ -57,12 +57,14 @@ func (a *application) commands() []command {
 	}
 	doc := func() bool {
 		_, d := a.activeDocument()
-		return d != nil && !a.scmVisible && !a.settingsOpen && (a.keys == nil || !a.keys.open) && !a.tabTerminal && (a.selected == nil || a.showFiles)
+		return d != nil && !a.scmReviewVisible() && !a.settingsOpen && (a.keys == nil || !a.keys.open) && !a.tabTerminal && (a.selected == nil || a.showFiles)
 	}
-	tab := func() bool { return doc() || a.activeImage() != nil || a.activeTerminalTab() != nil }
+	tab := func() bool {
+		return doc() || a.activeImage() != nil || a.activeTerminalTab() != nil || a.activeDiffTab() != nil
+	}
 	columns := func() bool {
 		f := a.fileSpace()
-		return f != nil && len(f.columns) > 1 && !a.busy && !a.scmVisible && !a.tabTerminal && !a.settingsOpen && (a.keys == nil || !a.keys.open)
+		return f != nil && len(f.columns) > 1 && !a.busy && !a.scmReviewVisible() && !a.tabTerminal && !a.settingsOpen && (a.keys == nil || !a.keys.open)
 	}
 	edited := func(id string) func() {
 		return func() {
@@ -79,17 +81,24 @@ func (a *application) commands() []command {
 		previousKey = "Shift+CmdOrCtrl+G"
 	}
 	cmds := []command{
-		{"file.new", "New File", "CmdOrCtrl+N", func() { a.askFileAction(a.fileSpace(), "New file", "") }, func() bool { return a.project != "" && !a.busy }},
+		{"file.reveal", revealActiveLabel(), "", a.revealActiveFile, a.revealActiveAllowed},
+		{"file.open", "Open Files…", "", a.chooseLocalFiles, func() bool { return !a.busy }},
+		{"file.new", "New File", "CmdOrCtrl+N", a.newUntitledFile, func() bool { return !a.busy }},
 		{"file.saveAs", "Save As…", "Shift+CmdOrCtrl+S", func() {
 			if f, d := a.activeDocument(); d != nil {
-				a.askFileAction(f, "Save as", d.Path())
+				a.askDocumentSaveAs(f, d)
 			}
 		}, doc},
 		{"file.openFolder", "Open Folder…", "CmdOrCtrl+O", a.openProject, func() bool { return !a.busy }},
+		{"file.openFolderWindow", "Open Folder in New Window…", "Alt+CmdOrCtrl+O", a.chooseFolderWindow, func() bool { return !a.busy }},
 		{"file.closeFolder", "Close Folder", "", func() { a.requestScopeClose(false) }, func() bool { return a.project != "" && !a.busy && a.scopeClose == nil }},
-		{"file.closeProject", "Close Project", "", func() { a.requestScopeClose(true) }, func() bool { return a.project != "" && !a.busy && a.scopeClose == nil }},
+		{"file.closeProject", "Close Project", "", a.closeProjectCommand, func() bool {
+			return (a.project != "" || a.nativeFrame != nil) && !a.windowUnavailable() && !a.busy && a.scopeClose == nil
+		}},
 		{"file.openRecent", "Open Recent…", "", a.openRecentPicker, func() bool { return !a.busy }},
 		{"file.clearRecent", "Clear Recently Opened", "", a.clearRecent, nil},
+		{"file.installCLI", "Install 'mana' Command", "", a.installCLI, func() bool { return !a.busy }},
+		{"file.uninstallCLI", "Uninstall 'mana' Command", "", a.uninstallCLI, func() bool { return !a.busy }},
 		{"file.save", "Save", "CmdOrCtrl+S", func() {
 			if f, d := a.activeDocument(); d != nil {
 				a.saveFile(f, d)
@@ -106,9 +115,17 @@ func (a *application) commands() []command {
 		}, nil},
 		{"file.autoSave", "Auto Save", "", func() { a.changePreference(func(p *settings.Prefs) { p.AutoSave = !p.AutoSave }) }, nil},
 		{"file.settings", "Open Settings", "CmdOrCtrl+,", a.openSettings, nil},
+		{"file.settingsJson", "Open Settings (JSON)", "", a.openSettingsJSON, nil},
 		{"file.keybindings", "Open Keyboard Shortcuts", "", a.openKeybindings, nil},
+		{"file.keybindingsJson", "Open Keyboard Shortcuts (JSON)", "", a.openKeybindingsJSON, nil},
 		{"file.close", "Close Tab", "CmdOrCtrl+W", func() {
-			if s := a.activeTerminalTab(); s != nil {
+			if f := a.fileSpace(); f != nil && f.currentColumn() != nil {
+				a.closeMixedTab(f, f.currentColumn(), f.currentColumn().activeTab())
+				return
+			}
+			if tab := a.activeDiffTab(); tab != nil {
+				a.closeDiffTab(a.fileSpace(), tab)
+			} else if s := a.activeTerminalTab(); s != nil {
 				a.closeShellTab(a.fileSpace(), s)
 			} else if v := a.activeImage(); v != nil {
 				a.closeImageTab(a.fileSpace(), v)
@@ -127,13 +144,13 @@ func (a *application) commands() []command {
 				}
 				a.services.WriteClipboard(path)
 			}
-		}, tab},
+		}, func() bool { _, path := a.activeTabPath(); return path != "" }},
 		{"file.copyRelativePath", "Copy Relative Path of Active File", "", func() {
 			if f, path := a.activeTabPath(); path != "" {
 				path, _ := filepath.Rel(f.root, path)
 				a.services.WriteClipboard(filepath.ToSlash(path))
 			}
-		}, tab},
+		}, func() bool { _, path := a.activeTabPath(); return path != "" }},
 		{"edit.find", "Find", "CmdOrCtrl+F", func() { a.openFind(false) }, doc},
 		{"edit.replace", "Replace", replaceKey, func() { a.openFind(true) }, doc},
 		{"edit.findNext", "Find Next", nextKey, func() {
@@ -148,7 +165,7 @@ func (a *application) commands() []command {
 		}, doc},
 		{"edit.findInFiles", "Find in Files", "Shift+CmdOrCtrl+F", a.openSearch, func() bool { return a.project != "" }},
 		{"edit.replaceInFiles", "Replace in Files", "Shift+CmdOrCtrl+H", a.openReplaceInFiles, func() bool { return a.project != "" }},
-		{"go.quickOpen", "Quick Open…", "CmdOrCtrl+P", a.openQuick, func() bool { return a.project != "" }},
+		{"go.quickOpen", "Quick Open…", "CmdOrCtrl+P", a.openQuick, nil},
 		{"go.commands", "Command Palette…", "Shift+CmdOrCtrl+P", a.openCommands, nil},
 		{"go.line", "Go to Line…", "Ctrl+G", func() { a.openQuick(); a.quickQuery = ":" }, doc},
 		{"go.symbol", "Go to Symbol…", "Shift+CmdOrCtrl+O", func() { a.openQuick(); a.quickQuery = "@" }, doc},
@@ -169,8 +186,11 @@ func (a *application) commands() []command {
 		}, func() bool { return a.project != "" }},
 		{"view.projectTabs", "Compact Project Tabs", "", func() {
 			a.changePreference(func(p *settings.Prefs) { p.ProjectTabs = !p.ProjectTabs })
-			a.projectNavExpanded = false
+			if a.nativeFrame == nil {
+				a.projectNavExpanded = false
+			}
 		}, nil},
+		{"view.projectIcons", "Project Icons", "", func() { a.changePreference(func(p *settings.Prefs) { p.ProjectIcons = !p.ProjectIcons }) }, nil},
 		{"view.sidebar", "Toggle Sidebar", "CmdOrCtrl+B", a.toggleFileSidebar, func() bool { return a.fileRoot() != "" && !a.settingsOpen && (a.keys == nil || !a.keys.open) }},
 		{"view.sidebarRight", "Sidebar on Right", "", func() { a.changePreference(func(p *settings.Prefs) { p.SidebarRight = !p.SidebarRight }) }, nil},
 		{"view.search", "Search", "", a.openSearch, func() bool { return a.project != "" }},
@@ -218,34 +238,40 @@ func (a *application) commands() []command {
 		{"git.stageAll", "Stage All Changes", "", func() { a.indexAllCommand(false) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"git.unstageAll", "Unstage All Changes", "", func() { a.indexAllCommand(true) }, func() bool { return a.sourceIndexAllowed(a.fileSpace()) }},
 		{"view.terminalTab", "New Terminal in Editor Area", "", a.newShellTab, func() bool { return a.fileRoot() != "" && !a.busy }},
-		{"view.newTerminal", "New Terminal", "Ctrl+Shift+`", a.newShell, func() bool { return a.fileRoot() != "" && !a.busy }},
+		{"view.newTerminal", "New Terminal", "Ctrl+Shift+`", a.newShell, func() bool { return !a.busy }},
 		{"view.terminalMove", "Move Terminal to Editor Area or Panel", "", a.moveTerminalEditor, func() bool { return a.currentTerminal() != nil && !a.busy }},
 		{"view.terminalLockRight", "Move Terminal to Locked Right Column", "", a.moveTerminalToLockedRight, func() bool { return a.currentTerminal() != nil && !a.busy }},
 		{"view.terminal", "Toggle Terminal", "Ctrl+`", a.toggleTerminalPanel, func() bool { return a.fileRoot() != "" }},
-		{"view.splitRight", "Split Right", "CmdOrCtrl+\\", a.splitFileRight, doc},
+		{"view.splitRight", "Split Right", "CmdOrCtrl+\\", a.splitFileRight, func() bool {
+			return (doc() || a.activeImage() != nil || a.activeDiffTab() != nil || a.activeTerminalTab() != nil) && !a.busy
+		}},
 		{"view.lockColumn", "Toggle Column Lock", "", a.toggleActiveColumnLock, func() bool {
 			f := a.fileSpace()
-			return f != nil && !a.busy && !a.scmVisible && !a.tabTerminal && (len(f.columns) > 0 || doc())
+			return f != nil && !a.busy && !a.scmReviewVisible() && !a.tabTerminal && (len(f.columns) > 0 || doc())
 		}},
 		{"view.nextColumn", "Focus Next Column", "Alt+CmdOrCtrl+Right", func() { a.focusFileColumn(1) }, columns},
 		{"view.prevColumn", "Focus Previous Column", "Alt+CmdOrCtrl+Left", func() { a.focusFileColumn(-1) }, columns},
 		{"view.moveTabNext", "Move Editor to Next Column", "", func() { a.moveFileTab(1) }, func() bool {
 			f := a.fileSpace()
-			return f != nil && ((doc() && f.column+1 < len(f.columns)) || (a.activeTerminalTab() != nil && (f.column+1 < len(f.columns) || len(f.columns) < 8)))
+			return f != nil && ((doc() && f.column+1 < len(f.columns)) || ((a.activeImage() != nil || a.activeTerminalTab() != nil || a.activeDiffTab() != nil) && (f.column+1 < len(f.columns) || len(f.columns) < 8)))
 		}},
 		{"view.moveTabPrev", "Move Editor to Previous Column", "", func() { a.moveFileTab(-1) }, func() bool {
 			f := a.fileSpace()
-			return f != nil && (doc() || a.activeTerminalTab() != nil) && f.column > 0
+			return f != nil && (doc() || a.activeImage() != nil || a.activeTerminalTab() != nil || a.activeDiffTab() != nil) && f.column > 0
 		}},
 		{"view.wordWrap", "Word Wrap", "", func() { a.changePreference(func(p *settings.Prefs) { p.WordWrap = !p.WordWrap }) }, nil},
 		{"view.wordWrapTab", "Toggle Word Wrap in Tab", "Alt+Z", func() {
+			if s := a.wrapReviewTarget(); s != nil {
+				a.toggleReviewWrap(s)
+				return
+			}
 			if f, d := a.activeDocument(); d != nil {
 				d.SetWrapGeneration(a.settings.WrapGen)
 				d.Configure(a.settings.Prefs, a.pal)
 				d.ToggleWrap()
 				a.scheduleFileLayout(f)
 			}
-		}, doc},
+		}, func() bool { return doc() || a.wrapReviewTarget() != nil }},
 		{"view.vim", "Vim Mode", "", func() { a.changePreference(func(p *settings.Prefs) { p.Vim = !p.Vim }) }, nil},
 		{"view.togglePreview", "Toggle Preview", "Shift+CmdOrCtrl+V", func() {
 			if f, d := a.activeDocument(); d != nil {
@@ -267,11 +293,17 @@ func (a *application) commands() []command {
 		{"view.zoomIn", "Zoom In", "CmdOrCtrl+=", func() { a.zoomFont(1) }, nil},
 		{"view.zoomOut", "Zoom Out", "CmdOrCtrl+-", func() { a.zoomFont(-1) }, nil},
 		{"view.zoomReset", "Reset Zoom", "CmdOrCtrl+0", func() { a.zoomFont(0) }, nil},
-		{"remote.connect", "Connect to Host…", "", a.openSSH, func() bool { return !a.busy }},
+		{"remote.openFolder", "Open Remote Folder…", "", a.openRemoteFolder, func() bool { return !a.busy }},
+		{"remote.connect", "Connect to Host…", "", a.openRemotePicker, func() bool { return !a.busy }},
+		{"remote.connectURL", "Connect via SSH URL…", "", a.openSSH, func() bool { return !a.busy }},
 		{"remote.forwardPort", "Forward a Port…", "", a.askForwardPort, func() bool { return remote.Is(a.fileRoot()) }},
 		{"remote.reconnect", "Reconnect to Host", "", func() { a.reconnectSSH(remote.HostOf(a.project)) }, func() bool { return remote.Is(a.project) && !a.busy }},
 		{"remote.disconnect", "Disconnect from Host", "", func() { a.disconnectSSH(remote.HostOf(a.project)) }, func() bool { return remote.Is(a.project) && !a.busy }},
 		{"session.nextAttention", "Next Attention", "", a.nextAttention, nil},
+		{"session.markTerminalHandled", "Mark Terminal Handled", "", func() { a.markTerminalHandled(a.currentTerminal()) }, func() bool { s := a.currentTerminal(); return a.knownTerminal(s) && s.attention > 0 }},
+		{"view.sessions", "Toggle Sessions", "", a.toggleSessions, nil},
+		{"session.source", "Source Files", "", a.showSourceFiles, func() bool { return a.project != "" || len(a.projects) > 0 }},
+		{"session.loose", "Loose Files", "", a.openLooseFiles, nil},
 		{"session.demo", "Create Demo Sessions", "", a.demo, func() bool { return a.store != nil && !a.busy }},
 		{"session.revert", "Preview Group Revert", "", func() { a.prepare(false) }, func() bool { return a.selected != nil && !a.selected.running && !a.busy }},
 		{"session.undo", "Undo Last Operation", "", func() { a.prepare(true) }, func() bool { return a.selected != nil && a.selected.hasBackup && !a.selected.running && !a.busy }},
@@ -313,11 +345,12 @@ func (a *application) commandShortcuts(c *ui.Context, frame ui.Element) {
 	if a.quickOpen {
 		return
 	}
+	a.indexedShortcuts(c)
 	if a.commandShortcutsCache == nil {
 		for _, cmd := range a.commands() {
 			switch cmd.id {
 			case "edit.replaceInFiles":
-			case "file.new", "file.saveAs", "file.openFolder", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.sidebar", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.newTerminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
+			case "file.new", "file.saveAs", "file.openFolder", "file.openFolderWindow", "file.close", "file.reopenClosed", "file.saveAll", "go.symbol", "go.line", "go.nextTab", "go.prevTab", "go.nextProject", "go.prevProject", "view.explorer", "view.scm", "view.sidebar", "view.zoomIn", "view.zoomOut", "view.zoomReset", "view.togglePreview", "view.wordWrapTab", "git.nextChange", "git.prevChange", "view.terminal", "view.newTerminal", "view.splitRight", "view.nextColumn", "view.prevColumn":
 			default:
 				continue
 			}
@@ -377,22 +410,15 @@ func (a *application) cycleFile(by int) {
 		return
 	}
 	defer a.scheduleFileLayout(f)
-	if col := f.currentColumn(); col != nil && f.activeImage == nil && len(col.tabs)+len(columnTerminals(col)) > 0 {
-		i := slices.Index(col.tabs, col.active)
-		terms := columnTerminals(col)
-		if col.terminalActive {
-			i = len(col.tabs) + slices.Index(terms, col.terminal)
+	if col := f.currentColumn(); col != nil {
+		tabs := col.orderedTabs()
+		n := len(tabs)
+		if n > 0 {
+			i := slices.Index(tabs, col.activeTab())
+			next := (max(i, 0) + by + n) % n
+			a.activateMixedTab(f, col, tabs[next])
+			return
 		}
-		n := len(col.tabs) + len(terms)
-		next := (max(i, 0) + by + n) % n
-		col.terminalActive = next >= len(col.tabs)
-		if col.terminalActive {
-			col.terminal = terms[next-len(col.tabs)]
-		} else {
-			col.active = col.tabs[next]
-		}
-		a.activateColumn(f, col, true)
-		return
 	}
 	if len(f.docs)+len(f.images) == 0 {
 		return
@@ -418,6 +444,13 @@ func (a *application) cycleFile(by int) {
 	}
 }
 func (a *application) cycleProject(by int) {
+	if f := a.nativeFrame; f != nil {
+		if n := len(f.tabs); n > 1 {
+			i := slices.Index(f.tabs, f.active)
+			f.activate(f.tabs[((i+by)%n+n)%n])
+		}
+		return
+	}
 	if len(a.projects) == 0 {
 		return
 	}

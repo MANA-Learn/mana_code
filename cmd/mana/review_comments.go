@@ -47,7 +47,7 @@ func (a *application) commentReviewView() *sessionView {
 	if a.settingsOpen || a.keys != nil && a.keys.open || a.tabTerminal || a.showSearch {
 		return nil
 	}
-	if a.scmVisible {
+	if a.scmVisible || a.activeDiffTab() != nil {
 		return a.activeReview()
 	}
 	if !a.showFiles {
@@ -283,8 +283,7 @@ func (a *application) commentReviewLine(s *sessionView, file review.File, row re
 	}
 	n := &reviewnote.Note{ReviewNote: settings.ReviewNote{Path: file.Path, Layer: layer, Staged: layer == workspace.StagedView, OldSide: old, From: line, To: line + 1, Diff: true, Lines: []string{lines[line]}, Snippet: []string{prefix + lines[line]}}}
 	if s.reviewOnly {
-		if f := a.files[s.data.Dir]; f != nil && f.scm != nil {
-			g := f.scm
+		if g := reviewSCMState(a.files[s.data.Dir], s); g != nil {
 			if g.choice.commit != nil {
 				n.Commit, n.Layer, n.Staged = g.choice.commit.Hash, "Commit", false
 			} else if g.choice.entry != nil {

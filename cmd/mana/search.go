@@ -1,8 +1,11 @@
+// Copyright (c) 2026 chencheng <sorrycc@gmail.com>
+// SPDX-License-Identifier: MIT
+// Search preview/keep behavior adapts Mayoi search.go openMatch at the
+// UPSTREAM.md pin; asynchronous fingerprints and refresh continuity are MANA.
 package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
@@ -12,10 +15,14 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 type searchRow struct{ file, match int }
+type searchSelection struct {
+	path, text string
+	start, end int
+	match      bool
+}
 type searchState struct {
 	replacing           bool
 	with, replaceResult string
@@ -34,6 +41,7 @@ type searchState struct {
 	rows                []searchRow
 	list                ui.ListState
 	selected            int
+	selection           *searchSelection
 	input               ui.Handle
 	watched             map[string]bool
 }
@@ -58,15 +66,15 @@ func (a *application) finishOpen(f *fileWorkspace, d *editor.Document) {
 		cb(d)
 	}
 }
-func (a *application) openAt(f *fileWorkspace, path string, cb func(*editor.Document)) {
+func (a *application) openAt(f *fileWorkspace, path string, cb func(*editor.Document), preview ...bool) {
 	if f.afterOpen == nil {
 		f.afterOpen = map[string]func(*editor.Document){}
 	}
 	f.afterOpen[path] = cb
-	a.openFile(f, path)
+	a.openFileRoot(f, path, "", preview...)
 }
 func (a *application) scheduleSearch(f *fileWorkspace) {
-	if f.closed {
+	if f.closed || f.loose {
 		return
 	}
 	s := &f.search
@@ -78,7 +86,9 @@ func (a *application) scheduleSearch(f *fileWorkspace) {
 	}
 	s.generation++
 	gen := s.generation
-	s.key = fmt.Sprintf("%#v", s.options)
+	key := fmt.Sprintf("%#v", s.options)
+	changed := key != s.key
+	s.key = key
 	if s.options.Query == "" {
 		s.result = search.Result{}
 		s.rows = nil
@@ -88,9 +98,20 @@ func (a *application) scheduleSearch(f *fileWorkspace) {
 	}
 	s.running = true
 	s.err = ""
-	s.result = search.Result{}
-	s.rows = nil
-	s.selected = 0
+	if changed {
+		s.result = search.Result{}
+		s.rows = nil
+		s.selected, s.selection = 0, nil
+	} else if s.selected >= 0 && s.selected < len(s.rows) {
+		row := s.rows[s.selected]
+		file := s.result.Files[row.file]
+		anchor := &searchSelection{path: file.Path}
+		if row.match >= 0 {
+			m := file.Matches[row.match]
+			anchor.start, anchor.end, anchor.text, anchor.match = m.Start, m.End, m.Text, true
+		}
+		s.selection = anchor
+	}
 	s.timer = time.AfterFunc(150*time.Millisecond, func() {
 		a.post(func() {
 			if !f.closed && s.generation == gen {
@@ -131,6 +152,7 @@ func (a *application) takeSearch(f *fileWorkspace, gen int, r search.Result, err
 	}
 	s.result = r
 	s.rows = nil
+	s.selected = 0
 	for i, file := range r.Files {
 		s.rows = append(s.rows, searchRow{i, -1})
 		for j := range file.Matches {
@@ -145,8 +167,25 @@ func (a *application) takeSearch(f *fileWorkspace, gen int, r search.Result, err
 			s.watched[dir] = true
 		}
 	}
+	if anchor := s.selection; anchor != nil {
+		for i, row := range s.rows {
+			file := r.Files[row.file]
+			if file.Path != anchor.path || (row.match >= 0) != anchor.match {
+				continue
+			}
+			if row.match >= 0 {
+				m := file.Matches[row.match]
+				if m.Start != anchor.start || m.End != anchor.end || m.Text != anchor.text {
+					continue
+				}
+			}
+			s.selected = i
+			break
+		}
+		s.selection = nil
+	}
 }
-func (a *application) openSearchRow(f *fileWorkspace, i int) {
+func (a *application) openSearchRow(f *fileWorkspace, i int, preview ...bool) {
 	s := &f.search
 	if i < 0 || i >= len(s.rows) {
 		return
@@ -157,15 +196,11 @@ func (a *application) openSearchRow(f *fileWorkspace, i int) {
 	}
 	file := s.result.Files[row.file]
 	m := file.Matches[row.match]
+	s.selected = i
+	s.selection = &searchSelection{path: file.Path, text: m.Text, start: m.Start, end: m.End, match: true}
 	a.openAt(f, file.Path, func(d *editor.Document) {
-		text := d.Text()
-		if sha256.Sum256([]byte(text)) != file.Fingerprint || m.Start < 0 || m.End > len(text) || text[m.Start:m.End] != m.Text {
-			a.status = "Search result changed; refreshing results."
-			a.scheduleSearch(f)
-			return
-		}
-		d.Select(utf8.RuneCountInString(text[:m.Start]), utf8.RuneCountInString(text[:m.End]))
-	})
+		a.selectSearchDrop(f, d, searchDropSelection{file.Fingerprint, m.Start, m.End, m.Text})
+	}, preview...)
 }
 func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 	s := &f.search
@@ -227,7 +262,9 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 			r := rows[i]
 			file := result.Files[r.file]
 			if r.match < 0 {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+				header := ui.Row(c).Gap(4).AlignItems(ui.Center).Label("Drag search file " + file.Rel)
+				a.dragWorkspaceFile(header, fileDrag{workspace: f, path: file.Path})
+				header.Children(func() {
 					ui.Text(c, file.Rel).Bold().SingleLine().FontSize(11).Grow(1).MinWidth(0)
 					if s.replacing {
 						a.iconButton(c, iconReplace, "Replace file: "+file.Rel).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, -1) })
@@ -237,8 +274,11 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 			}
 			m := file.Matches[r.match]
 			b := ui.Row(c.Key(fmt.Sprint(i))).Height(30).Gap(5).AlignItems(ui.Center)
-			if b.Clicked() {
+			a.dragWorkspaceFile(b.Label(fmt.Sprintf("Drag search match %s:%d:%d", file.Rel, m.Line+1, m.Col+1)), fileDrag{workspace: f, path: file.Path, selection: &searchDropSelection{file.Fingerprint, m.Start, m.End, m.Text}})
+			if b.DoubleClicked() {
 				a.openSearchRow(f, i)
+			} else if b.Clicked() {
+				a.openSearchRow(f, i, true)
 			}
 			b.Children(func() {
 				ui.Text(c, fmt.Sprintf("%d:%d", m.Line+1, m.Col+1)).Width(46).FontSize(10).TextColor(muted)
@@ -247,7 +287,11 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 					a.iconButton(c, iconReplace, fmt.Sprintf("Replace match: %s:%d:%d", file.Rel, m.Line+1, m.Col+1)).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, r.match) })
 				}
 			})
-		}).Grow(1)
+		}).Grow(1).Focusable().Label("Search results")
+		a.takeKeys(list, placeSearchResults)
+		if f.focusTree && s.list.Focus(c) {
+			f.focusTree = false
+		}
 		if list.Submitted() {
 			a.openSearchRow(f, s.selected)
 		}

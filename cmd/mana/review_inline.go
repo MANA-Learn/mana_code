@@ -26,8 +26,7 @@ func (a *application) reviewLayer(s *sessionView, file review.File) (layer, comm
 		layer = workspace.SessionView
 	}
 	if s.reviewOnly {
-		if f := a.files[s.data.Dir]; f != nil && f.scm != nil {
-			g := f.scm
+		if g := reviewSCMState(a.files[s.data.Dir], s); g != nil {
 			if g.choice.commit != nil {
 				return "Commit", g.choice.commit.Hash
 			}
@@ -289,7 +288,7 @@ func (a *application) revealReviewComment(s *sessionView, rows []review.Row) {
 		return
 	}
 	if s.reviewOnly {
-		if f := a.files[s.data.Dir]; f != nil && f.scm != nil && f.scm.reviewRunning {
+		if g := reviewSCMState(a.files[s.data.Dir], s); g != nil && g.reviewRunning {
 			return
 		}
 	}

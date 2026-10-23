@@ -26,6 +26,7 @@ var errBinary = errors.New("binary or invalid UTF-8 file")
 type document struct {
 	id             int
 	path           string
+	title          string
 	buf            *ui.TextBuffer
 	saved          uint64
 	savedSnap      ui.TextSnapshot
@@ -44,6 +45,7 @@ type document struct {
 type editor struct {
 	*document
 	font             fontMetrics
+	measuredWidth    horizontalWidthCache
 	style            settings.Prefs
 	pal              *theme.Palette
 	lines            ui.TextLines
@@ -67,6 +69,12 @@ type editor struct {
 	pinY             float32
 	areaID           uint64
 	shownFrame       uint64
+	sticky           []int
+	scopes           scopeCache
+	win              *lineWindow
+	winVersion       uint64
+	stuck            stickyCache
+	revealFrame      uint64
 }
 
 func newEditor(doc *document) *editor {
@@ -77,8 +85,13 @@ func newEditor(doc *document) *editor {
 	}
 	return d
 }
-func (d *document) main() *editor                    { return d.typist }
-func (d *document) name() string                     { return filepath.Base(d.path) }
+func (d *document) main() *editor { return d.typist }
+func (d *document) name() string {
+	if d.path == "" {
+		return d.title
+	}
+	return filepath.Base(d.path)
+}
 func (d *document) dirty() bool                      { return d.buf.Version() != d.saved || d.crlf != d.diskCRLF }
 func (d *document) locked() bool                     { return d.readOnly }
 func (d *editor) selectRange(start, end int, _ bool) { d.pending = &[2]int{start, end} }

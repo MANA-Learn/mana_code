@@ -240,7 +240,7 @@ func (a *application) performSearchReplace(f *fileWorkspace, p *searchReplacePro
 		finish(nil)
 		return
 	}
-	a.busy = true
+	a.setBusy(true)
 	a.lockSourceIndex(f, true)
 	a.status = "Replacing workspace matches…"
 	go func() {
@@ -256,7 +256,12 @@ func (a *application) performSearchReplace(f *fileWorkspace, p *searchReplacePro
 			filesChanged++
 		}
 		a.post(func() {
-			a.busy = false
+			a.setBusy(false)
+			defer func() {
+				if a.windows != nil {
+					a.windows.reconcileSessions()
+				}
+			}()
 			a.lockSourceIndex(f, false)
 			n += count
 			changed += filesChanged

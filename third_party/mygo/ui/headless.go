@@ -363,6 +363,16 @@ func (t *Tester) SetSize(width, height int) {
 	t.settle()
 }
 
+// DragFiles exercises native file-hover routing, including dynamic drop zones.
+func (t *Tester) DragFiles(x, y float32) {
+	t.send(platform.SurfaceEvent{Kind: platform.FileDragOver, X: float64(x), Y: float64(y)})
+}
+
+// DropFiles sends a native file drop through the same engine path as the OS.
+func (t *Tester) DropFiles(x, y float32, paths ...string) {
+	t.send(platform.SurfaceEvent{Kind: platform.FileDrop, X: float64(x), Y: float64(y), Files: slices.Clone(paths)})
+}
+
 // SetScale sets the device pixels per DIP.
 func (t *Tester) SetScale(scale float32) {
 	t.h.scale = scale

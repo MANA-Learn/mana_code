@@ -27,6 +27,7 @@ func (p DiscardPlan) Path() string {
 }
 
 type discardJournal struct {
+	Files                                       []discardFile `json:",omitempty"`
 	Root, Dir, Scope, Path, Head, Branch, Index string
 	BeforeHash, AfterHash                       string
 	Before, After                               image
@@ -150,7 +151,7 @@ func (m *Manager) HasDiscardUndo(r *git.Repo) bool {
 	return e == nil
 }
 
-func (m *Manager) UndoDiscard(r *git.Repo, scope string) (checkpoint string, result error) {
+func (m *Manager) UndoDiscard(r *git.Repo, scope string, trash ...func(string) error) (checkpoint string, result error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if r == nil {
@@ -163,6 +164,9 @@ func (m *Manager) UndoDiscard(r *git.Repo, scope string) (checkpoint string, res
 	var j discardJournal
 	if e = json.Unmarshal(data, &j); e != nil {
 		return "", e
+	}
+	if len(j.Files) > 0 {
+		return m.undoDiscardBatch(r, scope, j, trash)
 	}
 	if j.Root != r.Root || j.Dir != r.Dir || !j.Complete || len(j.Before.Data) > maxDiscardFile || len(j.After.Data) > maxDiscardFile || j.Before.Mode&^uint32(0777) != 0 || j.After.Mode&^uint32(0777) != 0 || (!j.Before.Exists && len(j.Before.Data) != 0) || (!j.After.Exists && len(j.After.Data) != 0) {
 		return "", errors.New("invalid or incomplete file recovery record; inspect the saved checkpoint")

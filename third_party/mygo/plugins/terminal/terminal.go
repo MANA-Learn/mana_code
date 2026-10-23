@@ -878,6 +878,10 @@ func (t *Terminal) Close() error {
 	t.term = nil
 	t.rs.Free()
 	t.rs = nil
+	// Closing a tab need not draw another frame; release native input now.
+	if t.v != nil {
+		t.v.release()
+	}
 	t.rmu.Unlock()
 	t.mu.Unlock()
 	t.redraw()

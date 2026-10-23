@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"mana/internal/physicalpath"
 	"maps"
 	"math"
 	"os"
@@ -107,63 +108,109 @@ func layoutRelative(root, path string) string {
 	return filepath.ToSlash(rel)
 }
 
+// Old absolute out-of-project paths remain rejected unless explicitly marked.
+func layoutTabPath(root string, tab settings.Tab) string {
+	if tab.External {
+		if !filepath.IsAbs(tab.File) || remote.Is(tab.File) || tab.Terminal || tab.Diff != "" {
+			return ""
+		}
+		return filepath.Clean(tab.File)
+	}
+	return layoutPath(root, tab.File)
+}
+
+func documentTabPath(root string, d *editor.Document, tab *settings.Tab) {
+	fileTabPath(root, d.Path(), !d.Untitled() && d.Root != root, tab)
+}
+
+func fileTabPath(root, path string, explicit bool, tab *settings.Tab) {
+	tab.File, tab.External = layoutRelative(root, path), false
+	if tab.File == "" && explicit && !remote.Is(path) && filepath.IsAbs(path) {
+		tab.File, tab.External = path, true
+	}
+}
+
 func (a *application) snapshotFileLayout(f *fileWorkspace) ([]settings.Column, int, []string) {
 	cols := make([]settings.Column, 0, max(1, len(f.columns)))
+	documentState := func(d *editor.Document) (settings.Tab, bool) {
+		ts := d.ViewState()
+		ts.Wrap = d.WrapOverride(a.settings.WrapGen)
+		documentTabPath(f.root, d, &ts)
+		if ts.File == "" {
+			return ts, false
+		}
+		if s := f.svg[d]; s != nil && s.enabled {
+			ts.Preview = true
+		}
+		if m := f.previews[d]; m != nil && m.enabled {
+			ts.Preview = true
+		}
+		return ts, true
+	}
 	appendColumn := func(tabs []*editor.Document, active *editor.Document, weight float32, locked bool) {
 		cs := settings.Column{Active: -1, Weight: weight, Locked: locked}
 		for _, d := range tabs {
-			ts := d.ViewState()
-			ts.Wrap = d.WrapOverride(a.settings.WrapGen)
-			ts.File = layoutRelative(f.root, d.Path())
-			if ts.File == "" {
-				continue
+			if ts, ok := documentState(d); ok {
+				if d == active {
+					cs.Active = len(cs.Tabs)
+				}
+				cs.Tabs = append(cs.Tabs, ts)
 			}
-			if s := f.svg[d]; s != nil && s.enabled {
-				ts.Preview = true
-			}
-			if m := f.previews[d]; m != nil && m.enabled {
-				ts.Preview = true
-			}
-			if d == active {
-				cs.Active = len(cs.Tabs)
-			}
-			cs.Tabs = append(cs.Tabs, ts)
 		}
 		cols = append(cols, cs)
 	}
 	column := 0
 	if len(f.columns) > 0 {
 		for _, col := range f.columns {
-			appendColumn(col.tabs, col.active, col.weight, col.locked)
-			for _, terminal := range columnTerminals(col) {
-				cs := &cols[len(cols)-1]
-				if col.terminalActive && col.terminal == terminal {
+			cs := settings.Column{Active: -1, Weight: col.weight, Locked: col.locked}
+			for _, tab := range col.orderedTabs() {
+				var ts settings.Tab
+				switch {
+				case tab.image != nil:
+					fileTabPath(f.root, tab.image.path, tab.image.readRoot != "", &ts)
+					if ts.File == "" {
+						continue
+					}
+				case tab.doc != nil:
+					var ok bool
+					ts, ok = documentState(tab.doc)
+					if !ok {
+						continue
+					}
+				case tab.term != nil:
+					ts.Terminal = true
+					if tab.term.standalone {
+						ts.TerminalKind = "shell"
+					}
+				case tab.diff != nil:
+					ts = tab.diff.viewState(f)
+				}
+				ts.Transient = col.transient == tab && tab.term == nil
+				if tab == col.activeTab() {
 					cs.Active = len(cs.Tabs)
 				}
-				kind := ""
-				if terminal.standalone {
-					kind = "shell"
-				}
-				cs.Tabs = append(cs.Tabs, settings.Tab{Terminal: true, TerminalKind: kind})
+				cs.Tabs = append(cs.Tabs, ts)
 			}
+			cols = append(cols, cs)
 		}
 		column = min(max(f.column, 0), len(cols)-1)
 	} else if len(f.docs) > 0 {
 		appendColumn(f.docs, f.active, 1, false)
 	}
-	if len(f.images) > 0 {
+	if len(f.images) > 0 && len(f.columns) == 0 {
 		if len(cols) == 0 {
 			cols = append(cols, settings.Column{Active: -1, Weight: 1})
 		}
 		for _, v := range f.images {
-			path := layoutRelative(f.root, v.path)
-			if path == "" {
+			ts := settings.Tab{}
+			fileTabPath(f.root, v.path, v.readRoot != "", &ts)
+			if ts.File == "" {
 				continue
 			}
 			if f.activeImage == v {
 				cols[column].Active = len(cols[column].Tabs)
 			}
-			cols[column].Tabs = append(cols[column].Tabs, settings.Tab{File: path})
+			cols[column].Tabs = append(cols[column].Tabs, ts)
 		}
 	}
 	var expanded []string
@@ -254,12 +301,16 @@ func (a *application) beginFileLayout(f *fileWorkspace) {
 	}
 	saved.Expanded = slices.Clone(saved.Expanded[:min(len(saved.Expanded), 256)])
 	paths := []string{}
+	external := map[string]bool{}
 	seen := map[string]bool{}
 	for i := range saved.Columns {
 		cs := &saved.Columns[i]
 		cs.Tabs = cs.Tabs[:min(len(cs.Tabs), 256)]
 		for _, ts := range cs.Tabs {
-			path := layoutPath(f.root, ts.File)
+			path := layoutTabPath(f.root, ts)
+			if ts.External {
+				external[path] = true
+			}
 			if path != "" && !ts.Terminal && ts.Diff == "" && !seen[path] && len(paths) < 256 {
 				seen[path] = true
 				paths = append(paths, path)
@@ -281,10 +332,18 @@ func (a *application) beginFileLayout(f *fileWorkspace) {
 						continue
 					}
 					r := restoredFile{path: path}
+					readRoot := root
+					if external[path] {
+						if r.err = validateLocalFile(path); r.err != nil {
+							results <- r
+							continue
+						}
+						readRoot = filepath.Dir(path)
+					}
 					if imageview.IsImage(path) {
-						r.image, r.err = imageview.Load(root, path)
+						r.image, r.err = imageview.Load(readRoot, path)
 					} else {
-						r.doc, r.err = editor.Open(root, path, func() { a.post(func() {}) })
+						r.doc, r.err = editor.Open(readRoot, path, func() { a.post(func() {}) })
 					}
 					results <- r
 				}
@@ -326,11 +385,11 @@ func (a *application) beginFileLayout(f *fileWorkspace) {
 					expanded = append(expanded, path)
 				}
 			} else {
-				base, e := filepath.EvalSymlinks(root)
+				base, e := physicalpath.Resolve(root)
 				if e != nil {
 					continue
 				}
-				actual, e := filepath.EvalSymlinks(path)
+				actual, e := physicalpath.Resolve(path)
 				if e != nil {
 					continue
 				}
@@ -360,8 +419,6 @@ func (a *application) beginFileLayout(f *fileWorkspace) {
 func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, files map[string]restoredFile, expanded []string, requested int) {
 	s := f.layout
 	seenDocs := map[string]bool{}
-	seenImages := map[string]*imageTab{}
-	var activeImage *imageTab
 	var focused *fileColumn
 	terminalRestored := false
 	for i, cs := range saved.Columns {
@@ -372,10 +429,14 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 		}
 		col := &fileColumn{id: f.nextColumn, weight: weight, locked: cs.Locked}
 		for k, ts := range cs.Tabs {
+			if f.loose && (ts.Terminal && ts.TerminalKind != "shell" || ts.Diff != "") {
+				continue
+			}
 			if ts.Terminal {
 				if ts.TerminalKind == "shell" {
 					if shell := a.shellPlaceholder(f); shell != nil {
 						col.terminals = append(col.terminals, shell)
+						col.placeTab(columnTab{term: shell}, k)
 						if col.terminal == nil || k == cs.Active {
 							col.terminal = shell
 						}
@@ -392,6 +453,7 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 								col.terminal = s
 							}
 							col.terminals = append(col.terminals, s)
+							col.placeTab(columnTab{term: s}, k)
 							if k == cs.Active {
 								col.terminalActive = true
 							}
@@ -403,9 +465,22 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 				continue
 			}
 			if ts.Diff != "" {
+				if choice, ok := diffChoiceFromState(f, ts); ok {
+					tab := a.addDiffTab(f, col, choice, ts)
+					if ts.Transient && col.transient == (columnTab{}) {
+						col.transient = columnTab{diff: tab}
+					}
+					col.placeTab(columnTab{diff: tab}, k)
+					if col.diff == nil || k == cs.Active {
+						col.diff = tab
+					}
+					if k == cs.Active {
+						col.diffActive, col.terminalActive = true, false
+					}
+				}
 				continue
 			}
-			path := layoutPath(f.root, ts.File)
+			path := layoutTabPath(f.root, ts)
 			r, ok := files[path]
 			if !ok || r.err != nil {
 				continue
@@ -426,6 +501,10 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 				d.RestoreViewState(ts)
 				a.bindLayoutView(f, d)
 				col.tabs = append(col.tabs, d)
+				if ts.Transient && col.transient == (columnTab{}) {
+					col.transient = columnTab{doc: d}
+				}
+				col.placeTab(columnTab{doc: d}, k)
 				if k == cs.Active {
 					col.active = d
 				}
@@ -437,25 +516,35 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 					}
 				}
 			} else if r.image != nil {
-				v := seenImages[path]
-				if v == nil {
-					v = &imageTab{path: path}
-					if r.image.Bitmap != nil {
-						v.image = r.image
-						v.view.Set(r.image.Bitmap, r.image.Width, r.image.Height)
-					}
-					f.images = append(f.images, v)
-					seenImages[path] = v
-					f.tree.Watch(path)
+				if slices.ContainsFunc(col.images, func(v *imageTab) bool { return v.path == path }) {
+					continue
 				}
-				if i == saved.Column && k == cs.Active {
-					activeImage = v
+				v := &imageTab{path: path}
+				if ts.External {
+					v.readRoot = filepath.Dir(path)
+				}
+				if r.image.Bitmap != nil {
+					v.image = r.image
+					v.view.Set(r.image.Bitmap, r.image.Width, r.image.Height)
+				}
+				f.images = append(f.images, v)
+				f.tree.Watch(path)
+				col.images = append(col.images, v)
+				if ts.Transient && col.transient == (columnTab{}) {
+					col.transient = columnTab{image: v}
+				}
+				col.placeTab(columnTab{image: v}, k)
+				if k == cs.Active {
+					col.selectTab(columnTab{image: v})
 				}
 			}
 		}
-		if len(col.tabs) > 0 || col.locked || col.terminal != nil {
+		if len(col.tabs) > 0 || len(col.images) > 0 || col.locked || col.terminal != nil || len(col.diffs) > 0 {
 			if col.active == nil && len(col.tabs) > 0 {
 				col.active = col.tabs[len(col.tabs)-1]
+			}
+			if col.activeTab() == (columnTab{}) && len(col.orderedTabs()) > 0 {
+				col.selectTab(col.order[0])
 			}
 			f.columns = append(f.columns, col)
 			if i == saved.FileColumn && !col.locked {
@@ -471,9 +560,6 @@ func (a *application) applyFileLayout(f *fileWorkspace, saved settings.Session, 
 			focused = f.columns[0]
 		}
 		a.activateColumn(f, focused, a.fileRoot() == f.root)
-	}
-	if activeImage != nil {
-		a.selectImage(f, activeImage)
 	}
 	if len(f.columns) > 0 {
 		a.fileOpenColumn(f)

@@ -130,6 +130,50 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if disk, err := vfs.ReadFile(file); err != nil || string(disk) != "# Remote acceptance\n" || !d.Dirty() {
 		t.Fatal("remote staging wrote buffer to disk", err)
 	}
+	// Review the staged bytes and a newer unsaved snapshot over real SSH.
+	d.SetText("# Newer unsaved remote document\n")
+	a.openSCM()
+	tt.Frame()
+	preview := f.sourceControl()
+	pump(func() bool { return !preview.running && preview.status != nil })
+	a.requestSCMReview(f, scmChoice{all: true, key: "all"})
+	tt.Frame()
+	pump(func() bool {
+		if preview.review == nil || preview.review.reviewModel == nil || preview.reviewRunning {
+			return false
+		}
+		staged, working := false, false
+		for _, in := range preview.review.reviewModel.Files {
+			if in.Path != "README.md" {
+				continue
+			}
+			staged = staged || in.Layer == "Staged" && in.New == "# Saved remote document\n"
+			working = working || in.Layer == "Unstaged" && in.Old == "# Saved remote document\n" && in.New == d.Text()
+		}
+		return staged && working
+	})
+	if a.sourceIndexAllowed(f) {
+		t.Fatal("remote live diff bypassed dirty-buffer guard")
+	}
+	if disk, err := vfs.ReadFile(file); err != nil || string(disk) != "# Remote acceptance\n" {
+		t.Fatal("remote live diff wrote disk", err)
+	}
+	if staged, err := workspace.Git(root, "show", ":README.md"); err != nil || string(staged) != "# Saved remote document\n" {
+		t.Fatal("remote live diff wrote index", err)
+	}
+	a.keepSCMDiffTab()
+	tt.Frame()
+	remoteDiff := a.activeDiffTab()
+	pump(func() bool {
+		return remoteDiff != nil && remoteDiff.state.review != nil && !remoteDiff.state.reviewRunning && remoteDiff.state.review.reviewModel != nil
+	})
+	if a.commentReviewView() != remoteDiff.state.review || !a.runCommand("git.openChanges") {
+		t.Fatal("remote retained diff did not route review/file actions")
+	}
+	pump(func() bool { return a.activeDiffTab() == nil && f.active == d })
+	a.scmVisible = false
+	d.SetText("# Saved remote document\n")
+	tt.Frame()
 	a.saveFile(f, d)
 	pump(func() bool { return !d.Saving })
 	data, e := vfs.ReadFile(file)
@@ -144,7 +188,7 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if !a.runCommand("git.openChanges") {
 		t.Fatal("remote Open Changes unavailable", a.status)
 	}
-	g := f.sourceControl()
+	g := requireChangesTab(t, a)
 	pump(func() bool {
 		return !g.running && !g.reviewRunning && g.review != nil && !g.review.reviewLoading && g.review.reviewModel != nil && g.revealPath == "" && g.review.reviewRevealPath == ""
 	})
@@ -154,6 +198,23 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	}
 	if !a.runCommand("git.openChanges") || a.scmVisible || f.active != d {
 		t.Fatal("remote diff did not return to the existing file", a.status)
+	}
+	pump(func() bool { return f.gitMetadata != nil && f.gitMetadata.loaded && !f.gitMetadata.running })
+	metadataBefore := f.gitMetadata.stamp
+	if _, err := workspace.Git(root, "commit", "-am", "external remote commit"); err != nil {
+		t.Fatal(err)
+	}
+	// The real window schedules c.After; this harness needs one wake-up to
+	// advance that host frame while waiting on the application's queue.
+	wakeMetadata := time.AfterFunc(3500*time.Millisecond, func() { a.post(func() {}) })
+	defer wakeMetadata.Stop()
+	tt.Frame()
+	pump(func() bool {
+		base, hs, v := d.Changes()
+		return base != nil && len(hs) == 0 && v == d.Version() && f.gitMetadata.stamp.head != metadataBefore.head
+	})
+	if d.Dirty() || d.Text() != "# Saved remote document\n" {
+		t.Fatal("remote metadata refresh changed the buffer")
 	}
 	// Exercise the shared file actions over actual system OpenSSH, including
 	// exclusive creation, a live dirty-buffer rename and explicit deletion.
@@ -201,8 +262,21 @@ func TestSSHProjectFilesSearchSaveAndReconnect(t *testing.T) {
 	if len(f.columns) != 2 || len(f.docs) != 1 || !f.columns[0].active.SameBuffer(f.columns[1].active) {
 		t.Fatal("SSH shared layout did not restore", len(f.docs), len(f.columns))
 	}
-	for len(f.columns) > 0 {
-		a.closeFile(f, f.columns[0].active)
+	for len(f.docs) > 0 {
+		found := false
+		for _, col := range f.columns {
+			if len(col.tabs) > 0 {
+				a.closeFile(f, col.tabs[0])
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatal("remote document has no owning column")
+		}
+	}
+	if len(f.diffTabs) != 1 {
+		t.Fatal("closing text tabs removed retained remote diff")
 	}
 	for range 2 {
 		a.reopenClosed()

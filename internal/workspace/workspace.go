@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
+	"mana/internal/physicalpath"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -138,24 +140,30 @@ func (s *Store) Create(project, name string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	head, err := checkpointHead(root)
+	if err != nil {
+		return nil, err
+	}
 	id := ID()
 	dir := s.sessionDir(root, id)
 	destination := dir
 	if _, rp, ok := remote.Split(dir); ok {
 		destination = rp
 	}
-	if _, err = Git(root, "worktree", "add", "--detach", destination, "HEAD"); err != nil {
-		return nil, err
+	if _, err = Git(root, "worktree", "add", "--detach", destination, head); err != nil {
+		return nil, fmt.Errorf("session was not registered; inspect %s for a partial checkout: %w", dir, err)
 	}
 	// The source worktree and its dirty index are never modified.
 	base, err := Capture(dir)
 	if err != nil {
-		return nil, err
+		return nil, retainedSessionWorktree(dir, err)
 	}
 	v := &Session{ID: id, Name: name, Project: root, Dir: dir, Base: base}
+	previous := s.Sessions
 	s.Sessions = append(s.Sessions, v)
 	if err = s.save(); err != nil {
-		return nil, err
+		s.Sessions = previous
+		return nil, retainedSessionWorktree(dir, err)
 	}
 	return v, nil
 }
@@ -170,18 +178,18 @@ func (s *Store) owned(v *Session) error {
 	if e != nil {
 		return e
 	}
-	actual, e := filepath.EvalSymlinks(root)
+	actual, e := physicalpath.Resolve(root)
 	if e != nil {
 		return e
 	}
-	want, e := filepath.EvalSymlinks(v.Dir)
+	want, e := physicalpath.Resolve(v.Dir)
 	if e != nil {
 		return e
 	}
 	if !strings.EqualFold(actual, want) {
 		return errors.New("worktree root changed")
 	}
-	base, e := filepath.EvalSymlinks(s.Root)
+	base, e := physicalpath.Resolve(s.Root)
 	if e != nil {
 		return e
 	}
@@ -263,6 +271,17 @@ func captureIndex(dir, index string) (Snapshot, error) {
 func ResolvePath(root, name string) (string, error) { return safePath(root, name) }
 
 func safePath(root, name string) (string, error) {
+	return resolvePath(root, name, false)
+}
+
+// ResolveEntryPath validates the entry's parents without following its leaf.
+// Only link-metadata/index callers use it; normal file/rollback IO retains
+// ResolvePath's remote final-link refusal and its other existing guards.
+func ResolveEntryPath(root, name string) (string, error) {
+	return resolvePath(root, name, true)
+}
+
+func resolvePath(root, name string, entry bool) (string, error) {
 	if host, _, ok := remote.Split(root); ok {
 		if name == "" || strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\\:") {
 			return "", errors.New("unsafe remote path")
@@ -273,9 +292,12 @@ func safePath(root, name string) (string, error) {
 			}
 		}
 		_, base, _ := remote.Split(root)
+		if entry {
+			return vfs.ResolveLeafUnder(root, remote.Path(host, base+"/"+name))
+		}
 		return vfs.ResolveUnder(root, remote.Path(host, base+"/"+name), true)
 	}
-	canonicalRoot, e := filepath.EvalSymlinks(root)
+	canonicalRoot, e := physicalpath.Resolve(root)
 	if e != nil {
 		return "", e
 	}
@@ -305,12 +327,23 @@ func safePath(root, name string) (string, error) {
 		if info.Mode()&os.ModeSymlink != 0 {
 			return "", errors.New("symlink parent refused")
 		}
-		real, e := filepath.EvalSymlinks(parent)
+		real, e := physicalpath.Resolve(parent)
 		if e != nil {
 			return "", e
 		}
 		r, e := filepath.Rel(canonicalRoot, real)
 		if e != nil || strings.HasPrefix(r, "..") {
+			return "", errors.New("redirected parent refused")
+		}
+		expected, e := filepath.Rel(root, parent)
+		if e != nil {
+			return "", e
+		}
+		same := r == expected
+		if runtime.GOOS == "windows" {
+			same = strings.EqualFold(r, expected)
+		}
+		if !same {
 			return "", errors.New("redirected parent refused")
 		}
 	}
@@ -488,7 +521,7 @@ func Diff(v *Session) (string, error) {
 		if p == "" {
 			continue
 		}
-		path, e := safePath(v.Dir, p)
+		path, e := ResolveEntryPath(v.Dir, p)
 		if e != nil {
 			return "", e
 		}
@@ -497,11 +530,11 @@ func Diff(v *Session) (string, error) {
 			return "", e
 		}
 		out += "\n+++ New file: " + p + "\n"
-		if !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		if (!info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0) || info.Size() > 1<<20 {
 			out += "[preview omitted]\n"
 			continue
 		}
-		data, e := vfs.ReadFileLimit(path, 16<<20)
+		data, e := readPreviewEntry(path, info)
 		if e != nil {
 			return "", e
 		}

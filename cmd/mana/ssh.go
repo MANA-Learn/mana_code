@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/remote"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -15,6 +16,7 @@ type sshView struct {
 	state       remote.State
 	err         string
 	unsubscribe func()
+	released    <-chan struct{}
 }
 
 func (a *application) watchSSH(host string) *sshView {
@@ -25,9 +27,14 @@ func (a *application) watchSSH(host string) *sshView {
 		return v
 	}
 	c := remote.For(host)
+	c.Acquire()
 	v := &sshView{conn: c}
 	a.sshHosts[host] = v
-	v.unsubscribe = c.Subscribe(func() { a.post(func() { a.sshChanged(host) }) })
+	unsub := c.Subscribe(func() { a.post(func() { a.sshChanged(host) }) })
+	var once sync.Once
+	done := make(chan struct{})
+	v.released = done
+	v.unsubscribe = func() { once.Do(func() { unsub(); go func() { c.Release(); close(done) }() }) }
 	a.sshChanged(host)
 	return v
 }
@@ -43,6 +50,7 @@ func (a *application) sshChanged(host string) {
 			if remote.HostOf(root) == host {
 				f.invalidateBlame()
 				f.invalidateEditorChanges()
+				f.resetGitMetadata()
 			}
 		}
 	}
@@ -128,6 +136,7 @@ func (a *application) connectProject() {
 	v := a.watchSSH(host)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
 	a.sshCancel = cancel
+	lookup := a.folderLookup()
 	a.job("Connecting to SSH · "+host, func() (func(), error) {
 		e := connectSSH(ctx, v.conn)
 		if e == nil {
@@ -142,7 +151,7 @@ func (a *application) connectProject() {
 		var root string
 		var sessions bool
 		if e == nil {
-			root, sessions, e = resolveFolder(target)
+			root, sessions, e = lookup.resolve(target)
 		}
 		if e == nil {
 			e = ctx.Err()
@@ -157,10 +166,12 @@ func (a *application) connectProject() {
 				a.reportError("SSH: " + e.Error())
 				return
 			}
-			a.activateFolder(root, sessions)
+			owner := a.switchFolder(root, sessions)
 			a.sshDialog = false
-			a.fileSpace()
-			a.status = "SSH connected · " + a.status
+			if owner != nil {
+				owner.fileSpace()
+				owner.status = "SSH connected · " + owner.status
+			}
 		}, nil
 	})
 }

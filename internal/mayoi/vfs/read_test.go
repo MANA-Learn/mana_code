@@ -10,11 +10,20 @@ import (
 )
 
 func TestOwnedReadAllowsAtomicReplacementAndKeepsOriginalHandle(t *testing.T) {
+	testOwnedReadReplacement(t, openLocalRead)
+}
+
+func TestOwnedNonblockingPreviewReadAllowsAtomicReplacement(t *testing.T) {
+	testOwnedReadReplacement(t, OpenLocalReadNonblocking)
+}
+
+func testOwnedReadReplacement(t *testing.T, open func(string) (*localReadFile, error)) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "文档.txt")
 	if e := os.WriteFile(path, []byte("old"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	read, e := openLocalRead(path)
+	read, e := open(path)
 	if e != nil {
 		t.Fatal(e)
 	}

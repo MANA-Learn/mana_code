@@ -3,7 +3,7 @@
 // Derived from sorrycc/Mayoi 119343b4458453c0a52f9bce8238fc5903cd9eff:
 // cmd/mayoi/editor.go (text-area lifecycle), editing.go (key routing).
 // MANA adaptation: standalone Vim/review view and cached blame decoration;
-// the application owns Git IO. Sticky-scroll integration continues separately.
+// the application owns Git IO. Sticky rows/caret reveal follow pinned editor.go.
 package editor
 
 import (
@@ -62,7 +62,7 @@ func (d *Document) View(c *ui.Context) {
 		g.lines = &d.lines
 	}
 	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(p.Editor).Children(func() {
-		area := ui.TextAreaBufferBase(c.Key(d.path), d.buf).Label("Editor "+d.name()).Font(f.family).FontSize(f.size).FontWeight(f.weight).FontFeatures(f.featureList()...).FixedLineHeight(lineHeight).TextColor(p.Text).FillHeight().Padding(8, 24, 8, gutterW)
+		area := ui.TextAreaBufferBase(c.Key(d.Key()), d.buf).Label("Editor "+d.name()).Font(f.family).FontSize(f.size).FontWeight(f.weight).FontFeatures(f.featureList()...).FixedLineHeight(lineHeight).TextColor(p.Text).FillHeight().Padding(8, 24, 8, gutterW)
 		if id := area.ID(); d.areaID != id {
 			d.areaID = id
 			d.resync = true
@@ -92,9 +92,19 @@ func (d *Document) View(c *ui.Context) {
 			})
 		}
 		area.HandleInput(func(ev ui.InputEvent) bool {
+			if ev.Kind == ui.InputScroll || ev.Kind == ui.InputPointerDown {
+				d.revealFrame = 0
+			}
 			switch ev.Kind {
 			case ui.InputText, ui.InputCompose, ui.InputKeyDown, ui.InputCommand, ui.InputPointerDown:
 				d.takeTypingView()
+			}
+			if ev.Kind == ui.InputPointerDown && ev.Button == 0 && len(d.sticky) > 0 && lineHeight > 0 {
+				if k := int(ev.Y / lineHeight); ev.Y >= 0 && k < len(d.sticky) {
+					line := d.sticky[k]
+					d.cmds = append(d.cmds, func(e *editor) { e.jumpToScope(line) })
+					return true
+				}
 			}
 			if d.locked() {
 				// The lock can change between frames. Consume editing events before
@@ -122,6 +132,11 @@ func (d *Document) View(c *ui.Context) {
 			}
 			return d.key(ev)
 		})
+		jump, wasCaret, hadCaret := d.pending != nil, d.sel[1], d.caretSeen
+		afterLayout := d.revealFrame != 0 && d.frame > d.revealFrame
+		if afterLayout {
+			d.revealFrame = 0
+		}
 		if d.pending != nil {
 			area.SetTextSelection(d.pending[0], d.pending[1])
 			d.sel = *d.pending
@@ -179,20 +194,44 @@ func (d *Document) View(c *ui.Context) {
 			d.focusNext = false
 			d.vscroll.Focus(c)
 		}
+		view := d.hscroll.Bounds(c)
+		follows := d.vscroll.Focused(c) || jump
+		caretMoved := caret != wasCaret && hadCaret && follows
+		if !d.style.WordWrap && (caretMoved || jump || afterLayout) {
+			d.revealColumn(snap, caret, view.W, gutterW)
+			if view.W <= 0 {
+				d.revealFrame = d.frame
+				c.Invalidate()
+			}
+		}
+		reveal := caretMoved || edited && follows
+		d.sticky = append(d.sticky[:0], d.scrollToCaret(g, snap, caret, view.H, jump, reveal || afterLayout)...)
+		if d.style.WordWrap && (jump || reveal) {
+			// Layout measures the destination's surrounding wrapped paragraphs.
+			// Reconcile once with that geometry; ordinary frames do not follow
+			// the caret, and user scrolling cancels this deferred reveal.
+			d.revealFrame = d.frame
+			c.Invalidate()
+		}
+		var sticky []stickyRow
+		if len(d.sticky) > 0 {
+			sticky = d.stuck.rows(d.editor, snap, d.sticky, p)
+		}
 		// Mayoi binds the scroll after queued Vim commands update its position.
 		area.TrackScroll(&d.vscroll)
 		rect := d.hscroll.Bounds(c)
 		d.vim.viewH = rect.H
 		first := max(0, g.at(max(0, d.vscroll.Y-8))-1)
 		last := min(snap.LineCount()-1, g.at(max(0, d.vscroll.Y+rect.H-8))+4)
-		for i := first; i <= last; i++ {
-			s, e := snap.LineRange(i)
-			d.widest = max(d.widest, columns(snap.Slice(s, min(e, s+12000))))
-		}
 		if d.style.WordWrap {
 			area.Width(rect.W)
 		} else {
-			area.Width(max(rect.W, gutterW+float32(d.widest)*f.charW+24))
+			pixels := d.visibleWidth(snap, first, last)
+			var estimate float32
+			if d.widestVersion == snap.Version() {
+				estimate = float32(d.widest) * f.charW
+			}
+			area.Width(max(rect.W, gutterW+max(estimate, pixels)+24))
 		}
 		if d.hl != nil {
 			d.hl.Request(snap, first, last)
@@ -275,6 +314,16 @@ func (d *Document) View(c *ui.Context) {
 					}
 				}
 			}
+			// Pinned sticky rows paint after the ordinary text and gutter.
+			// The background stays at the viewport edge; code scrolls sideways.
+			for k, row := range sticky {
+				y := r.Y + float32(k)*lineHeight
+				p.Fill(ui.Rect{X: r.X + d.hscroll.X, Y: y, W: rect.W, H: lineHeight}, palette.Editor, 0)
+				_, h := p.MeasureText(0, row.spans...)
+				p.RichText(r.X+gutterW+row.indent, y+(lineHeight-h)/2, 0, row.spans...)
+				p.Fill(ui.Rect{X: r.X + d.hscroll.X, Y: y, W: gutterW, H: lineHeight}, palette.Editor, 0)
+				p.Text(r.X+d.hscroll.X+8, y, fmt.Sprintf("%4d", row.line+1), max(9, f.size-2), palette.Muted)
+			}
 		})
 		seen := map[int]bool{}
 		for _, hint := range d.reviewHints {
@@ -283,6 +332,9 @@ func (d *Document) View(c *ui.Context) {
 			}
 			seen[hint.From] = true
 			y := 8 + g.top(hint.From) - d.vscroll.Y
+			if y < float32(len(sticky))*lineHeight {
+				continue // a covered marker must not intercept a sticky-row click
+			}
 			b := ui.ButtonBase(c.Key("review-hint:"+hint.ID)).Absolute().Left(gutterW-24).Top(y).Size(12, lineHeight).Label("Review comment marker " + hint.ID).Tooltip(hint.Text).Radius(3).Background(p.Accent.Alpha(.25))
 			b.Children(func() { ui.Text(c, "•").TextColor(p.Accent).FontSize(12) })
 			if b.Clicked() && d.onReviewHint != nil {

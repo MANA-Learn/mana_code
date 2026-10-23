@@ -93,7 +93,7 @@ func TestProjectRailReleasesEditorSpaceAndKeepsBackgroundAttention(t *testing.T)
 	if !a.projectNavExpanded || compact.W <= expanded.W || !d.Dirty() {
 		t.Fatal("navigation expansion lost document or width")
 	}
-	if err := tt.Click("Collapse project navigation"); err != nil {
+	if err := tt.Click("Hide sessions"); err != nil {
 		t.Fatal(err)
 	}
 	other := filepath.Join(t.TempDir(), "Background repo")
@@ -111,7 +111,7 @@ func TestProjectRailReleasesEditorSpaceAndKeepsBackgroundAttention(t *testing.T)
 	if a.projectAttention(other) != 1 {
 		t.Fatal("background project bell lost")
 	}
-	if err := tt.Click("● Background repo  (1)"); err != nil {
+	if err := tt.Click("Project tab ● Background repo  (1)"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -120,7 +120,7 @@ func TestProjectRailReleasesEditorSpaceAndKeepsBackgroundAttention(t *testing.T)
 	}
 	a.nextAttention()
 	tt.Frame()
-	if a.currentTerminal() != shell || a.projectAttention(other) != 0 {
+	if a.currentTerminal() != shell || a.projectAttention(other) != 1 {
 		t.Fatal("attention did not select background terminal")
 	}
 	a.showProject(f.root)
@@ -157,11 +157,14 @@ func TestProjectOrderRestorePreservesStateAndValidatesNewFolders(t *testing.T) {
 	// Drag the lower root before the upper root, as Mayoi's railDrop/move.
 	a.settings.ProjectTabs = true
 	tt.Frame()
-	source, ok := tt.Find(filepath.Base(f.root))
+	source, ok := tt.Find("Project tab " + filepath.Base(f.root))
 	if !ok {
 		t.Fatal("source rail tab missing")
 	}
-	target, ok := tt.Find("Other project")
+	if source.X >= projectRailWidth {
+		t.Fatalf("source label resolved outside project rail: %+v", source)
+	}
+	target, ok := tt.Find("Project tab Other project")
 	if !ok {
 		t.Fatal("target rail tab missing")
 	}

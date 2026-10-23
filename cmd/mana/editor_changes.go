@@ -52,7 +52,7 @@ func (a *application) bindEditorChanges(f *fileWorkspace, d *editor.Document) {
 		f.canStageEditorHunk = func(doc *editor.Document) bool { return a.editorStageAllowed(f, doc) }
 	}
 	d.SetStageChangeAction(f.stageEditorHunk, f.canStageEditorHunk)
-	if sshOnline(f.root) {
+	if sshOnline(d.Root) {
 		d.RefreshChanges(a.post)
 	}
 }
@@ -67,7 +67,7 @@ func (a *application) editorChangeTarget() (*fileWorkspace, *editor.Document) {
 	return a.activeDocument()
 }
 func (a *application) editorStageAllowed(f *fileWorkspace, d *editor.Document) bool {
-	if f == nil || d == nil || f.closed || d.ViewClosed() || d.ReadOnly() || d.Saving || d.Conflict || d.Missing || a.busy || a.store == nil || !sshOnline(f.root) {
+	if f == nil || f.loose || d == nil || f.closed || d.ViewClosed() || d.ReadOnly() || d.Saving || d.Conflict || d.Missing || a.busy || a.store == nil || !sshOnline(d.Root) {
 		return false
 	}
 	root := d.ChangeRepository()
@@ -164,6 +164,8 @@ func (a *application) stageEditorChange(f *fileWorkspace, d *editor.Document, h 
 		return
 	}
 	snapshot, path, crlf, root := d.Snapshot(), d.Path(), d.UsesCRLF(), d.ChangeRepository()
+	documentRoot := d.Root
+	ownerRepository := sourcecontrol.SameScope(f.root, root)
 	gitDir := d.ChangeGitDir()
 	manager := a.sourceIndexManager()
 	scope := &fileWorkspace{root: root}
@@ -171,7 +173,7 @@ func (a *application) stageEditorChange(f *fileWorkspace, d *editor.Document, h 
 	d.CloseChange()
 	a.lockSourceIndex(scope, true)
 	a.job("Staging the editor's selected change…", func() (func(), error) {
-		r, err := git.OpenContext(ctx, f.root)
+		r, err := git.OpenContext(ctx, documentRoot)
 		if err == nil && (r.Root != root || r.Dir != gitDir) {
 			err = errors.New("repository changed since the editor comparison")
 		}
@@ -179,7 +181,7 @@ func (a *application) stageEditorChange(f *fileWorkspace, d *editor.Document, h 
 		var p sourcecontrol.Plan
 		var proposal []review.Input
 		if err == nil {
-			p, err = manager.PreviewEditorHunk(r, f.root, path, snapshot.String(), crlf, base, h)
+			p, err = manager.PreviewEditorHunk(r, documentRoot, path, snapshot.String(), crlf, base, h)
 			if err == nil && !p.EditorStageExpanded() {
 				checkpoint, err = manager.Apply(r, p)
 			}
@@ -192,14 +194,14 @@ func (a *application) stageEditorChange(f *fileWorkspace, d *editor.Document, h 
 		already := errors.Is(err, sourcecontrol.ErrNoMatchingChanges)
 		return func() {
 			a.lockSourceIndex(scope, false)
-			if err == nil && r != nil {
+			if err == nil && r != nil && ownerRepository {
 				f.sourceControl().repo = r
 			}
 			if err == nil && p.EditorStageExpanded() {
 				if f.closed || d.ViewClosed() || d.Version() != version || d.Path() != path {
 					return
 				}
-				v := newSCMReview(f.root)
+				v := newSCMReview(root)
 				v.data.ID = "editor-stage:" + f.root
 				v.reviewLabel = "Current index  ←  →  Proposed index"
 				v.reviewInputs = proposal
@@ -222,7 +224,9 @@ func (a *application) stageEditorChange(f *fileWorkspace, d *editor.Document, h 
 				a.reportError("Stage Change: " + err.Error())
 				return
 			}
-			f.sourceControl().hasIndexUndo = true
+			if ownerRepository {
+				f.sourceControl().hasIndexUndo = true
+			}
 			a.refreshEditorIndexOwner(root)
 			a.status = "Editor change staged. Working file and buffer preserved. Recovery: " + checkpoint
 			if d.Version() != version {
@@ -252,7 +256,9 @@ func (a *application) confirmEditorStage(f *fileWorkspace, p *editorStagePreview
 				a.reportError("Stage Change: " + err.Error())
 				return
 			}
-			f.sourceControl().hasIndexUndo = true
+			if sourcecontrol.SameScope(f.root, p.root) {
+				f.sourceControl().hasIndexUndo = true
+			}
 			a.refreshEditorIndexOwner(p.root)
 			a.status = "Reviewed editor changes staged. Working file and buffer preserved. Recovery: " + checkpoint
 		}, nil

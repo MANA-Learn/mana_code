@@ -1,3 +1,7 @@
+// Copyright (c) 2026 chencheng <sorrycc@gmail.com>
+// SPDX-License-Identifier: MIT
+// Multi-entry path collection adapts pinned Mayoi scm.go toggleStaged;
+// MANA retains its scoped preview/checkpoint/locking implementation.
 package main
 
 import (
@@ -8,31 +12,51 @@ import (
 )
 
 func (a *application) sourceIndexManager() *sourcecontrol.Manager {
+	if a.windows != nil && a.store != nil {
+		return a.windows.index
+	}
 	if a.sourceIndex == nil && a.store != nil {
 		a.sourceIndex = &sourcecontrol.Manager{Dir: a.store.Root}
 	}
 	return a.sourceIndex
 }
 func (a *application) sourceIndexAllowed(f *fileWorkspace) bool {
-	if f == nil || f.closed || a.busy || a.store == nil || !sshOnline(f.root) || a.dirtyRoot(f.root) || len(f.opening) > 0 {
+	if f == nil || f.closed || a.busy || a.store == nil || !sshOnline(f.root) || len(f.opening) > 0 {
 		return false
 	}
 	if a.runningTerminalIn(f.root) {
 		return false
 	}
-	for _, space := range a.files {
-		for path := range space.opening {
-			if sourcecontrol.SameScope(f.root, path) {
-				return false
-			}
-		}
-		for _, d := range space.docs {
-			if sourcecontrol.SameScope(f.root, d.Path()) && (d.Saving || d.Dirty()) {
-				return false
-			}
+	for _, d := range f.docs {
+		if d.Untitled() && (d.Dirty() || d.Saving) {
+			return false
 		}
 	}
-	return true
+	allowed := true
+	a.eachWindow(func(owner *application) {
+		if !allowed {
+			return
+		}
+		if owner != a && (owner.busy || owner.sourceBusyScope != "" || owner.hunkBusyRoot != "" || owner.fileBusyRoot != "") {
+			allowed = false
+			return
+		}
+		for _, space := range owner.files {
+			for path := range space.opening {
+				if sourcecontrol.SameScope(f.root, path) {
+					allowed = false
+					return
+				}
+			}
+			for _, d := range space.docs {
+				if sourcecontrol.SameScope(f.root, d.Path()) && (d.Saving || d.Dirty()) {
+					allowed = false
+					return
+				}
+			}
+		}
+	})
+	return allowed
 }
 func (a *application) lockSourceIndex(f *fileWorkspace, locked bool) {
 	a.fileBusyRoot = ""
@@ -41,20 +65,28 @@ func (a *application) lockSourceIndex(f *fileWorkspace, locked bool) {
 		a.fileBusyRoot = f.root
 		a.sourceBusyScope = f.root
 	}
-	for _, space := range a.files {
-		for _, d := range space.docs {
-			if !sourcecontrol.SameScope(f.root, d.Path()) {
-				continue
-			}
-			d.SetReadOnly(locked)
-			if !locked {
-				a.checkDisk(space, d, false)
+	a.eachWindow(func(owner *application) {
+		for _, space := range owner.files {
+			for _, d := range space.docs {
+				if !sourcecontrol.SameScope(f.root, d.Path()) {
+					continue
+				}
+				d.SetReadOnly(locked)
+				if !locked {
+					owner.checkDisk(space, d, false)
+				}
 			}
 		}
-	}
+	})
 }
 func (a *application) sourcePathLocked(path string) bool {
-	return a.sourceBusyScope != "" && sourcecontrol.SameScope(a.sourceBusyScope, path)
+	locked := false
+	a.eachWindow(func(owner *application) {
+		if owner.sourceBusyScope != "" && sourcecontrol.SameScope(owner.sourceBusyScope, path) {
+			locked = true
+		}
+	})
+	return locked
 }
 func (a *application) runSourceIndex(f *fileWorkspace, unstage, all, undo bool) {
 	if !a.sourceIndexAllowed(f) {
@@ -70,10 +102,19 @@ func (a *application) runSourceIndex(f *fileWorkspace, unstage, all, undo bool) 
 		if g.choice.entry == nil || g.choice.commit != nil {
 			return
 		}
-		entry := *g.choice.entry
-		req.Paths = []string{entry.Path}
-		if unstage && entry.Orig != "" {
-			req.Paths = append(req.Paths, entry.Orig)
+		row := scmRow{entry: *g.choice.entry, key: g.choice.key, group: g.choice.group}
+		seen := map[string]bool{}
+		for _, entry := range g.scmActionEntries(row) {
+			paths := []string{entry.Path}
+			if unstage && entry.Orig != "" {
+				paths = append(paths, entry.Orig)
+			}
+			for _, path := range paths {
+				if !seen[path] {
+					seen[path] = true
+					req.Paths = append(req.Paths, path)
+				}
+			}
 		}
 	}
 	a.applySourceIndex(f, g.repo, req, undo)

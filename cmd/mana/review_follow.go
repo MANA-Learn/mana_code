@@ -9,7 +9,7 @@ import (
 )
 
 type reviewSource struct {
-	file          review.File
+	file          *review.File
 	layer, commit string
 }
 
@@ -33,16 +33,29 @@ func (a *application) ensureReviewAnchors(s *sessionView) {
 		s.reviewNotesBase, s.reviewNotesGen = model, r.gen
 		return
 	}
-	notes := make([]*reviewnote.Note, len(r.notes))
-	for i, n := range r.notes {
-		notes[i] = n.Clone()
+	notes := r.notes
+	cloneNotes := func() {
+		cloned := make([]*reviewnote.Note, len(notes))
+		for i, n := range notes {
+			cloned[i] = n.Clone()
+		}
+		notes = cloned
 	}
 	gen := r.gen
 	s.reviewNotesFollowing = true
+	// The worker only looks up paths belonging to these cloned notes. Keep
+	// every version of those paths. The loaded model is immutable, so source
+	// references retain it without copying whole file descriptions.
 	sources := map[string][]reviewSource{}
-	for _, file := range model.Files {
+	for _, n := range notes {
+		sources[n.Path] = nil
+	}
+	for i, file := range model.Files {
+		if _, wanted := sources[file.Path]; !wanted {
+			continue
+		}
 		layer, commit := a.reviewLayer(s, file)
-		sources[file.Path] = append(sources[file.Path], reviewSource{file, layer, commit})
+		sources[file.Path] = append(sources[file.Path], reviewSource{&model.Files[i], layer, commit})
 	}
 	dirty := map[string]ui.TextSnapshot{}
 	if f := a.files[s.data.Dir]; f != nil {
@@ -54,7 +67,7 @@ func (a *application) ensureReviewAnchors(s *sessionView) {
 			}
 		}
 	}
-	go func() {
+	follow := func() {
 		for _, n := range notes {
 			if !n.Staged && n.Commit == "" && !n.OldSide {
 				if snap, ok := dirty[n.Path]; ok {
@@ -62,37 +75,103 @@ func (a *application) ensureReviewAnchors(s *sessionView) {
 					continue
 				}
 			}
-			for _, source := range sources[n.Path] {
-				if source.file.Note == "" && noteInReview(n, source.layer, source.commit) {
-					lines := source.file.NewLines
-					if n.OldSide {
-						lines = source.file.OldLines
-					}
-					n.Follow(lines)
-					break
-				}
+			if lines, ok := reviewNoteSource(n, sources[n.Path]); ok {
+				n.Follow(lines)
 			}
 		}
-		a.post(func() {
-			s.reviewNotesFollowing = false
-			if s.reviewModel != model || r.gen != gen {
-				return
+	}
+	publish := func() {
+		s.reviewNotesFollowing = false
+		if s.reviewModel != model || r.gen != gen {
+			return
+		}
+		changed := false
+		for i, n := range notes {
+			old := r.notes[i]
+			if old.From != n.From || old.To != n.To || old.Outdated != n.Outdated {
+				changed = true
+				break
 			}
-			changed := false
-			for i, n := range notes {
-				old := r.notes[i]
-				if old.From != n.From || old.To != n.To || old.Outdated != n.Outdated {
+		}
+		if changed {
+			r.notes = notes
+			r.gen++
+		}
+		s.reviewNotesBase, s.reviewNotesGen = model, r.gen
+	}
+	// Like pinned Mayoi noteRows, finish small, already loaded comparisons
+	// in this layout. Bound aggregate work per note (not per unique file),
+	// and keep dirty snapshots and larger inputs on the existing worker.
+	if inlineReviewNotes(notes, sources, dirty) {
+		// Relocate is the read-only primitive used by pinned Follow/Found.
+		// Only changed publications need the original independent note copies.
+		changed := false
+		for _, n := range notes {
+			if lines, ok := reviewNoteSource(n, sources[n.Path]); ok {
+				from, found := reviewnote.Relocate(n.Lines, lines, n.From)
+				if n.Outdated != !found || (found && (from != n.From || from+len(n.Lines) != n.To)) {
 					changed = true
 					break
 				}
 			}
-			if changed {
-				r.notes = notes
-				r.gen++
-			}
-			s.reviewNotesBase, s.reviewNotesGen = model, r.gen
-		})
+		}
+		if changed {
+			cloneNotes()
+			follow()
+		}
+		publish()
+		return
+	}
+	cloneNotes()
+	go func() {
+		follow()
+		a.post(publish)
 	}()
+}
+
+func reviewNoteSource(n *reviewnote.Note, sources []reviewSource) ([]string, bool) {
+	for _, source := range sources {
+		if source.file.Note == "" && noteInReview(n, source.layer, source.commit) {
+			if n.OldSide {
+				return source.file.OldLines, true
+			}
+			return source.file.NewLines, true
+		}
+	}
+	return nil, false
+}
+
+func inlineReviewNotes(notes []*reviewnote.Note, sources map[string][]reviewSource, dirty map[string]ui.TextSnapshot) bool {
+	if len(notes) > 256 {
+		return false
+	}
+	linesLeft, bytesLeft := 4096, 64<<10
+	consume := func(lines []string) bool {
+		if len(lines) > linesLeft {
+			return false
+		}
+		linesLeft -= len(lines)
+		for _, line := range lines {
+			if len(line) > bytesLeft {
+				return false
+			}
+			bytesLeft -= len(line)
+		}
+		return true
+	}
+	for _, n := range notes {
+		if !n.Staged && n.Commit == "" && !n.OldSide {
+			if _, ok := dirty[n.Path]; ok {
+				return false
+			}
+		}
+		if lines, ok := reviewNoteSource(n, sources[n.Path]); ok {
+			if !consume(n.Lines) || !consume(lines) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func reviewAnchorsReady(s *sessionView, r *reviewState) bool {

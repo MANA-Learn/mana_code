@@ -25,9 +25,45 @@ type buffer struct {
 	units int // UTF-16 units, for indexed native input queries
 	paras []paragraph
 	// version counts the edits.
-	version uint64
-	indexed bool
-	root    *rope.Node
+	version  uint64
+	indexed  bool
+	root     *rope.Node
+	lineMemo *bufferLineMemo
+}
+
+// A UI buffer repeatedly asks for visible paragraph coordinates while painting.
+// Keep a bounded, lazily allocated memo of the existing rope queries. The root
+// lives on the shared memo object so even value copies of buffer cannot mistake
+// another copy's cached coordinates for their own immutable snapshot.
+type bufferLineMemo struct {
+	root      *rope.Node
+	positions [64]bufferLinePosition
+}
+type bufferLinePosition struct{ line, rune, byte int }
+
+func (b *buffer) resetLineMemo() {
+	if b.lineMemo != nil {
+		*b.lineMemo = bufferLineMemo{}
+	}
+}
+
+func (b *buffer) indexedLineStart(p int) (rune, byte int) {
+	if p <= 0 {
+		return 0, 0
+	}
+	if b.lineMemo == nil {
+		b.lineMemo = &bufferLineMemo{}
+	}
+	m := b.lineMemo
+	if m.root != b.root {
+		*m = bufferLineMemo{root: b.root}
+	}
+	entry := &m.positions[p%len(m.positions)]
+	if entry.line != p {
+		off := rope.LineStart(b.root, p)
+		*entry = bufferLinePosition{p, rope.Prefix(b.root, off).Runes, off}
+	}
+	return entry.rune, entry.byte
 }
 
 func (b *buffer) string() string {
@@ -44,13 +80,15 @@ func (b *buffer) byteLen() int {
 }
 func (b *buffer) start(p int) int {
 	if b.indexed {
-		return rope.Prefix(b.root, rope.LineStart(b.root, p)).Runes
+		r, _ := b.indexedLineStart(p)
+		return r
 	}
 	return b.paras[p].rune
 }
 func (b *buffer) setSnapshot(s TextSnapshot) {
 	b.s = ""
 	b.indexed, b.root = true, s.root
+	b.resetLineMemo()
 	b.n, b.units = s.Len(), s.UTF16Len()
 	clear(b.paras)
 	n := s.LineCount()
@@ -79,6 +117,7 @@ type paragraph struct {
 
 func (b *buffer) set(s string) {
 	b.indexed, b.root = false, nil
+	b.lineMemo = nil
 	b.s = s
 	clear(b.paras) // the layouts of the old text
 	n := strings.Count(s, "\n") + 1
@@ -185,8 +224,7 @@ func (b *buffer) para(i int) int {
 // the end of the text.
 func (b *buffer) next(p int) (rune, byte int) {
 	if b.indexed {
-		off := rope.LineStart(b.root, p+1)
-		return rope.Prefix(b.root, off).Runes, off
+		return b.indexedLineStart(p + 1)
 	}
 	if p+1 < len(b.paras) {
 		return b.paras[p+1].rune, b.paras[p+1].byte
@@ -263,6 +301,7 @@ func (b *buffer) replace(a, z int, s string) (first int, old []paragraph, after 
 		pa, pz := b.para(a), b.para(z)
 		old = slices.Clone(b.paras[pa : pz+1])
 		b.root = rope.Replace(b.root, a, z, s)
+		b.resetLineMemo()
 		sum := rope.Sum(b.root)
 		b.n, b.units = sum.Runes, sum.Units
 		added := make([]paragraph, strings.Count(s, "\n"))

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 chencheng <sorrycc@gmail.com>
 // SPDX-License-Identifier: MIT
 // Source: sorrycc/Mayoi, 119343b4458453c0a52f9bce8238fc5903cd9eff, internal/remote/config.go
-// MANA adaptation: import namespace only; see UPSTREAM.md.
+// MANA adaptation: namespace and hidden Windows ssh -G helper; see UPSTREAM.md.
 
 package remote
 
@@ -171,7 +171,9 @@ func Resolve(host string) string {
 func resolve(host string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "ssh", append([]string{"-G"}, hostArgs(host)...)...).Output()
+	cmd := exec.CommandContext(ctx, "ssh", append([]string{"-G"}, hostArgs(host)...)...)
+	hideSSH(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return ""
 	}

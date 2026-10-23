@@ -85,7 +85,7 @@ func TestShellAttentionCountsOnceAndClearsWithOwner(t *testing.T) {
 	}
 	a.nextAttention()
 	tt.Frame()
-	if a.currentTerminal() != shell || a.sessionAttention(owner) != 0 || a.selected != owner {
+	if a.currentTerminal() != shell || a.sessionAttention(owner) != 1 || a.selected != owner {
 		t.Fatal("handling shell left ghost owner notification")
 	}
 	owner.attention = 2

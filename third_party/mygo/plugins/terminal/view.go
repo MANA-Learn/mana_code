@@ -52,6 +52,10 @@ func View(c *ui.Context, t *Terminal) ui.Element {
 // viewOf returns the terminal's view state, made on the first frame
 // showing it.
 func (t *Terminal) viewOf(c *ui.Context) *view {
+	// Close may run off the UI thread; publication shares its mutex.
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
 	if t.v == nil {
 		t.v = &view{t: t, blinkStart: time.Now()}
 		t.v.shaped.init(4096)

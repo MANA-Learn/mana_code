@@ -34,6 +34,8 @@ func columnTerminals(col *fileColumn) []*sessionView {
 }
 
 func detachColumnTerminal(col *fileColumn, s *sessionView) {
+	at := slices.Index(col.orderedTabs(), columnTab{term: s})
+	active := col.activeTab() == (columnTab{term: s})
 	col.terminals = slices.DeleteFunc(columnTerminals(col), func(v *sessionView) bool { return v == s })
 	if col.terminal == s {
 		col.terminalView.CancelFocus()
@@ -43,6 +45,14 @@ func detachColumnTerminal(col *fileColumn, s *sessionView) {
 		}
 		if col.terminal == nil {
 			col.terminalActive = false
+			if col.active == nil && col.diff != nil {
+				col.diffActive = true
+			}
+		}
+	}
+	if active {
+		if tabs := col.orderedTabs(); len(tabs) > 0 {
+			col.selectTab(tabs[min(max(at, 0), len(tabs)-1)])
 		}
 	}
 }
@@ -56,8 +66,11 @@ func (a *application) terminalToColumn(f *fileWorkspace, s *sessionView, col *fi
 	}
 	if !slices.Contains(columnTerminals(col), s) {
 		col.terminals = append(columnTerminals(col), s)
+		col.insertAfterActive(columnTab{term: s})
 	}
 	col.terminal, col.terminalActive = s, true
+	col.diffActive = false
+	col.image = nil
 	a.keyTerm = s
 	f.activeImage = nil
 	a.showFiles, a.scmVisible, a.tabTerminal = true, false, false
@@ -84,7 +97,7 @@ func (a *application) moveTerminalToLockedRight() {
 	}
 	from := terminalColumn(f, s)
 	last := f.columns[len(f.columns)-1]
-	reusable := len(last.tabs) == 0 && (last.terminal == nil && last.locked || last.terminal == s)
+	reusable := len(last.tabs) == 0 && len(last.diffs) == 0 && (last.terminal == nil && last.locked || last.terminal == s)
 	if !reusable && len(f.columns) >= 8 {
 		a.reportError("At most eight columns can be open")
 		return
@@ -102,6 +115,8 @@ func (a *application) moveTerminalToLockedRight() {
 		last.terminals = append(columnTerminals(last), s)
 	}
 	last.terminal, last.terminalActive, last.locked = s, true, true
+	last.diffActive = false
+	last.image = nil
 	a.fileOpenColumn(f)
 	a.scmVisible, a.showFiles, a.tabTerminal = false, true, false
 	f.activeImage = nil
@@ -118,10 +133,12 @@ func (a *application) terminalToPanel(f *fileWorkspace, s *sessionView) {
 		return
 	}
 	if col := terminalColumn(f, s); col != nil {
+		active := f.currentColumn() == col
 		col.terminalView.CancelFocus()
 		col.body.CancelFocus()
 		detachColumnTerminal(col, s)
-		if f.currentColumn() == col {
+		f.pruneDiffColumn(col)
+		if active {
 			a.activateColumn(f, a.fileOpenColumn(f), s.term == nil)
 		}
 	}
@@ -146,6 +163,14 @@ func (a *application) sessionTerminalView(c *ui.Context, f *fileWorkspace, s *se
 		return
 	}
 	view := terminal.View(c, s.term).Fill().Bind(&s.terminalHandle)
+	if a.tabDraggingFile {
+		if drag, ok := ui.Drop[tabDrag](view); ok && drag.file != nil {
+			a.queueWorkspaceTerminalDrop(f, s, *drag.file)
+		}
+	}
+	if paths := view.DroppedFiles(); paths != nil {
+		a.queueTerminalFileDrop(f, s, paths)
+	}
 	if handle != nil {
 		view = view.Bind(handle)
 	}
@@ -165,9 +190,12 @@ func (a *application) terminalColumnView(c *ui.Context, f *fileWorkspace, col *f
 	if !s.standalone {
 		a.agentBar(c, s)
 	}
-	ui.Button(c, "Move terminal to panel").OnClick(func() { a.terminalToPanel(f, s) })
-	if s.standalone {
-		ui.Button(c, "Close shell").OnClick(func() { a.closeShellTab(f, s) })
-	}
+	ui.Row(c).Gap(4).Wrap().AlignItems(ui.Center).Children(func() {
+		ui.Button(c, "Move terminal to panel").OnClick(func() { a.terminalToPanel(f, s) })
+		if s.standalone {
+			ui.Button(c, "Close shell").OnClick(func() { a.closeShellTab(f, s) })
+		}
+		a.terminalAttentionAction(c, s)
+	})
 	a.sessionTerminalView(c, f, s, &col.terminalView)
 }

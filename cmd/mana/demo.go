@@ -8,6 +8,23 @@ import (
 	"strings"
 )
 
+// macOS may spell the same temporary directory as /var or /private/var.
+// Validate physical identity without weakening the managed-demo guards below.
+func validateDemoWorkingDirectory(current, expected string) error {
+	actualInfo, err := os.Stat(current)
+	if err != nil {
+		return fmt.Errorf("demo working directory: %w", err)
+	}
+	expectedInfo, err := os.Stat(expected)
+	if err != nil {
+		return fmt.Errorf("demo expected directory: %w", err)
+	}
+	if !actualInfo.IsDir() || !expectedInfo.IsDir() || !os.SameFile(actualInfo, expectedInfo) {
+		return fmt.Errorf("demo agent started in wrong directory: current=%q expected=%q", current, expected)
+	}
+	return nil
+}
+
 func (a *application) demoCommand(s *sessionView) ([]string, error) {
 	variant := "A"
 	if strings.Contains(s.data.Name, "Agent B") {
@@ -28,7 +45,7 @@ func (a *application) demoVariantCommand(worktree, variant string) ([]string, er
 		return nil, e
 	}
 	path := filepath.Join(dir, "demo-agent.ps1")
-	script := `param([string]$Worktree, [ValidateSet('A','B','notify-only')][string]$Variant)
+	script := `param([string]$Worktree, [ValidateSet('A','B','notify-only')][string]$Variant, [switch]$WaitForSmokeAck)
 $ErrorActionPreference = 'Stop'
 $subject = & git -C $Worktree log -1 --format=%s
 if ($LASTEXITCODE -ne 0 -or $subject -ne 'Demo baseline') { throw 'Not a MANA demo repository' }
@@ -44,6 +61,16 @@ $code = "package demo` + "`n`nfunc Greeting() string {`n`treturn `\"Hello from a
 [Console]::Write([char]7)
 [Console]::Write(([char]27).ToString() + ']9;Demo agent ' + $Variant + ' needs review' + ([char]7).ToString())
 Write-Host 'Done. Review this session in MANA.'
+if ($WaitForSmokeAck -and $Variant -ne 'notify-only') {
+$root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($Worktree))
+$ack = Join-Path (Join-Path $root 'native-smoke-acks') ([IO.Path]::GetFileName($Worktree))
+$deadline = [DateTime]::UtcNow.AddSeconds(15)
+while (-not (Test-Path -LiteralPath $ack -PathType Leaf)) {
+if ([DateTime]::UtcNow -ge $deadline) { throw 'Native smoke diff acknowledgement timed out' }
+Start-Sleep -Milliseconds 20
+}
+exit 0
+}
 Start-Sleep -Seconds 3
 `
 	if e := os.WriteFile(path, []byte(script), 0600); e != nil {

@@ -15,6 +15,7 @@ import (
 	"mana/internal/mayoi/settings"
 	"mana/internal/mayoi/theme"
 	"mana/internal/mayoi/vfs"
+	"mana/internal/physicalpath"
 	"maps"
 	"os"
 	"path/filepath"
@@ -84,11 +85,11 @@ func safeDestination(root, path, dest string) string {
 		}
 		return resolved
 	}
-	base, e := filepath.EvalSymlinks(root)
+	base, e := physicalpath.Resolve(root)
 	if e != nil {
 		return ""
 	}
-	actual, e := filepath.EvalSymlinks(local)
+	actual, e := physicalpath.Resolve(local)
 	if e != nil {
 		return ""
 	}

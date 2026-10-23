@@ -13,9 +13,10 @@ import (
 
 type Profile struct{ ID, Name, Command string }
 type Config struct {
-	Profiles []Profile
-	Sessions map[string]string
-	Projects map[string]string
+	Profiles  []Profile
+	Sessions  map[string]string
+	Projects  map[string]string
+	readError error
 }
 
 func Defaults() Config {
@@ -31,10 +32,10 @@ func Load(root string) (Config, error) {
 		return c, nil
 	}
 	if e != nil {
-		return c, e
+		return unreadable(root, e)
 	}
 	if e = json.Unmarshal(b, &c); e != nil {
-		return c, fmt.Errorf("read agent profiles: %w", e)
+		return unreadable(root, e)
 	}
 	if c.Sessions == nil {
 		c.Sessions = map[string]string{}
@@ -42,8 +43,22 @@ func Load(root string) (Config, error) {
 	if c.Projects == nil {
 		c.Projects = map[string]string{}
 	}
-	return c, c.validate()
+	if e = c.validate(); e != nil {
+		return unreadable(root, e)
+	}
+	return c, nil
 }
+
+// Keep a usable, read-only fallback without publishing partially decoded
+// commands or overwriting the user's invalid configuration on the next bind.
+func unreadable(root string, cause error) (Config, error) {
+	e := fmt.Errorf("cannot load %s; original kept unchanged; repair the file, then reload agent profiles or restart: %w", filepath.Join(root, "agents.json"), cause)
+	c := Defaults()
+	c.readError = e
+	return c, e
+}
+
+func (c Config) ReadError() error { return c.readError }
 func (c Config) validate() error {
 	if len(c.Profiles) == 0 {
 		return errors.New("at least one agent profile is required")
@@ -62,7 +77,15 @@ func (c Config) validate() error {
 	return nil
 }
 func (c Config) Save(root string) error {
+	if c.readError != nil {
+		return c.readError
+	}
 	if e := c.validate(); e != nil {
+		return e
+	}
+	// A file can become unreadable or invalid after startup. Check again
+	// before writing so the last valid in-memory copy cannot erase it.
+	if _, e := Load(root); e != nil {
 		return e
 	}
 	b, e := json.MarshalIndent(c, "", "  ")
@@ -73,13 +96,22 @@ func (c Config) Save(root string) error {
 		return e
 	}
 	path := filepath.Join(root, "agents.json")
-	if e = os.WriteFile(path+".tmp", b, 0600); e != nil {
+	// Own a new temporary file. A leftover agents.json.tmp may be recovery
+	// data (or a link); never overwrite it or rename it away during saving.
+	f, e := os.CreateTemp(root, ".agents-*")
+	if e != nil {
 		return e
 	}
-	return os.Rename(path+".tmp", path)
+	defer os.Remove(f.Name())
+	_, e = f.Write(b)
+	closeErr := f.Close()
+	if e = errors.Join(e, closeErr); e != nil {
+		return e
+	}
+	return os.Rename(f.Name(), path)
 }
 func (c Config) Clone() Config {
-	out := Config{Profiles: append([]Profile(nil), c.Profiles...), Sessions: map[string]string{}, Projects: map[string]string{}}
+	out := Config{Profiles: append([]Profile(nil), c.Profiles...), Sessions: map[string]string{}, Projects: map[string]string{}, readError: c.readError}
 	for k, v := range c.Sessions {
 		out.Sessions[k] = v
 	}

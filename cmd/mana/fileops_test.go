@@ -96,8 +96,11 @@ func TestFileOperationsPreserveBuffersAndProtectWorkspace(t *testing.T) {
 		t.Fatal("Save as modified source")
 	}
 	p = run("Save as", d.Path(), "nested/renamed.txt")
-	if p.err == "" {
-		t.Fatal("Save as overwrote existing file")
+	if p.err != "" || p.overwrite == nil {
+		t.Fatal("Save as did not require replacement confirmation", p.err)
+	}
+	if data, _ := os.ReadFile(renamed); string(data) != "original\n" {
+		t.Fatal("Save as wrote before replacement confirmation")
 	}
 	for _, name := range []string{"../escape.txt", ".git/config"} {
 		p = run("New file", "", name)

@@ -62,7 +62,28 @@ func (a *application) startSettingsWatch() {
 }
 
 func (a *application) applyPreferences() {
+	a.ensureSettings()
+	a.eachWindow(func(owner *application) {
+		if !owner.nativeClosed {
+			if owner.settings == nil {
+				owner.settings = a.settings
+			}
+			owner.applyWindowPreferences()
+			if owner != a && owner.win != nil {
+				owner.win.Update(func() {})
+			}
+		}
+	})
+	if a.windows != nil {
+		a.windows.syncProjectTabs()
+	}
+}
+func (a *application) applyWindowPreferences() {
 	p := a.settings.Prefs
+	if !p.ProjectIcons {
+		a.projectLogos = nil
+		a.logoProjects = nil
+	}
 	a.vimEnabled = p.Vim
 	if a.win != nil {
 		mygo.Theme.SetSource(theme.Source(p.Theme, p.Appearance))
@@ -89,6 +110,9 @@ func (a *application) applyPreferences() {
 	})
 	a.layoutApplied, a.lastDiffLayout = true, p.DiffLayout
 	for _, f := range a.files {
+		if f.scm != nil {
+			f.scm.setTree(p.ScmTree)
+		}
 		f.invalidateBlame()
 		if f.layout != nil && f.layout.loaded {
 			a.scheduleFileLayout(f)
@@ -152,6 +176,7 @@ func (a *application) settingsView(c *ui.Context) {
 		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(12).Padding(8).Children(func() {
+				ui.Button(c, "Open Settings (JSON)").OnClick(a.openSettingsJSON)
 				ui.Text(c, "APPEARANCE").Bold()
 				ui.Row(c).Gap(8).Children(func() {
 					for _, item := range []struct{ name, id string }{{"Mayoi", ""}, {"Claude", "claude"}, {"Qoder", "qoder"}, {"Matrix", "matrix"}} {
@@ -165,6 +190,8 @@ func (a *application) settingsView(c *ui.Context) {
 				})
 				ui.Checkbox(c, &p.ReduceMotion, "Reduce motion (pause Matrix rain)")
 				ui.Checkbox(c, &p.ProjectTabs, "Compact project tabs (one window)")
+				ui.Checkbox(c, &p.ProjectIcons, "Project icons (local favicon or logo)")
+				ui.Checkbox(c, &p.ScmTree, "SCM files as tree")
 				ui.Text(c, "EDITOR").Bold()
 				a.textInput(c, &p.FontFamily).Label("Editor font family")
 				numberSetting(c, "Editor font size", &p.FontSize, 9, 28, 1)

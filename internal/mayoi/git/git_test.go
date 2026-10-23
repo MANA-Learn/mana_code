@@ -111,6 +111,9 @@ func TestSubmodule(t *testing.T) {
 		if text, ok, err := r.Show(rev, sub); !ok || err != nil || text != "Subproject commit "+head+"\n" {
 			t.Errorf("show %q: %q %v %v", rev, text, ok, err)
 		}
+		if text, ok, err := r.ReadBlob(rev, sub, 128); !ok || err != nil || string(text) != "Subproject commit "+head+"\n" {
+			t.Errorf("bounded show %q: %q %v %v", rev, text, ok, err)
+		}
 	}
 	if text, ok, err := r.WorkSubproject(sub, e.Dirty()); !ok || err != nil || text != "Subproject commit "+head+"-dirty\n" {
 		t.Errorf("work tree: %q %v %v", text, ok, err)

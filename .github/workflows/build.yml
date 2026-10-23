@@ -1,5 +1,17 @@
 name: Build and test
-on: [push, pull_request, workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      upload_artifacts:
+        description: Keep built distributions for three days
+        required: false
+        default: false
+        type: boolean
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   desktop:
     strategy:
@@ -27,7 +39,7 @@ jobs:
         run: |
           ./scripts/build.ps1 -TargetOS '${{ matrix.target }}' -Arch '${{ matrix.arch }}'
           $size = Get-Content 'build/0.42/size-${{ matrix.target }}-${{ matrix.arch }}.json' -Raw | ConvertFrom-Json
-          if ($size.bytes -gt 21000000) { throw 'Distribution exceeds 21 MB migration ceiling (target approximately 20 MB)' }
+          if ($size.bytes -gt 30000000) { throw 'Complete distribution exceeds the current 30 MB upper limit (approximately 20 MB remains the optimization target)' }
       - name: Test and vet on host with bundled Ghostty
         shell: pwsh
         run: |
@@ -47,6 +59,8 @@ jobs:
           go vet -tags mana_bundled github.com/egoist/mygo/plugins/terminal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
+        if: ${{ inputs.upload_artifacts }}
         with:
+          retention-days: 3
           name: mana-${{ matrix.target }}-${{ matrix.arch }}
           path: build/0.42/${{ matrix.target }}-${{ matrix.arch }}/

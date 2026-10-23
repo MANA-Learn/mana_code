@@ -16,6 +16,8 @@ import (
 )
 
 type scopeClose struct {
+	owner         bool
+	done          func()
 	project, dir  string
 	whole, saving bool
 	failures      uint64
@@ -54,6 +56,9 @@ func (a *application) keepActiveProject() {
 	if a.selected != nil {
 		a.settings.ActiveSession = a.selected.data.ID
 	}
+	if a.windows != nil {
+		a.windows.rememberNativeFrames()
+	}
 	if err := a.settings.PersistState(); err != nil {
 		a.reportError("Active project: " + err.Error())
 	}
@@ -72,7 +77,7 @@ func (a *application) requestScopeClose(whole bool) {
 }
 
 func (p *scopeClose) ownsSession(s *sessionView) bool {
-	return s.data.Project == p.project && (p.whole || s.data.Dir == p.dir)
+	return p.owner || s.data.Project == p.project && (p.whole || s.data.Dir == p.dir)
 }
 
 func (a *application) scopeFiles(p *scopeClose) []*fileWorkspace {
@@ -87,11 +92,11 @@ func (a *application) scopeFiles(p *scopeClose) []*fileWorkspace {
 	}
 	var out []*fileWorkspace
 	for root, f := range a.files {
-		if f.closed || !roots[root] {
+		if f.closed || !p.owner && !roots[root] {
 			continue
 		}
 		// An explicitly opened project at a worktree root keeps its own buffers.
-		if root != p.project && slices.Contains(a.projects, root) {
+		if !p.owner && root != p.project && slices.Contains(a.projects, root) {
 			continue
 		}
 		out = append(out, f)
@@ -149,6 +154,7 @@ func (a *application) saveScopeAndClose(p *scopeClose) {
 		return
 	}
 	p.failures = a.failures
+	p.message = ""
 	p.saving = true
 	for _, f := range a.scopeFiles(p) {
 		for _, d := range f.docs {
@@ -163,6 +169,9 @@ func (a *application) saveScopeAndClose(p *scopeClose) {
 func (a *application) closeScopeTick() {
 	p := a.scopeClose
 	if p == nil || !p.saving || a.scopeSaving(p) || a.busy {
+		return
+	}
+	if len(a.untitledSaves) > 0 || a.filePrompt != nil && a.filePrompt.action == "Save as" {
 		return
 	}
 	p.saving = false
@@ -194,6 +203,17 @@ func (a *application) finishScopeClose(p *scopeClose, discard bool) {
 		return
 	}
 	old := a.settings.State
+	if p.owner {
+		if a.nativeFrame != nil && a.nativeFrame.dropProject(a) {
+			a.scopeClose = nil
+			if p.done != nil {
+				p.done()
+			}
+		} else {
+			p.message = "Could not save project close state; project remains open."
+		}
+		return
+	}
 	next := maps.Clone(old.Sessions)
 	if next == nil {
 		next = map[string]*settings.Session{}
@@ -217,7 +237,11 @@ func (a *application) finishScopeClose(p *scopeClose, discard bool) {
 	a.settings.Sessions = next
 	if p.whole {
 		a.settings.ClosedProjects = append(slices.Clone(old.ClosedProjects), p.project)
-		a.settings.ProjectOrder = slices.DeleteFunc(slices.Clone(a.projects), func(root string) bool { return root == p.project })
+		order := slices.Clone(a.projects)
+		if a.windows != nil {
+			order = a.windows.projectOrder(a, old.ProjectOrder)
+		}
+		a.settings.ProjectOrder = slices.DeleteFunc(order, func(root string) bool { return root == p.project })
 	}
 	active := a.project == p.project && a.fileRoot() == p.dir
 	if p.whole {
@@ -242,7 +266,7 @@ func (a *application) finishScopeClose(p *scopeClose, discard bool) {
 			s.running = false
 			s.attention = 0
 			if s.term != nil {
-				a.trackTerminal(s.data.Dir, s.term)
+				a.trackTerminal(s.terminalDirectory(), s.term)
 				s.term.Close()
 				s.term = nil
 			}
@@ -308,8 +332,14 @@ func (a *application) closeScopeView(c *ui.Context) {
 		path = p.project
 	}
 	ui.Column(c.Key("close-scope")).Padding(12).Gap(6).Background(panel).Children(func() {
+		if p.owner {
+			kind = "project group"
+		}
 		ui.Text(c, fmt.Sprintf("Close %s: %s", kind, path)).Bold().SingleLine()
 		ui.Text(c, fmt.Sprintf("%d unsaved files · %d running terminals will stop. Worktrees and checkpoints stay on disk.", len(a.scopeDirty(p)), a.scopeRunning(p))).TextColor(amber)
+		if p.owner {
+			ui.Text(c, "This includes this project's aliases and Loose files.").FontSize(11).TextColor(muted)
+		}
 		if p.message != "" {
 			ui.Text(c, p.message).TextColor(amber)
 		}
@@ -317,10 +347,22 @@ func (a *application) closeScopeView(c *ui.Context) {
 			ui.Text(c, "Saving files…").TextColor(muted)
 		}
 		ui.Row(c).Wrap().Gap(8).Children(func() {
-			ui.Button(c, "Keep open").OnClick(func() { a.cancelCommandMacro(); a.scopeClose = nil })
+			ui.Button(c, "Keep open").OnClick(a.cancelScopeClose)
 			blocked := p.saving || a.busy || a.scopeSaving(p)
 			ui.Button(c, "Save and close").Disabled(blocked).OnClick(func() { a.saveScopeAndClose(p) })
 			ui.Button(c, "Discard and close").Disabled(blocked).OnClick(func() { a.finishScopeClose(p, true) })
 		})
 	})
+}
+
+func (a *application) cancelScopeClose() {
+	a.cancelCommandMacro()
+	a.scopeClose = nil
+	if a.windows != nil && a.windows.pendingLayout {
+		a.post(func() {
+			if a.windows != nil {
+				a.windows.syncProjectTabs()
+			}
+		})
+	}
 }

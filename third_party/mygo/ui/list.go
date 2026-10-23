@@ -189,6 +189,7 @@ type ListState struct {
 // (with row, when hint is set, the row to place from there).
 type listRequest struct {
 	set, end, near, offset, hint bool
+	position                     bool
 	row                          int
 	align                        Align
 	y                            float64
@@ -205,6 +206,23 @@ type listRowID struct {
 // is measured.
 func (s *ListState) ScrollTo(row int, align Align) {
 	s.req = listRequest{set: true, row: row, align: align}
+}
+
+// ViewPosition returns the last laid-out anchor and its pixel inset. It keeps
+// application persistence independent of internal handles and measured heights.
+func (s *ListState) ViewPosition() (row int, inset float64, ok bool) {
+	s.read = true
+	return s.anchor, s.inset, s.laidOut
+}
+
+// RestorePosition restores an anchor once rows are measured, clamping to the
+// current content. Non-finite offsets are ignored. Other scroll requests retain
+// their existing behavior.
+func (s *ListState) RestorePosition(row int, inset float64) {
+	if math.IsNaN(inset) || math.IsInf(inset, 0) {
+		return
+	}
+	s.req = listRequest{set: true, position: true, row: row, y: inset}
 }
 
 // ScrollIntoView scrolls the list as little as shows row whole, as
@@ -521,6 +539,8 @@ func (s *ListState) plan(e *node, n int) (a, first, last int) {
 	hs, gap := &s.heights, s.gap
 	a, y, above := s.anchor, s.padTop-s.inset, 0.0
 	switch r := s.req; {
+	case r.set && r.position:
+		a, y, above = max(0, min(r.row, n-1)), s.padTop-r.y, -view
 	case r.set && r.offset:
 		a, y = s.anchorAt(r.y)
 		if r.hint {
@@ -1141,6 +1161,10 @@ func (e *node) layoutList(w, h float32) {
 		a = n - 1
 		ensure(a)
 		ya = H - padBottom - ht(a)
+	case req.position:
+		a = max(0, min(req.row, n-1))
+		ensure(a)
+		ya = padTop - req.y
 	case req.offset:
 		// Where the heights known, now with the rows built measured, put
 		// the offset.

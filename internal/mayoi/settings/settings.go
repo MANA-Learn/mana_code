@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"mana/internal/mayoi/vfs"
 )
 
 // Settings are what Mayoi remembers between launches: the preferences,
@@ -44,11 +45,14 @@ type Settings struct {
 // recent folders, the windows with the folder, the layout and the files
 // open in each, and the sessions of the folders closed.
 type State struct {
-	ProjectOrder   []string `json:"manaProjectOrder,omitempty"`
-	ClosedProjects []string `json:"manaClosedProjects,omitempty"`
-	ActiveProject  *string  `json:"manaActiveProject,omitempty"`
-	ActiveSession  string   `json:"manaActiveSession,omitempty"`
-	Recent         []string `json:"recent"`
+	// NativeFrames is MANA's physical-window partition. Per-workspace layouts
+	// remain in Sessions, and legacy Mayoi Windows are left intact.
+	NativeFrames   []NativeFrame `json:"manaNativeFrames,omitempty"`
+	ProjectOrder   []string      `json:"manaProjectOrder,omitempty"`
+	ClosedProjects []string      `json:"manaClosedProjects,omitempty"`
+	ActiveProject  *string       `json:"manaActiveProject,omitempty"`
+	ActiveSession  string        `json:"manaActiveSession,omitempty"`
+	Recent         []string      `json:"recent"`
 	// Windows are the windows open, the one focused last first.
 	Windows []*Window `json:"windows,omitempty"`
 	// Rail is the order of the windows' IDs on the rail of project tabs,
@@ -58,6 +62,14 @@ type State struct {
 	// window has open, by folder, which the next window to open one gets
 	// back.
 	Sessions map[string]*Session `json:"sessions,omitempty"`
+}
+
+type NativeFrame struct {
+	HostID        int      `json:"hostId,omitempty"`
+	ID            int      `json:"id"`
+	Projects      []string `json:"projects,omitempty"`
+	ActiveProject string   `json:"activeProject,omitempty"`
+	ActiveSession string   `json:"activeSession,omitempty"`
 }
 
 // oldLayout is the layout an older version kept for every window, in the
@@ -234,10 +246,21 @@ type Column struct {
 	Locked bool    `json:"locked,omitempty"`
 }
 
-// Tab is a tab: the file it shows, or a terminal, which the next
-// start opens anew.
+// DiffPosition stores a file/line anchor, never the quoted code contents.
+type DiffPosition struct {
+	Path  string  `json:"path"`
+	Layer string  `json:"layer,omitempty"`
+	Kind  string  `json:"kind"`
+	Old   int     `json:"old"`
+	New   int     `json:"new"`
+	Inset float64 `json:"inset,omitempty"`
+}
+
+// Tab is a tab: the file it shows, or a terminal, which the next start opens anew.
 type Tab struct {
-	File         string `json:"file,omitempty"`
+	File string `json:"file,omitempty"`
+	// External records an explicitly chosen local file outside the project.
+	External     bool   `json:"manaExternal,omitempty"`
 	Terminal     bool   `json:"terminal,omitempty"`
 	TerminalKind string `json:"manaTerminalKind,omitempty"`
 	// Preview is set for an SVG shown as a picture rather than as text.
@@ -254,7 +277,9 @@ type Tab struct {
 	Layout string `json:"layout,omitempty"`
 	Split  bool   `json:"split,omitempty"`
 	// Full is set for a diff showing every unchanged line.
-	Full bool `json:"full,omitempty"`
+	Full       bool          `json:"full,omitempty"`
+	DiffScroll *DiffPosition `json:"manaDiffScroll,omitempty"`
+	DiffCaret  *DiffPosition `json:"manaDiffCaret,omitempty"`
 	// Sel is the selection of a file's editor, its caret at Sel[1], and
 	// ScrollX and ScrollY where the tab was scrolled. Wrap is the tab's
 	// own choice to wrap its lines, nil to follow WordWrap.
@@ -421,6 +446,10 @@ func (s *Settings) PersistPrefs(p Prefs) error {
 		return e
 	}
 	if s.path != "" {
+		var previous Prefs
+		if e = checkExistingJSON(s.path, &previous); e != nil {
+			return e
+		}
 		if e = persistJSON(s.path, data); e != nil {
 			return e
 		}
@@ -696,7 +725,9 @@ func (s *Settings) Watch(changed func(Prefs)) (stop func(), err error) {
 // edited reads the preferences of the file, unless the settings wrote it
 // as it is or it does not parse.
 func (s *Settings) edited() (Prefs, bool) {
-	data, err := os.ReadFile(s.path)
+	// Use the same bounded Windows read/write coordinator as editor saves.
+	// An uncoordinated local read handle can temporarily forbid rename.
+	data, err := vfs.ReadFile(s.path)
 	if err != nil {
 		return Prefs{}, false
 	}

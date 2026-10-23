@@ -5,6 +5,7 @@
 package main
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/review"
@@ -16,19 +17,20 @@ func (a *application) openChangesAllowed() bool {
 	if f == nil || f.closed || a.settingsOpen || a.tabTerminal || f.editorStagePreview != nil {
 		return false
 	}
-	if a.scmVisible || !a.showFiles {
+	if a.scmReviewVisible() || !a.showFiles || a.activeDiffTab() != nil {
 		s := a.activeReview()
-		return s != nil && !s.reviewLoading && s.reviewModel != nil && !f.sourceControl().reviewRunning
+		g := reviewSCMState(f, s)
+		return s != nil && !s.reviewLoading && s.reviewModel != nil && s.reviewRevealPath == "" && (g == nil || !g.reviewRunning && g.revealPath == "")
 	}
 	_, d := a.activeDocument()
-	return d != nil || f.activeImage != nil
+	return d != nil && !d.Untitled() || f.activeImage != nil
 }
 
 func (a *application) openChanges() {
 	if !a.openChangesAllowed() {
 		return
 	}
-	if a.scmVisible || !a.showFiles {
+	if a.scmReviewVisible() || !a.showFiles || a.activeDiffTab() != nil {
 		a.openReviewFile(a.activeReview())
 		return
 	}
@@ -46,8 +48,12 @@ func (a *application) openChanges() {
 	if err != nil {
 		return
 	}
-	a.openAllSCMChanges()
-	f.sourceControl().revealPath = filepath.ToSlash(rel)
+	if tab := a.openDiffTab(f, scmChoice{all: true, key: "all"}); tab != nil {
+		tab.positionRestored = true // an explicit file reveal supersedes saved scroll
+		f.sourceControl().stale = true
+		tab.state.revealPath = filepath.ToSlash(rel)
+		tab.state.revealLayer = ""
+	}
 }
 
 // revealReviewPath is consumed only after the selected immutable read/model
@@ -57,14 +63,16 @@ func (a *application) revealReviewPath(s *sessionView, rows []review.Row) {
 		return
 	}
 	path := s.reviewRevealPath
+	layer := s.reviewRevealLayer
 	s.reviewRevealPath = ""
+	s.reviewRevealLayer = ""
 	target := -1
 	for i, row := range rows {
 		if row.Kind == "file" && s.reviewModel.Files[row.File].Path == path {
 			if target < 0 {
 				target = i
 			}
-			if s.reviewModel.Files[row.File].Layer == "Unstaged" {
+			if layer != "" && s.reviewModel.Files[row.File].Layer == layer || layer == "" && s.reviewModel.Files[row.File].Layer == "Unstaged" {
 				target = i
 				break
 			}
@@ -76,7 +84,7 @@ func (a *application) revealReviewPath(s *sessionView, rows []review.Row) {
 		s.reviewList.ScrollTo(target, ui.Start)
 		return
 	}
-	a.status = "No saved Git changes for " + path + ". Unsaved edits remain in the editor."
+	a.status = "No Git changes for " + path + "."
 }
 
 // reviewFileAt follows Mayoi's new-side mapping for an old-only row: use the
@@ -118,6 +126,25 @@ func (a *application) openReviewFile(s *sessionView) {
 		}
 	}
 	path, line := reviewFileAt(s, at)
+	g := reviewSCMState(f, s)
+	if path == "" && g != nil && g.live != nil {
+		rows := s.reviewRows()
+		if at >= 0 && at < len(rows) {
+			input := s.reviewModel.Files[rows[at].File].Input
+			staged := input.Layer == "Staged" || !g.choice.all && g.choice.group == groupStaged
+			key := fmt.Sprintf("%t\x00%s", staged, input.Path)
+			if file := g.live.byKey[key]; file != nil {
+				exists := file.loaded && file.input.NewExists || liveDocument(f, file.spec.entry.Path) != nil
+				if !file.loaded {
+					indexSide := file.spec.group == groupStaged || file.spec.group == groupCommits
+					exists = exists || indexSide && file.spec.entry.X != 'D' || !indexSide && file.spec.entry.Y != 'D'
+				}
+				if exists {
+					path, line = input.Path, 1
+				}
+			}
+		}
+	}
 	if path == "" {
 		a.status = "No working file at the selected diff row."
 		return

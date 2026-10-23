@@ -1,11 +1,39 @@
 package main
 
 import (
-	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/agent"
 	"mana/internal/mayoi/remote"
 	"strings"
 )
+
+// Publish only after the single shared writer has successfully saved. Every
+// owner must clone the latest configuration before its next edit; retaining
+// a previous owner's snapshot could overwrite another project's bindings.
+func (a *application) publishAgents(next agent.Config) {
+	a.eachWindow(func(owner *application) { owner.agents = next })
+}
+
+func (a *application) reloadAgents() {
+	if a.busy {
+		return
+	}
+	a.job("Reloading agent profiles…", func() (func(), error) {
+		next, err := agent.Load(a.store.Root)
+		return func() {
+			a.publishAgents(next)
+			a.eachWindow(func(owner *application) {
+				owner.editingAgent = false
+				for _, s := range owner.sessions {
+					if !s.standalone {
+						s.agentID = next.For(s.data.ID, s.data.Project).ID
+					}
+				}
+			})
+			a.status = "Agent profiles reloaded."
+		}, err
+	})
+}
 
 func (a *application) bindAgent(s *sessionView, id string) {
 	if a.busy || s.running {
@@ -18,7 +46,7 @@ func (a *application) bindAgent(s *sessionView, id string) {
 	}
 	a.job("Saving agent selection…", func() (func(), error) {
 		e := next.Save(a.store.Root)
-		return func() { a.agents = next; s.agentID = id; a.status = "Agent selection saved." }, e
+		return func() { a.publishAgents(next); s.agentID = id; a.status = "Agent selection saved." }, e
 	})
 }
 func (a *application) editAgent(s *sessionView) {
@@ -43,7 +71,7 @@ func (a *application) saveAgent() {
 	a.job("Saving launch command…", func() (func(), error) {
 		e := next.Save(a.store.Root)
 		return func() {
-			a.agents = next
+			a.publishAgents(next)
 			a.editingAgent = false
 			a.status = "Launch command saved. Sessions keep their own working directory."
 		}, e
@@ -66,23 +94,27 @@ func (a *application) launchAgent(s *sessionView) {
 	}
 	a.job("Saving agent launch…", func() (func(), error) {
 		e := next.Save(a.store.Root)
-		return func() { a.agents = next; a.launchCommand(s, p.Command) }, e
+		return func() { a.publishAgents(next); a.launchCommand(s, p.Command) }, e
 	})
 }
 func (a *application) agentBar(c *ui.Context, s *sessionView) {
+	if err := a.agents.ReadError(); err != nil {
+		ui.Text(c, err.Error()).FontSize(11).TextColor(amber)
+		ui.Button(c, "Reload agent profiles").Disabled(a.busy).OnClick(a.reloadAgents)
+	}
 	p, ok := a.agents.Profile(s.agentID)
 	if !ok {
 		return
 	}
 	if s.running && !a.editingAgent {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, p.Name+" · Running").FontSize(11).TextColor(muted).Grow(1).MinWidth(0).SingleLine()
-			ui.Button(c, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
+			ui.Text(c, p.Name+" · Running").FontSize(11).TextColor(muted).Grow(1).MinWidth(0).SingleLine().Tooltip(p.Command)
+			a.iconButton(c, iconSettings, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
 			label := "Expand"
 			if a.tabTerminal {
 				label = "Dock"
 			}
-			ui.Button(c, label).OnClick(func() { a.toggleSessionFullscreen(s) })
+			a.agentExpandButton(c, s, label)
 		})
 		return
 	}
@@ -94,7 +126,7 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 				names = append(names, p.Name)
 			}
 			selected := p.Name
-			ui.Select(c.Key(s.data.ID+"-agent"), &selected, names).Width(140).Disabled(a.busy || s.running).OnChange(func() {
+			ui.Select(c.Key(s.data.ID+"-agent"), &selected, names).Width(140).Tooltip(p.Command).Disabled(a.busy || s.running).OnChange(func() {
 				for _, profile := range a.agents.Profiles {
 					if profile.Name == selected {
 						a.bindAgent(s, profile.ID)
@@ -102,7 +134,7 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 					}
 				}
 			})
-			ui.Button(c, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
+			a.iconButton(c, iconSettings, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
 			ui.PrimaryButton(c, "Launch agent").Disabled(a.busy || s.running).OnClick(func() { a.launchAgent(s) })
 			ui.Button(c, "Open shell").Disabled(a.busy || s.running).OnClick(func() { a.launchCommand(s, "") })
 			if strings.HasPrefix(s.data.Name, "Agent ") && !remote.Is(s.data.Dir) {
@@ -119,13 +151,8 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 			if a.tabTerminal {
 				label = "Dock"
 			}
-			ui.Button(c, label).OnClick(func() { a.toggleSessionFullscreen(s) })
+			a.agentExpandButton(c, s, label)
 		})
-		cmd := p.Command
-		if cmd == "" {
-			cmd = "Configure a command to launch"
-		}
-		ui.Text(c, fmt.Sprintf("%s  ·  %s", p.Name, cmd)).TextColor(muted).FontSize(10).SingleLine()
 		if a.editingAgent {
 			editing, _ := a.agents.Profile(a.editProfile)
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -134,6 +161,17 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 				ui.Button(c, "Save command").Disabled(a.busy).OnClick(a.saveAgent)
 				ui.Button(c, "Cancel config").Disabled(a.busy).OnClick(func() { a.editingAgent = false })
 			})
+			if a.agents.ReadError() == nil {
+				ui.Button(c, "Reload agent profiles").Disabled(a.busy).OnClick(a.reloadAgents)
+			}
 		}
 	})
+}
+
+func (a *application) agentExpandButton(c *ui.Context, s *sessionView, label string) {
+	icon := iconMaximize
+	if a.tabTerminal {
+		icon = iconMinimize
+	}
+	a.iconButton(c, icon, label).OnClick(func() { a.toggleSessionFullscreen(s) })
 }

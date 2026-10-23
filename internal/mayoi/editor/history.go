@@ -131,7 +131,11 @@ func (d *editor) edit(sel [2]int, edits ...textEdit) {
 	sortEdits(edits)
 	before := h.snap.Len()
 	for _, e := range edits {
-		d.buf.Replace(e.start, e.end, e.text)
+		if len(edits) == 1 && e.start <= 0 && e.end >= before {
+			replaceWholeText(d.buf, e.text)
+		} else {
+			d.buf.Replace(e.start, e.end, e.text)
+		}
 	}
 	h.snap, h.typing = d.buf.Snapshot(), false
 	d.closers = d.closers[:0]

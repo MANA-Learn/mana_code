@@ -10,6 +10,13 @@ import (
 	"slices"
 )
 
+func (s *sessionView) terminalDirectory() string {
+	if s.standalone && s.shellDirectory != "" {
+		return s.shellDirectory
+	}
+	return s.data.Dir
+}
+
 func (a *application) knownTerminal(s *sessionView) bool {
 	if s == nil {
 		return false
@@ -38,17 +45,19 @@ func (a *application) eachTerminal(fn func(*sessionView)) {
 }
 
 func (a *application) runningTerminalIn(root string) bool {
-	a.pruneTerminals()
 	running := false
-	for _, dir := range a.terminalLifetimes {
-		if sourcecontrol.WithinScope(dir, root) || sourcecontrol.WithinScope(root, dir) {
-			running = true
+	a.eachWindow(func(owner *application) {
+		owner.pruneTerminals()
+		for _, dir := range owner.terminalLifetimes {
+			if sourcecontrol.WithinScope(dir, root) || sourcecontrol.WithinScope(root, dir) {
+				running = true
+			}
 		}
-	}
-	a.eachTerminal(func(s *sessionView) {
-		if s.running && s.data != nil && (sourcecontrol.WithinScope(s.data.Dir, root) || sourcecontrol.WithinScope(root, s.data.Dir)) {
-			running = true
-		}
+		owner.eachTerminal(func(s *sessionView) {
+			if s.running && s.data != nil && (sourcecontrol.WithinScope(s.terminalDirectory(), root) || sourcecontrol.WithinScope(root, s.terminalDirectory())) {
+				running = true
+			}
+		})
 	})
 	return running
 }

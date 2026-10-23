@@ -124,7 +124,7 @@ func TestKeymapMacroNewFileWaitsForConfirmationAndCancelStops(t *testing.T) {
 		t.Fatal(e)
 	}
 	tt.Type("generated.txt")
-	if e := tt.Click("Confirm New file"); e != nil {
+	if e := tt.Click("Confirm Save as"); e != nil {
 		t.Fatal(e)
 	}
 	pump(func() bool { return a.keys.chain == nil && !a.busy && len(f.opening) == 0 && !a.anySaving() })

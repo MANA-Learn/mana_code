@@ -99,7 +99,9 @@ func TestSCMIndexActualControlsAndDirtyBufferProtection(t *testing.T) {
 	}
 	a.lockSourceIndex(f, false)
 	click("Changes: code.txt")
-	pump(func() bool { return g.review != nil && g.review.reviewModel != nil && !g.reviewRunning })
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && scmDisplayed(a, f).review.reviewModel != nil && !scmDisplayed(a, f).reviewRunning
+	})
 	if out := os.Getenv("MANA_SCM_INDEX_SHOT"); out != "" {
 		file, e := os.Create(out)
 		if e != nil {
@@ -155,7 +157,9 @@ func TestSCMIndexActualControlsAndDirtyBufferProtection(t *testing.T) {
 		return !a.busy && !g.running && g.status != nil && len(g.status.Entries) == 1 && !g.status.Entries[0].Unstaged()
 	})
 	click("Staged Changes: code.txt")
-	pump(func() bool { return g.review != nil && !g.reviewRunning && g.review.reviewModel != nil })
+	pump(func() bool {
+		return scmDisplayed(a, f).review != nil && !scmDisplayed(a, f).reviewRunning && scmDisplayed(a, f).review.reviewModel != nil
+	})
 	click("Unstage SCM file")
 	pump(func() bool {
 		return !a.busy && !g.running && g.status != nil && len(g.status.Entries) == 1 && !g.status.Entries[0].Staged()
@@ -186,7 +190,8 @@ func TestSCMIndexActualControlsAndDirtyBufferProtection(t *testing.T) {
 	a.openSCM()
 	tt.Frame()
 	pump(func() bool {
-		return !g.running && g.status != nil && len(g.status.Entries) == 0 && g.review == nil && g.choice.key == ""
+		view := scmDisplayed(a, f).review
+		return !g.running && g.status != nil && len(g.status.Entries) == 0 && (view == nil || view.reviewModel != nil && len(view.reviewModel.Files) == 0) && g.choice.key == ""
 	})
 	click("Stage all SCM")
 	if a.busy {
