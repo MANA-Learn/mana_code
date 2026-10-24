@@ -141,7 +141,7 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 			a.terminalDropTray(c, f)
 			return
 		}
-		ui.Button(c, "Show terminal panel").OnClick(a.toggleTerminalPanel)
+		ui.Button(c, a.tr("Show terminal panel")).OnClick(a.toggleTerminalPanel)
 		return
 	}
 	if !s.standalone {
@@ -150,7 +150,7 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 	a.terminalPanelHeader(c, f, owner, s)
 	_, h := c.Size()
 	height := min(p.Height, max(h-420, 100))
-	box := ui.Column(c.Key(s.data.ID + "-terminal")).Label("Terminal panel drop area").Background(a.pal.Panel).Radius(8).MinHeight(100).MinWidth(0).Shrink(0)
+	box := ui.Column(c.Key(s.data.ID + "-terminal")).Label(a.tr("Terminal panel drop area")).Background(a.pal.Panel).Radius(8).MinHeight(100).MinWidth(0).Shrink(0)
 	a.takeTerminalDrop(box, f)
 	if a.tabTerminal {
 		box.Grow(1)
@@ -160,7 +160,7 @@ func (a *application) terminalPanelView(c *ui.Context, s *sessionView) {
 	box.Children(func() {
 		a.sessionTerminalView(c, f, s, nil)
 		if !a.tabTerminal {
-			handle := ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(6).Cursor(ui.CursorResizeNS).Focusable().Label("Resize terminal panel")
+			handle := ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(6).Cursor(ui.CursorResizeNS).Focusable().Label(a.tr("Resize terminal panel"))
 			if handle.Hovered() || handle.Dragging() {
 				handle.Background(accent.Alpha(0.35))
 			}

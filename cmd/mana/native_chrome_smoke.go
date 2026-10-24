@@ -4,6 +4,7 @@ package main
 
 type nativeChromeProof struct {
 	buttons            []string
+	languages          []string
 	menuBar, menuPopup bool
 	controls           bool
 	popupLabels        [][]string

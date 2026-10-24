@@ -87,8 +87,8 @@ func (a *application) symbolView(c *ui.Context, f *fileWorkspace) {
 			a.closeQuick()
 		}
 		back.Children(func() {
-			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Go to Symbol").Children(func() {
-				in := a.textInput(c, &a.quickQuery).Label("Go to Symbol").Placeholder("@ Declaration or Markdown heading").AutoFocus()
+			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label(a.tr("Go to Symbol")).Children(func() {
+				in := a.textInput(c, &a.quickQuery).Label(a.tr("Go to Symbol")).Placeholder(a.tr("@ Declaration or Markdown heading")).AutoFocus()
 				if in.Changed() {
 					a.quickSelection = 0
 				}
@@ -103,11 +103,11 @@ func (a *application) symbolView(c *ui.Context, f *fileWorkspace) {
 				}
 				switch {
 				case f.active == nil:
-					ui.Text(c, "Open a file to go to its symbols").TextColor(muted)
+					ui.Text(c, a.tr("Open a file to go to its symbols")).TextColor(muted)
 				case s.running:
-					ui.Text(c, "Reading declarations…").TextColor(muted)
+					ui.Text(c, a.tr("Reading declarations…")).TextColor(muted)
 				case len(results) == 0:
-					ui.Text(c, "No matching symbols").TextColor(muted)
+					ui.Text(c, a.tr("No matching symbols")).TextColor(muted)
 				}
 				ui.Scroll(c).MaxHeight(380).Children(func() {
 					ui.Column(c).Gap(2).Children(func() {
@@ -125,7 +125,7 @@ func (a *application) symbolView(c *ui.Context, f *fileWorkspace) {
 								if query == "" && sym.Depth > 0 {
 									ui.Box(c).Width(float32(min(sym.Depth, 24)) * 4)
 								}
-								ui.Text(c, sym.Kind).FontSize(11).TextColor(accent).Width(65)
+								ui.Text(c, a.tr(sym.Kind)).FontSize(11).TextColor(accent).Width(65)
 								ui.Text(c, sym.Name).SingleLine()
 								ui.Text(c, sym.Detail).FontSize(12).TextColor(muted).SingleLine().Grow(1).MinWidth(0)
 								ui.Text(c, fmt.Sprint(sym.Line+1)).FontSize(11).TextColor(muted)
@@ -133,7 +133,7 @@ func (a *application) symbolView(c *ui.Context, f *fileWorkspace) {
 						}
 					})
 				})
-				ui.Text(c, "↑ ↓ select · Enter go to · Esc close").FontSize(11).TextColor(muted)
+				ui.Text(c, a.tr("↑ ↓ select · Enter go to · Esc close")).FontSize(11).TextColor(muted)
 			})
 		})
 	})

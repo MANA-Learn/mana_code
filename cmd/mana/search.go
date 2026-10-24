@@ -210,29 +210,29 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 		s.previewRE, _ = find.CompileQuery(s.options.Query, s.options.MatchCase, s.options.WholeWord, s.options.Regex)
 	}
 	ui.Column(c.Key("search:" + f.root)).FillWidth().Grow(1).MinHeight(0).Background(panel).Padding(8).Gap(8).Children(func() {
-		ui.Text(c, "SEARCH").Bold()
-		ui.Checkbox(c, &s.replacing, "Replace in files")
+		ui.Text(c, a.tr("SEARCH")).Bold()
+		ui.Checkbox(c, &s.replacing, a.tr("Replace in files"))
 		s.options.Preview = s.replacing
-		ui.Text(c, "Current workspace · includes unsaved buffers").FontSize(10).TextColor(muted)
-		in := a.textInput(c, &s.options.Query).Label("Search workspace").Placeholder("Search text").Bind(&s.input)
+		ui.Text(c, a.tr("Current workspace · includes unsaved buffers")).FontSize(10).TextColor(muted)
+		in := a.textInput(c, &s.options.Query).Label(a.tr("Search workspace")).Placeholder(a.tr("Search text")).Bind(&s.input)
 		if in.Submitted() {
 			a.scheduleSearch(f)
 		}
 		if s.replacing {
-			a.textInput(c, &s.with).Label("Replace workspace matches with").Placeholder("Replace with (empty deletes)")
-			ui.Button(c, "Replace all matches…").Disabled(a.busy || s.running || s.result.Count == 0 || s.result.Limited).OnClick(func() { a.askSearchReplace(f, s.result.Files, -1) })
+			a.textInput(c, &s.with).Label(a.tr("Replace workspace matches with")).Placeholder(a.tr("Replace with (empty deletes)"))
+			ui.Button(c, a.tr("Replace all matches…")).Disabled(a.busy || s.running || s.result.Count == 0 || s.result.Limited).OnClick(func() { a.askSearchReplace(f, s.result.Files, -1) })
 		}
 		if s.replaceResult != "" {
 			ui.Text(c, s.replaceResult).FontSize(11).TextColor(amber)
 		}
 		ui.Row(c).Wrap().Gap(10).Children(func() {
-			ui.Checkbox(c, &s.options.MatchCase, "Case")
-			ui.Checkbox(c, &s.options.WholeWord, "Word")
-			ui.Checkbox(c, &s.options.Regex, "Regex")
+			ui.Checkbox(c, &s.options.MatchCase, a.tr("Case"))
+			ui.Checkbox(c, &s.options.WholeWord, a.tr("Word"))
+			ui.Checkbox(c, &s.options.Regex, a.tr("Regex"))
 		})
-		a.textInput(c, &s.options.Include).Label("Include files").Placeholder("Include: *.go, src/**")
-		a.textInput(c, &s.options.Exclude).Label("Exclude files").Placeholder("Exclude: *_test.go")
-		ui.Button(c, "Refresh search").OnClick(func() { a.scheduleSearch(f) })
+		a.textInput(c, &s.options.Include).Label(a.tr("Include files")).Placeholder(a.tr("Include: *.go, src/**"))
+		a.textInput(c, &s.options.Exclude).Label(a.tr("Exclude files")).Placeholder(a.tr("Exclude: *_test.go"))
+		ui.Button(c, a.tr("Refresh search")).OnClick(func() { a.scheduleSearch(f) })
 		var versions strings.Builder
 		for _, d := range f.docs {
 			fmt.Fprintf(&versions, "%q:%d;", d.Path(), d.Version())
@@ -242,19 +242,19 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 			s.versions = versions.String()
 			a.scheduleSearch(f)
 		}
-		summary := fmt.Sprintf("%d results in %d files", s.result.Count, len(s.result.Files))
+		summary := fmt.Sprintf(a.tr("%d results in %d files"), s.result.Count, len(s.result.Files))
 		if s.running {
-			summary = "Searching…"
+			summary = a.tr("Searching…")
 		}
 		if s.result.Limited {
-			summary += " · limit reached"
+			summary += a.tr(" · limit reached")
 		}
 		if s.err != "" {
 			summary = s.err
 		}
 		ui.Text(c, summary).FontSize(11).TextColor(amber)
 		if s.result.Skipped > 0 {
-			ui.Text(c, fmt.Sprintf("%d inaccessible or unsafe files skipped", s.result.Skipped)).FontSize(10).TextColor(muted)
+			ui.Text(c, fmt.Sprintf(a.tr("%d inaccessible or unsafe files skipped"), s.result.Skipped)).FontSize(10).TextColor(muted)
 		}
 		s.list.Selected = &s.selected
 		rows, result := s.rows, s.result // A stale-result click may schedule and clear the next search.
@@ -262,32 +262,32 @@ func (a *application) searchView(c *ui.Context, f *fileWorkspace) {
 			r := rows[i]
 			file := result.Files[r.file]
 			if r.match < 0 {
-				header := ui.Row(c).Gap(4).AlignItems(ui.Center).Label("Drag search file " + file.Rel)
+				header := ui.Row(c).Gap(4).AlignItems(ui.Center).Label(a.tr("Drag search file ") + file.Rel)
 				a.dragWorkspaceFile(header, fileDrag{workspace: f, path: file.Path})
 				header.Children(func() {
 					ui.Text(c, file.Rel).Bold().SingleLine().FontSize(11).Grow(1).MinWidth(0)
 					if s.replacing {
-						a.iconButton(c, iconReplace, "Replace file: "+file.Rel).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, -1) })
+						a.iconButton(c, iconReplace, a.tr("Replace file: ")+file.Rel).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, -1) })
 					}
 				})
 				return
 			}
 			m := file.Matches[r.match]
 			b := ui.Row(c.Key(fmt.Sprint(i))).Height(30).Gap(5).AlignItems(ui.Center)
-			a.dragWorkspaceFile(b.Label(fmt.Sprintf("Drag search match %s:%d:%d", file.Rel, m.Line+1, m.Col+1)), fileDrag{workspace: f, path: file.Path, selection: &searchDropSelection{file.Fingerprint, m.Start, m.End, m.Text}})
+			a.dragWorkspaceFile(b.Label(fmt.Sprintf(a.tr("Drag search match %s:%d:%d"), file.Rel, m.Line+1, m.Col+1)), fileDrag{workspace: f, path: file.Path, selection: &searchDropSelection{file.Fingerprint, m.Start, m.End, m.Text}})
 			if b.DoubleClicked() {
 				a.openSearchRow(f, i)
 			} else if b.Clicked() {
 				a.openSearchRow(f, i, true)
 			}
 			b.Children(func() {
-				ui.Text(c, fmt.Sprintf("%d:%d", m.Line+1, m.Col+1)).Width(46).FontSize(10).TextColor(muted)
+				ui.Text(c, fmt.Sprintf(a.tr("%d:%d"), m.Line+1, m.Col+1)).Width(46).FontSize(10).TextColor(muted)
 				ui.RichText(c, a.searchMatchSpans(s, m)...).FontSize(11).SingleLine().Grow(1).MinWidth(0)
 				if s.replacing {
-					a.iconButton(c, iconReplace, fmt.Sprintf("Replace match: %s:%d:%d", file.Rel, m.Line+1, m.Col+1)).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, r.match) })
+					a.iconButton(c, iconReplace, fmt.Sprintf(a.tr("Replace match: %s:%d:%d"), file.Rel, m.Line+1, m.Col+1)).Disabled(a.busy || s.running).OnClick(func() { a.askSearchReplace(f, []search.File{file}, r.match) })
 				}
 			})
-		}).Grow(1).Focusable().Label("Search results")
+		}).Grow(1).Focusable().Label(a.tr("Search results"))
 		a.takeKeys(list, placeSearchResults)
 		if f.focusTree && s.list.Focus(c) {
 			f.focusTree = false

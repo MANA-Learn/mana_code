@@ -151,17 +151,17 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			if s.reviewLabel != "" {
 				label = s.reviewLabel
 			}
-			ui.Text(c, label).Grow(1).MinWidth(0).SingleLine().FontSize(11).TextColor(muted).Tooltip(label)
+			ui.Text(c, a.tr(label)).Grow(1).MinWidth(0).SingleLine().FontSize(11).TextColor(muted).Tooltip(label)
 			if s.reviewLoading {
-				ui.Text(c, "Updating…").FontSize(11).TextColor(amber)
+				ui.Text(c, a.tr("Updating…")).FontSize(11).TextColor(amber)
 			}
-			ui.Button(c, "Previous change").OnClick(func() { stepReview(s, -1) })
-			ui.Button(c, "Next change").OnClick(func() { stepReview(s, 1) })
+			ui.Button(c, a.tr("Previous change")).OnClick(func() { stepReview(s, -1) })
+			ui.Button(c, a.tr("Next change")).OnClick(func() { stepReview(s, 1) })
 			wrap := a.reviewWraps(s)
-			ui.Checkbox(c, &wrap, "Wrap diff lines").OnClick(func() { a.toggleReviewWrap(s) })
+			ui.Checkbox(c, &wrap, a.tr("Wrap diff lines")).OnClick(func() { a.toggleReviewWrap(s) })
 		})
 		if model == nil {
-			ui.Text(c, "Loading side-by-side diff…").TextColor(muted)
+			ui.Text(c, a.tr("Loading side-by-side diff…")).TextColor(muted)
 			return
 		}
 		if len(model.Files) == 0 {
@@ -170,7 +170,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 			if s.reviewOnly {
 				message = "No changes in this selection."
 			}
-			ui.Text(c, message).TextColor(muted)
+			ui.Text(c, a.tr(message)).TextColor(muted)
 			return
 		}
 		a.ensureReviewAnchors(s)
@@ -220,7 +220,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 							ui.Row(c).Width(headerWidth).MinHeight(30).Wrap().Background(panel).Padding(4, 8).Gap(8).Children(func() {
 								name := file.Path
 								if file.Layer != "" {
-									name = file.Layer + " · " + name
+									name = a.tr(file.Layer) + " · " + name
 								}
 								ui.Text(c, name).Bold().Grow(1).MinWidth(0).SingleLine()
 								a.fileActions(c, s, file)
@@ -231,7 +231,7 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 									if scm && entry.Submodule() {
 										label = "Open folder"
 									}
-									ui.Button(c, label).OnClick(func() {
+									ui.Button(c, a.tr(label)).OnClick(func() {
 										if f := a.fileSpace(); f != nil && f.editorStagePreview != nil && f.editorStagePreview.view == s {
 											p := f.editorStagePreview
 											f.clearEditorStagePreview()
@@ -257,13 +257,13 @@ func (a *application) splitDiffView(c *ui.Context, s *sessionView) {
 					}
 					if r.Kind == "gap" {
 						ui.Column(c).Width(headerWidth).Children(func() {
-							ui.Button(c, fmt.Sprintf("Show %d unchanged lines", r.N)).OnClick(func() { s.reviewOpen[review.FoldKey(file.Input, r.Gap)] = true; a.buildReview(s) })
+							ui.Button(c, fmt.Sprintf(a.tr("Show %d unchanged lines"), r.N)).OnClick(func() { s.reviewOpen[review.FoldKey(file.Input, r.Gap)] = true; a.buildReview(s) })
 							a.foldedReviewNotes(c, s, file, r)
 						})
 						return
 					}
 					if r.Kind != "line" {
-						ui.Text(c, r.Label).FontSize(11).TextColor(muted).Width(width)
+						ui.Text(c, a.localizedReviewLabel(r.Kind, r.Label)).FontSize(11).TextColor(muted).Width(width)
 						return
 					}
 					ui.Column(c).Width(width).Children(func() {
@@ -366,12 +366,12 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 		if old {
 			side = "old"
 		}
-		cell.Label(fmt.Sprintf("Diff %s cell %s:%d", side, file.Path, line+1))
+		cell.Label(fmt.Sprintf(a.tr("Diff %s cell %s:%d"), side, file.Path, line+1))
 		selectionLabel := fmt.Sprintf("Select review %s line %s:%d", side, file.Path, line+1)
 		if file.Layer != "" {
 			selectionLabel += " [" + file.Layer + "]"
 		}
-		pick := ui.ButtonBase(c.Key("review-select:" + side)).Width(14).Height(height).Label(selectionLabel).Tooltip("Select row; Shift-click extends review range")
+		pick := ui.ButtonBase(c.Key("review-select:" + side)).Width(14).Height(height).Label(selectionLabel).Tooltip(a.tr("Select row; Shift-click extends review range"))
 		if on {
 			pick.Background(a.pal.Active)
 		}
@@ -390,7 +390,7 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 			ui.Text(c, fmt.Sprint(line+1)).Width(42).FontSize(10).TextColor(muted)
 		} else {
 			root := a.fileRoot()
-			num := ui.ButtonBase(c).Width(42).Height(height).Label(fmt.Sprintf("Open line %d", line+1))
+			num := ui.ButtonBase(c).Width(42).Height(height).Label(fmt.Sprintf(a.tr("Open line %d"), line+1))
 			num.Children(func() { ui.Text(c, fmt.Sprint(line+1)).FontSize(10).TextColor(muted) })
 			num.OnClick(func() {
 				if a.fileRoot() != root {
@@ -449,13 +449,13 @@ func (a *application) diffCell(c *ui.Context, state *sessionView, file review.Fi
 				textView.SingleLine().Width(max(width-68, state.reviewTextWidth))
 			}
 			textView.ContextMenu(func(m *ui.Menu) {
-				if m.Item("Add Review Comment").Chosen() {
+				if m.Item(a.tr("Add Review Comment")).Chosen() {
 					lo, hi, ok := state.selectedReviewRange()
 					if !ok || rowIndex < lo || rowIndex > hi || !a.commentSelectedReview(state) {
 						a.commentReviewLine(state, file, r, old)
 					}
 				}
-				if m.Item("Copy Code Excerpt").Disabled(!selected).Chosen() {
+				if m.Item(a.tr("Copy Code Excerpt")).Disabled(!selected).Chosen() {
 					a.copyReviewExcerpt()
 				}
 				m.Separator()

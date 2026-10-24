@@ -62,7 +62,7 @@ func (a *application) tabColumnMenu(m *ui.Menu, f *fileWorkspace, col *fileColum
 	if col.locked {
 		label = "Unlock Column"
 	}
-	if m.Item(label).Chosen() {
+	if m.Item(a.tr(label)).Chosen() {
 		a.post(func() {
 			if !f.closed && a.fileRoot() == f.root && slices.Contains(f.columns, col) {
 				a.toggleColumnLock(f, col)
@@ -73,35 +73,35 @@ func (a *application) tabColumnMenu(m *ui.Menu, f *fileWorkspace, col *fileColum
 
 func (a *application) mixedTabMenu(m *ui.Menu, f *fileWorkspace, col *fileColumn, tab columnTab) {
 	action := func(show bool, fn func(*fileColumn)) { a.postTabAction(f, tab, show, fn) }
-	if col.transient == tab && m.Item("Keep Open").Chosen() {
+	if col.transient == tab && m.Item(a.tr("Keep Open")).Chosen() {
 		action(false, func(owner *fileColumn) { a.keepPreviewTab(f, owner, tab) })
 	}
-	if m.Item("Close").Chosen() {
+	if m.Item(a.tr("Close")).Chosen() {
 		action(false, func(owner *fileColumn) { a.closeMixedTab(f, owner, tab) })
 	}
-	if m.Item("Close Others").Disabled(len(col.orderedTabs()) < 2 || a.busy || f.pendingClose != nil).Chosen() {
+	if m.Item(a.tr("Close Others")).Disabled(len(col.orderedTabs()) < 2 || a.busy || f.pendingClose != nil).Chosen() {
 		action(false, func(owner *fileColumn) { a.closeOtherTabs(f, owner, tab) })
 	}
-	if m.Item("Close All").Disabled(a.busy || f.pendingClose != nil).Chosen() {
+	if m.Item(a.tr("Close All")).Disabled(a.busy || f.pendingClose != nil).Chosen() {
 		action(false, func(owner *fileColumn) { a.startTabClose(f, owner) })
 	}
 	m.Separator()
 	a.tabColumnMenu(m, f, col)
-	if m.Item("Split Right").Disabled(a.busy || len(f.columns) >= 8).Chosen() {
+	if m.Item(a.tr("Split Right")).Disabled(a.busy || len(f.columns) >= 8).Chosen() {
 		action(true, func(*fileColumn) { a.splitFileRight() })
 	}
 	at := slices.Index(f.columns, col)
-	if m.Item("Move to Next Column").Disabled(a.busy || at+1 == len(f.columns) && (tab.doc != nil || len(f.columns) >= 8)).Chosen() {
+	if m.Item(a.tr("Move to Next Column")).Disabled(a.busy || at+1 == len(f.columns) && (tab.doc != nil || len(f.columns) >= 8)).Chosen() {
 		action(true, func(*fileColumn) { a.moveFileTab(1) })
 	}
-	if m.Item("Move to Previous Column").Disabled(a.busy || at <= 0).Chosen() {
+	if m.Item(a.tr("Move to Previous Column")).Disabled(a.busy || at <= 0).Chosen() {
 		action(true, func(*fileColumn) { a.moveFileTab(-1) })
 	}
 	if tab.term != nil {
-		if m.Item("Move to Locked Right Column").Disabled(a.busy).Chosen() {
+		if m.Item(a.tr("Move to Locked Right Column")).Disabled(a.busy).Chosen() {
 			action(true, func(*fileColumn) { a.moveTerminalToLockedRight() })
 		}
-		if m.Item("Move to Panel").Disabled(a.busy).Chosen() {
+		if m.Item(a.tr("Move to Panel")).Disabled(a.busy).Chosen() {
 			action(false, func(*fileColumn) { a.terminalToPanel(f, tab.term) })
 		}
 		return
@@ -115,26 +115,26 @@ func (a *application) mixedTabMenu(m *ui.Menu, f *fileWorkspace, col *fileColumn
 		if preview := f.svg[tab.doc]; preview != nil && preview.enabled {
 			label = "Show Source"
 		}
-		if m.Item(label).Chosen() {
+		if m.Item(a.tr(label)).Chosen() {
 			action(true, func(*fileColumn) { a.runCommand("view.togglePreview") })
 		}
 	}
 	if tab.doc != nil || tab.image != nil {
-		if m.Item("Open Changes").Disabled(a.busy || tab.doc != nil && tab.doc.Untitled()).Chosen() {
+		if m.Item(a.tr("Open Changes")).Disabled(a.busy || tab.doc != nil && tab.doc.Untitled()).Chosen() {
 			action(true, func(*fileColumn) { a.openChanges() })
 		}
 	}
 	path := tab.path()
-	if tab.diff != nil && m.Item("Open File").Disabled(a.busy).Chosen() {
+	if tab.diff != nil && m.Item(a.tr("Open File")).Disabled(a.busy).Chosen() {
 		action(true, func(*fileColumn) { a.openChanges() })
 	}
-	if m.Item("Reveal in Explorer").Disabled(path == "").Chosen() {
+	if m.Item(a.tr("Reveal in Explorer")).Disabled(path == "").Chosen() {
 		action(false, func(*fileColumn) { a.revealTabFile(f, tab.path()) })
 	}
-	if m.Item("Reveal in file manager").Disabled(path == "" || remote.Is(path)).Chosen() {
+	if m.Item(a.tr("Reveal in file manager")).Disabled(path == "" || remote.Is(path)).Chosen() {
 		action(false, func(*fileColumn) { mygo.Shell.ShowItemInFolder(tab.path()) })
 	}
-	if m.Item("Copy Path").Disabled(path == "").Chosen() {
+	if m.Item(a.tr("Copy Path")).Disabled(path == "").Chosen() {
 		action(false, func(*fileColumn) {
 			p := tab.path()
 			if _, raw, ok := remote.Split(p); ok {

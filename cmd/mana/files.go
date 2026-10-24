@@ -624,9 +624,9 @@ func (a *application) quickView(c *ui.Context) {
 			a.closeQuick()
 		}
 		back.Children(func() {
-			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Quick Open").Children(func() {
-				ui.Text(c, "QUICK OPEN · "+filepath.Base(f.root)).Bold()
-				in := a.textInput(c, &a.quickQuery).Label("Quick Open").Placeholder("File name · :line:column").AutoFocus()
+			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label(a.tr("Quick Open")).Children(func() {
+				ui.Text(c, a.tr("QUICK OPEN · ")+filepath.Base(f.root)).Bold()
+				in := a.textInput(c, &a.quickQuery).Label(a.tr("Quick Open")).Placeholder(a.tr("File name · :line:column")).AutoFocus()
 				if in.Changed() {
 					a.quickSelection = 0
 				}
@@ -648,9 +648,9 @@ func (a *application) quickView(c *ui.Context) {
 						choose(a.quickSelection)
 					}
 				}
-				ui.Button(c, "Close · Esc").OnClick(a.closeQuick)
+				ui.Button(c, a.tr("Close · Esc")).OnClick(a.closeQuick)
 				if f.indexing {
-					ui.Text(c, "Indexing files…").TextColor(muted)
+					ui.Text(c, a.tr("Indexing files…")).TextColor(muted)
 				}
 				ui.Scroll(c).MaxHeight(420).Children(func() {
 					ui.Column(c).Gap(3).Children(func() {
@@ -664,7 +664,7 @@ func (a *application) quickView(c *ui.Context) {
 					})
 				})
 				if strings.HasPrefix(strings.TrimSpace(a.quickQuery), ":") {
-					ui.Text(c, "Enter jumps to a line in the active file.").TextColor(muted)
+					ui.Text(c, a.tr("Enter jumps to a line in the active file.")).TextColor(muted)
 				}
 			})
 		})

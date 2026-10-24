@@ -44,9 +44,11 @@ Mac构建使用`-TargetOS darwin -Arch amd64`（Intel）或`arm64`（Apple Silic
 
 ```powershell
 $env:MANA_TEST_GHOSTTY = (Resolve-Path build/dev-candidate/windows-amd64/ghostty-vt.dll).Path
-go test -tags mana_bundled ./...
+go test -timeout 40m -tags mana_bundled ./...
 go vet -tags mana_bundled ./...
 ```
+
+测试临时目录必须位于仓库外（通常使用系统默认 TEMP/TMP）。将 TEMP 指向仓库内部会让“非Git文件夹”等夹具被父仓库识别，污染保护测试语义。整套应用用例可能超过 Go 默认十分钟；40分钟是整套容纳时限，不用于放宽单项行为断言。并发 junction 创建失败需保留原始失败并单包串行定位，不能关闭路径/回滚保护来让测试通过。
 
 原生库路径必须来自已核验的目标分发，不把缺库SKIP改成通过。具备完整构件时补充：
 

@@ -368,51 +368,51 @@ func (a *application) fileMenu(m *ui.Menu, f *fileWorkspace, path string) {
 		dir = filepath.Dir(path)
 	}
 	for _, action := range []string{"New file", "New folder"} {
-		if m.Item(action).Chosen() {
+		if m.Item(a.tr(action)).Chosen() {
 			a.askFileAction(f, action, "")
 			if rel, e := filepath.Rel(f.root, dir); e == nil && rel != "." {
 				a.filePrompt.value = filepath.ToSlash(rel) + "/"
 			}
 		}
 	}
-	if m.Item("Rename…").Chosen() {
+	if m.Item(a.tr("Rename…")).Chosen() {
 		a.askFileAction(f, "Rename", path)
 	}
 	label := "Move to Trash…"
 	if remote.Is(path) {
 		label = "Delete permanently…"
 	}
-	if m.Item(label).Chosen() {
+	if m.Item(a.tr(label)).Chosen() {
 		a.askFileAction(f, "Delete", path)
 	}
 	m.Separator()
-	if m.Item("Copy").Chosen() {
+	if m.Item(a.tr("Copy")).Chosen() {
 		a.copyFiles(path)
 	}
-	if m.Item("Paste").Disabled(len(a.clipboardSources()) == 0).Chosen() {
+	if m.Item(a.tr("Paste")).Disabled(len(a.clipboardSources()) == 0).Chosen() {
 		a.copyPathsInto(f, a.clipboardSources(), dir)
 	}
 	if remote.Is(f.root) {
 		m.Separator()
-		if m.Item("Upload…").Disabled(!sshOnline(f.root)).Chosen() {
+		if m.Item(a.tr("Upload…")).Disabled(!sshOnline(f.root)).Chosen() {
 			a.askRemoteTransfer(f, dir, false)
 		}
-		if m.Item("Download…").Disabled(!sshOnline(f.root)).Chosen() {
+		if m.Item(a.tr("Download…")).Disabled(!sshOnline(f.root)).Chosen() {
 			a.askRemoteTransfer(f, path, true)
 		}
 	}
-	if m.Item("Copy path").Chosen() {
+	if m.Item(a.tr("Copy path")).Chosen() {
 		text := path
 		if _, rp, ok := remote.Split(path); ok {
 			text = rp
 		}
 		a.services.WriteClipboard(text)
 	}
-	if m.Item("Copy relative path").Chosen() {
+	if m.Item(a.tr("Copy relative path")).Chosen() {
 		text, _ := filepath.Rel(f.root, path)
 		a.services.WriteClipboard(filepath.ToSlash(text))
 	}
-	if !remote.Is(path) && m.Item("Reveal in file manager").Chosen() {
+	if !remote.Is(path) && m.Item(a.tr("Reveal in file manager")).Chosen() {
 		mygo.Shell.ShowItemInFolder(path)
 	}
 }
@@ -427,53 +427,53 @@ func (a *application) filePromptView(c *ui.Context) {
 			a.cancelFileOperation()
 		}
 		back.Children(func() {
-			ui.Column(c).Width(560).MaxWidthPercent(94).Padding(18).Gap(12).Background(panel).Border(1, a.pal.Border).Radius(8).Role(ui.RoleDialog).Label(p.action).Children(func() {
-				ui.Text(c, p.action).FontSize(20).Bold()
+			ui.Column(c).Width(560).MaxWidthPercent(94).Padding(18).Gap(12).Background(panel).Border(1, a.pal.Border).Radius(8).Role(ui.RoleDialog).Label(a.tr(p.action)).Children(func() {
+				ui.Text(c, a.tr(p.action)).FontSize(20).Bold()
 				rootLabel := remote.Display(p.workspace.root)
 				if p.workspace.loose {
-					rootLabel = "No folder · choose a file destination"
+					rootLabel = a.tr("No folder · choose a file destination")
 				}
 				ui.Text(c, rootLabel).SingleLine().FontSize(11).TextColor(muted)
 				if p.action == "Save as" && p.doc != nil {
-					ui.Text(c, "Document: "+p.doc.Name()).SingleLine().TextColor(muted)
+					ui.Text(c, a.tr("Document: ")+p.doc.Name()).SingleLine().TextColor(muted)
 				}
 				if p.action == "Delete" {
-					text := "Move to the system Trash: " + remote.Display(p.path)
+					text := fmt.Sprintf(a.tr("Move to the system Trash: %s"), remote.Display(p.path))
 					if remote.Is(p.path) {
-						text = "Permanently delete on the remote host: " + remote.Display(p.path)
+						text = fmt.Sprintf(a.tr("Permanently delete on the remote host: %s"), remote.Display(p.path))
 					}
 					ui.Text(c, text).TextColor(amber)
-					ui.Text(c, "Affected buffers must be saved or discarded; stop all external writers before confirming.").FontSize(11)
+					ui.Text(c, a.tr("Affected buffers must be saved or discarded; stop all external writers before confirming.")).FontSize(11)
 				} else if p.overwrite != nil {
-					ui.Text(c, "Replace existing file: "+remote.Display(p.overwrite.path)).SingleLine().TextColor(amber)
-					ui.Text(c, "The target will be checked again before saving.").FontSize(11).TextColor(muted)
+					ui.Text(c, a.tr("Replace existing file: ")+remote.Display(p.overwrite.path)).SingleLine().TextColor(amber)
+					ui.Text(c, a.tr("The target will be checked again before saving.")).FontSize(11).TextColor(muted)
 				} else {
 					if !p.workspace.loose {
-						input := a.textInput(c, &p.value).Label("Workspace-relative path").AutoFocus().Disabled(a.busy)
+						input := a.textInput(c, &p.value).Label(a.tr("Workspace-relative path")).AutoFocus().Disabled(a.busy)
 						if input.Submitted() {
 							a.runFileAction(p)
 						}
 					}
 					if p.action == "Save as" && p.doc != nil && !remote.Is(p.doc.Root) {
-						ui.Button(c, "Browse save path…").Disabled(a.busy).OnClick(func() { a.browseSavePath(p) })
+						ui.Button(c, a.tr("Browse save path…")).Disabled(a.busy).OnClick(func() { a.browseSavePath(p) })
 					}
 					if p.action == "Rename" {
-						ui.Text(c, "Open buffers and undo history follow the renamed path.").FontSize(11).TextColor(muted)
+						ui.Text(c, a.tr("Open buffers and undo history follow the renamed path.")).FontSize(11).TextColor(muted)
 					}
 				}
 				if p.err != "" {
 					ui.Text(c, p.err).TextColor(amber)
 				}
 				ui.Row(c).Gap(8).Children(func() {
-					label := fmt.Sprintf("Confirm %s", p.action)
+					label := fmt.Sprintf(a.tr("Confirm %s"), a.tr(p.action))
 					if p.overwrite != nil {
 						label = "Replace file"
 					}
-					ui.Button(c, label).Disabled(a.busy).OnClick(func() { a.runFileAction(p) })
+					ui.Button(c, a.tr(label)).Disabled(a.busy).OnClick(func() { a.runFileAction(p) })
 					if p.overwrite != nil {
-						ui.Button(c, "Back to path").Disabled(a.busy).OnClick(func() { p.overwrite = nil; p.err = "" })
+						ui.Button(c, a.tr("Back to path")).Disabled(a.busy).OnClick(func() { p.overwrite = nil; p.err = "" })
 					}
-					ui.Button(c, "Cancel file operation").Disabled(a.busy).OnClick(a.cancelFileOperation)
+					ui.Button(c, a.tr("Cancel file operation")).Disabled(a.busy).OnClick(a.cancelFileOperation)
 				})
 			})
 		})

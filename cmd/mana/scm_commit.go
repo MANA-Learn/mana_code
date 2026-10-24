@@ -31,7 +31,7 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 		g.undoCommitPreview = nil
 	}
 	ui.Column(c).Padding(8).Gap(6).Children(func() {
-		box := a.textArea(c.Key(f.root+":scm-commit-message"), &g.message).Label("Commit Message").Placeholder("Commit staged changes…").MinHeight(52).MaxHeight(120).FontSize(12).Disabled(a.busy)
+		box := a.textArea(c.Key(f.root+":scm-commit-message"), &g.message).Label(a.tr("Commit Message")).Placeholder(a.tr("Commit staged changes…")).MinHeight(52).MaxHeight(120).FontSize(12).Disabled(a.busy)
 		if allowed && strings.TrimSpace(g.message) != "" && a.defaultShortcut(box, "git.commit", ui.Cmd, ui.KeyEnter) {
 			a.prepareSourceCommit(f, false)
 		}
@@ -40,40 +40,40 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 			if g.amend {
 				label = "Amend commit"
 			}
-			ui.Button(c, label).Disabled(!allowed || strings.TrimSpace(g.message) == "").OnClick(func() { a.prepareSourceCommit(f, false) })
+			ui.Button(c, a.tr(label)).Disabled(!allowed || strings.TrimSpace(g.message) == "").OnClick(func() { a.prepareSourceCommit(f, false) })
 			pushLabel := "Commit & Push"
 			if g.amend {
 				pushLabel = "Amend & Push"
 			}
-			ui.Button(c, pushLabel).Disabled(!allowed || strings.TrimSpace(g.message) == "").OnClick(func() { a.prepareSourceCommitMode(f, false, true) })
-			ui.Checkbox(c, &g.amend, "Amend").Disabled(a.busy || g.status == nil || g.status.Head == "").OnClick(func() {
+			ui.Button(c, a.tr(pushLabel)).Disabled(!allowed || strings.TrimSpace(g.message) == "").OnClick(func() { a.prepareSourceCommitMode(f, false, true) })
+			ui.Checkbox(c, &g.amend, a.tr("Amend")).Disabled(a.busy || g.status == nil || g.status.Head == "").OnClick(func() {
 				if g.amend {
 					a.loadAmendMessage(f)
 				}
 			})
-			ui.Button(c, "Undo last commit").Disabled(!allowed || g.status == nil || g.status.Head == "").OnClick(func() { a.prepareSourceUndoCommit(f) })
+			ui.Button(c, a.tr("Undo last commit")).Disabled(!allowed || g.status == nil || g.status.Head == "").OnClick(func() { a.prepareSourceUndoCommit(f) })
 		})
 		if g.needsStage {
 			prompt := "Nothing staged. Stage changes in this opened folder and commit?"
 			if g.commitPush {
 				prompt = "Nothing staged. Stage changes in this opened folder, commit and push?"
 			}
-			ui.Text(c, prompt).FontSize(11).TextColor(amber)
+			ui.Text(c, a.tr(prompt)).FontSize(11).TextColor(amber)
 			ui.Row(c).Wrap().Gap(6).Children(func() {
 				label := "Stage all & commit"
 				if g.commitPush {
 					label = "Stage all, commit & push"
 				}
-				ui.Button(c, label).Disabled(!allowed).OnClick(func() { a.prepareSourceCommitMode(f, true, g.commitPush) })
-				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.needsStage = false; g.commitPush = false })
+				ui.Button(c, a.tr(label)).Disabled(!allowed).OnClick(func() { a.prepareSourceCommitMode(f, true, g.commitPush) })
+				ui.Button(c, a.tr("Cancel commit")).OnClick(func() { a.cancelCommandMacro(); g.needsStage = false; g.commitPush = false })
 			})
 		}
 		if p := g.commitPreview; p != nil {
 			if g.commitPush {
-				ui.Text(c, "Push follows only after this commit succeeds.").FontSize(11).TextColor(muted)
+				ui.Text(c, a.tr("Push follows only after this commit succeeds.")).FontSize(11).TextColor(muted)
 			}
-			ui.Text(c, fmt.Sprintf("Commit includes %d staged paths outside this folder (%d total).", p.Outside(), p.Count())).FontSize(11).TextColor(amber)
-			ui.Text(c, "Repository: "+remote.Display(p.Repository())).FontSize(10).SingleLine().Tooltip(remote.Display(p.Repository()))
+			ui.Text(c, fmt.Sprintf(a.tr("Commit includes %d staged paths outside this folder (%d total)."), p.Outside(), p.Count())).FontSize(11).TextColor(amber)
+			ui.Text(c, a.tr("Repository: ")+remote.Display(p.Repository())).FontSize(10).SingleLine().Tooltip(remote.Display(p.Repository()))
 			paths := p.OutsidePreview(8)
 			ui.Scroll(c).MaxHeight(80).Children(func() {
 				for _, path := range paths {
@@ -82,25 +82,25 @@ func (a *application) scmCommitView(c *ui.Context, f *fileWorkspace) {
 				}
 			})
 			if remaining := p.Outside() - len(paths); remaining > 0 {
-				ui.Text(c, fmt.Sprintf("… and %d more paths", remaining)).FontSize(10).TextColor(muted)
+				ui.Text(c, fmt.Sprintf(a.tr("… and %d more paths"), remaining)).FontSize(10).TextColor(muted)
 			}
 			ui.Row(c).Wrap().Gap(6).Children(func() {
-				ui.Button(c, "Review repository").Disabled(!allowed).OnClick(func() {
+				ui.Button(c, a.tr("Review repository")).Disabled(!allowed).OnClick(func() {
 					if owner := a.switchFolder(p.Repository(), true); owner != nil {
 						owner.openSCM()
 					}
 				})
-				ui.Button(c, "Confirm repository commit").Disabled(!allowed).OnClick(func() { a.applySourceCommit(f, *p) })
-				ui.Button(c, "Cancel commit").OnClick(func() { a.cancelCommandMacro(); g.commitPreview = nil; g.commitPush = false })
+				ui.Button(c, a.tr("Confirm repository commit")).Disabled(!allowed).OnClick(func() { a.applySourceCommit(f, *p) })
+				ui.Button(c, a.tr("Cancel commit")).OnClick(func() { a.cancelCommandMacro(); g.commitPreview = nil; g.commitPush = false })
 			})
 		}
 		if p := g.undoCommitPreview; p != nil {
 			subject, _, _ := strings.Cut(p.Message(), "\n")
-			ui.Text(c, "Undo latest commit: "+subject).FontSize(11).TextColor(amber).SingleLine().Tooltip(p.Message())
-			ui.Text(c, "Keep the index and working files.").FontSize(10).TextColor(muted)
+			ui.Text(c, a.tr("Undo latest commit: ")+subject).FontSize(11).TextColor(amber).SingleLine().Tooltip(p.Message())
+			ui.Text(c, a.tr("Keep the index and working files.")).FontSize(10).TextColor(muted)
 			ui.Row(c).Wrap().Gap(6).Children(func() {
-				ui.Button(c, "Confirm undo commit").Disabled(!allowed).OnClick(func() { a.applySourceUndoCommit(f, *p) })
-				ui.Button(c, "Cancel undo commit").OnClick(func() { a.cancelCommandMacro(); g.undoCommitPreview = nil })
+				ui.Button(c, a.tr("Confirm undo commit")).Disabled(!allowed).OnClick(func() { a.applySourceUndoCommit(f, *p) })
+				ui.Button(c, a.tr("Cancel undo commit")).OnClick(func() { a.cancelCommandMacro(); g.undoCommitPreview = nil })
 			})
 		}
 	})

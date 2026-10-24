@@ -232,13 +232,13 @@ func (a *application) sshStatus(c *ui.Context) {
 	}
 	v := a.watchSSH(host)
 	ui.Row(c).Wrap().Gap(8).Children(func() {
-		ui.Text(c, fmt.Sprintf("SSH · %s · %s", host, v.state)).TextColor(accent).Grow(1)
+		ui.Text(c, fmt.Sprintf(a.tr("SSH · %s · %s"), host, v.state)).TextColor(accent).Grow(1)
 		if v.err != "" {
 			ui.Text(c, v.err).TextColor(amber).SingleLine().Grow(1)
 		}
-		ui.Button(c, "Reconnect SSH").Disabled(a.busy || v.state == remote.Connecting).OnClick(func() { a.reconnectSSH(host) })
-		ui.Button(c, "Disconnect SSH").Disabled(a.busy || v.state == remote.Offline).OnClick(func() { a.disconnectSSH(host) })
-		ui.Button(c, fmt.Sprintf("Ports · %d", len(v.conn.Forwards()))).Menu(func(m *ui.Menu) { a.portsMenu(m, host) })
+		ui.Button(c, a.tr("Reconnect SSH")).Disabled(a.busy || v.state == remote.Connecting).OnClick(func() { a.reconnectSSH(host) })
+		ui.Button(c, a.tr("Disconnect SSH")).Disabled(a.busy || v.state == remote.Offline).OnClick(func() { a.disconnectSSH(host) })
+		ui.Button(c, fmt.Sprintf(a.tr("Ports · %d"), len(v.conn.Forwards()))).Menu(func(m *ui.Menu) { a.portsMenu(m, host) })
 	})
 }
 func (a *application) sshDialogView(c *ui.Context) {
@@ -246,12 +246,12 @@ func (a *application) sshDialogView(c *ui.Context) {
 		return
 	}
 	ui.Column(c.Key("ssh-connect")).Padding(14).Gap(8).Background(panel).Children(func() {
-		ui.Text(c, "REMOTE SSH · Linux / macOS host").Bold()
-		ui.Text(c, "Use a trusted SSH config alias or ssh://user@host:port/path. Keys and ssh-agent are managed by OpenSSH.").FontSize(11).TextColor(muted)
+		ui.Text(c, a.tr("REMOTE SSH · Linux / macOS host")).Bold()
+		ui.Text(c, a.tr("Use a trusted SSH config alias or ssh://user@host:port/path. Keys and ssh-agent are managed by OpenSSH.")).FontSize(11).TextColor(muted)
 		ui.Row(c).Gap(8).Children(func() {
-			a.textInput(c, &a.sshURL).Label("SSH URL").Grow(1).Disabled(a.busy)
-			ui.Button(c, "Connect SSH project").Disabled(a.busy).OnClick(a.connectProject)
-			ui.Button(c, "Cancel SSH").OnClick(func() {
+			a.textInput(c, &a.sshURL).Label(a.tr("SSH URL")).Grow(1).Disabled(a.busy)
+			ui.Button(c, a.tr("Connect SSH project")).Disabled(a.busy).OnClick(a.connectProject)
+			ui.Button(c, a.tr("Cancel SSH")).OnClick(func() {
 				if a.sshCancel != nil {
 					a.sshCancel()
 				}

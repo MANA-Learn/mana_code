@@ -106,7 +106,7 @@ func (a *application) markdownView(c *ui.Context, f *fileWorkspace, d *editor.Do
 			return
 		}
 		if m.preview == nil {
-			ui.Text(c, "Loading Markdown…").TextColor(muted)
+			ui.Text(c, a.tr("Loading Markdown…")).TextColor(muted)
 			return
 		}
 		m.preview.ViewStyled(c, func(path string) {

@@ -85,19 +85,19 @@ func (a *application) remoteTerminalLink(root, link string) bool {
 
 func (a *application) portsMenu(m *ui.Menu, host string) {
 	for _, f := range remote.For(host).Forwards() {
-		m.Submenu(fmt.Sprintf("%d → localhost:%d", f.Port, f.Local), func(m *ui.Menu) {
-			if m.Item("Open in Browser").Chosen() {
+		m.Submenu(fmt.Sprintf(a.tr("%d → localhost:%d"), f.Port, f.Local), func(m *ui.Menu) {
+			if m.Item(a.tr("Open in Browser")).Chosen() {
 				a.services.OpenURL(f.URL())
 			}
-			if m.Item("Copy Address").Chosen() {
+			if m.Item(a.tr("Copy Address")).Chosen() {
 				a.services.WriteClipboard(f.URL())
 			}
-			if m.Item("Stop Forwarding").Chosen() {
+			if m.Item(a.tr("Stop Forwarding")).Chosen() {
 				f.Close()
 			}
 		})
 	}
-	if m.Item("Forward a Port…").Chosen() {
+	if m.Item(a.tr("Forward a Port…")).Chosen() {
 		a.portPrompt = &portPrompt{host: host}
 	}
 }
@@ -127,11 +127,11 @@ func (a *application) portPromptView(c *ui.Context) {
 			a.portPrompt = nil
 		}
 		back.Children(func() {
-			ui.Column(c).Width(480).MaxWidthPercent(94).Padding(18).Gap(12).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Forward a Port").Children(func() {
-				ui.Text(c, "Forward a Port").FontSize(20).Bold()
-				ui.Text(c, "Remote host: "+p.host).TextColor(muted).SingleLine()
-				ui.Text(c, "Local access listens on 127.0.0.1. If that port is occupied, a free port is chosen.").FontSize(11).TextColor(muted)
-				in := a.textInput(c, &p.value).Label("Remote port").Placeholder("3000").AutoFocus()
+			ui.Column(c).Width(480).MaxWidthPercent(94).Padding(18).Gap(12).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label(a.tr("Forward a Port")).Children(func() {
+				ui.Text(c, a.tr("Forward a Port")).FontSize(20).Bold()
+				ui.Text(c, a.tr("Remote host: ")+p.host).TextColor(muted).SingleLine()
+				ui.Text(c, a.tr("Local access listens on 127.0.0.1. If that port is occupied, a free port is chosen.")).FontSize(11).TextColor(muted)
+				in := a.textInput(c, &p.value).Label(a.tr("Remote port")).Placeholder("3000").AutoFocus()
 				if in.Submitted() {
 					confirm()
 				}
@@ -139,8 +139,8 @@ func (a *application) portPromptView(c *ui.Context) {
 					ui.Text(c, p.err).TextColor(amber)
 				}
 				ui.Row(c).Gap(8).Children(func() {
-					ui.Button(c, "Forward port").OnClick(confirm)
-					ui.Button(c, "Cancel port forwarding").OnClick(func() { a.cancelCommandMacro(); a.portPrompt = nil })
+					ui.Button(c, a.tr("Forward port")).OnClick(confirm)
+					ui.Button(c, a.tr("Cancel port forwarding")).OnClick(func() { a.cancelCommandMacro(); a.portPrompt = nil })
 				})
 			})
 		})

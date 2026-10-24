@@ -13,11 +13,16 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/nativetest"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/localization"
 )
 
 // Read the real Win32 bar, rather than treating a Go menu model as evidence
 // that the native window received it. Used only by the isolated native smoke.
 func nativeSystemMenuInstalled(win *mygo.Window) bool {
+	return nativeSystemMenuLabels(win, []string{"File", "Edit", "Selection", "View", "Go", "Git"})
+}
+
+func nativeSystemMenuLabels(win *mygo.Window, expected []string) bool {
 	if win == nil {
 		return false
 	}
@@ -41,7 +46,7 @@ func nativeSystemMenuInstalled(win *mygo.Window) bool {
 			found[strings.ReplaceAll(syscall.UTF16ToString(label[:]), "&", "")] = true
 		}
 	}
-	for _, label := range []string{"File", "Edit", "Selection", "View", "Go", "Git"} {
+	for _, label := range expected {
 		if !found[label] {
 			return false
 		}
@@ -52,7 +57,11 @@ func nativeSystemMenuInstalled(win *mygo.Window) bool {
 // Probe the same native SC_KEYMENU path as Alt/F10, reading actual OS popup
 // labels through the pinned runtime's e2e hooks. This never accepts a Go menu
 // model as proof of an installed native menu. Run only in isolated smoke mode.
-func (a *application) smokeNativeChrome(done func(nativeChromeProof, error)) {
+func (a *application) smokeNativeChromeOne(done func(nativeChromeProof, error)) {
+	expected := []string{"File", "Edit", "Selection", "View", "Go", "Git"}
+	for i, label := range expected {
+		expected[i] = localization.Label(a.menuLocale(), label)
+	}
 	win := a.win
 	go func() {
 		var proof nativeChromeProof
@@ -61,7 +70,7 @@ func (a *application) smokeNativeChrome(done func(nativeChromeProof, error)) {
 				return
 			}
 			proof.buttons = nativetest.CaptionButtons(win.NativeHandle())
-			proof.menuBar = nativeSystemMenuInstalled(win)
+			proof.menuBar = nativeSystemMenuLabels(win, expected)
 		})
 		if !slices.Equal(proof.buttons, []string{"minimize", "maximize", "close"}) {
 			done(proof, fmt.Errorf("native caption buttons missing: %v", proof.buttons))
@@ -92,7 +101,7 @@ func (a *application) smokeNativeChrome(done func(nativeChromeProof, error)) {
 						groups[strings.ReplaceAll(strings.Split(label, "\t")[0], "&", "")] = true
 					}
 					all := true
-					for _, label := range []string{"File", "Edit", "Selection", "View", "Go", "Git"} {
+					for _, label := range expected {
 						all = all && groups[label]
 					}
 					found = found || all
@@ -189,4 +198,55 @@ func smokeNativeCaptionActions() error {
 		return err
 	}
 	return await("request guarded close", func() bool { return closeAsked })
+}
+
+// Each locale is observed through the actual OS menu. Only the isolated smoke
+// settings are changed; the original preference is restored before continuing.
+func (a *application) smokeNativeChrome(done func(nativeChromeProof, error)) {
+	original := a.settings.Language
+	go func() {
+		var proof nativeChromeProof
+		var checked []string
+		var failure error
+		defer func() {
+			mygo.RunOnMain(func() {
+				a.settings.Language = original
+				a.applyMenuLanguage()
+				if a.nativeFrame != nil {
+					a.nativeFrame.syncNativeMenu(a)
+				}
+			})
+			proof.languages = checked
+			done(proof, failure)
+		}()
+		for _, choice := range localization.Choices() {
+			type result struct {
+				proof nativeChromeProof
+				err   error
+			}
+			observed := make(chan result, 1)
+			mygo.RunOnMain(func() {
+				a.settings.Language = choice.Tag
+				a.applyMenuLanguage()
+				if a.nativeFrame != nil {
+					a.nativeFrame.syncNativeMenu(a)
+				}
+			})
+			// Let native menu updates queued by the SDK reach the OS before probing.
+			time.Sleep(100 * time.Millisecond)
+			mygo.RunOnMain(func() { a.smokeNativeChromeOne(func(p nativeChromeProof, e error) { observed <- result{p, e} }) })
+			select {
+			case r := <-observed:
+				proof = r.proof
+				if r.err != nil {
+					failure = fmt.Errorf("menu language %s: %w", choice.Tag, r.err)
+					return
+				}
+				checked = append(checked, choice.Tag)
+			case <-time.After(15 * time.Second):
+				failure = fmt.Errorf("menu language %s timed out", choice.Tag)
+				return
+			}
+		}
+	}()
 }

@@ -390,8 +390,8 @@ func (a *application) mixedTabStrip(c *ui.Context, f *fileWorkspace, col *fileCo
 			})
 		}
 	}
-	ui.Row(c.Key("column-tab-bar")).Label("Column tab bar").Height(columnTabStripHeight).AlignItems(ui.Center).ContextMenu(func(m *ui.Menu) { a.tabColumnMenu(m, f, col) }).Children(func() {
-		strip := ui.ScrollHorizontal(c.Key("tabs")).Grow(1).MinWidth(0).Height(columnTabStripHeight).Label("Editor tabs").ContextMenu(func(m *ui.Menu) { a.tabColumnMenu(m, f, col) })
+	ui.Row(c.Key("column-tab-bar")).Label(a.tr("Column tab bar")).Height(columnTabStripHeight).AlignItems(ui.Center).ContextMenu(func(m *ui.Menu) { a.tabColumnMenu(m, f, col) }).Children(func() {
+		strip := ui.ScrollHorizontal(c.Key("tabs")).Grow(1).MinWidth(0).Height(columnTabStripHeight).Label(a.tr("Editor tabs")).ContextMenu(func(m *ui.Menu) { a.tabColumnMenu(m, f, col) })
 		drop(strip, nil)
 		strip.Children(func() {
 			ui.Row(c).Gap(5).Children(func() {
@@ -474,7 +474,7 @@ func (a *application) mixedTabStrip(c *ui.Context, f *fileWorkspace, col *fileCo
 		if col.locked {
 			lock.Background(accent.Alpha(.15))
 		}
-		a.iconButton(c, iconColumns, "Split right").Disabled(a.busy || len(f.columns) >= 8).OnClick(func() {
+		a.iconButton(c, iconColumns, a.tr("Split right")).Disabled(a.busy || len(f.columns) >= 8).OnClick(func() {
 			a.post(func() {
 				if !f.closed && a.fileRoot() == f.root && slices.Contains(f.columns, col) {
 					a.activateColumn(f, col, true)

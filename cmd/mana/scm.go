@@ -334,37 +334,37 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 	a.followSCM(f)
 	a.tickLiveSCM(c, f)
 	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-		title := "SOURCE CONTROL"
+		title := a.tr("SOURCE CONTROL")
 		if g.status != nil {
 			branch := g.status.Branch
 			if branch == "" {
-				branch = "detached " + git.ShortHash(g.status.Head)
+				branch = a.tr("detached ") + git.ShortHash(g.status.Head)
 			}
 			if g.status.Head == "" {
-				branch += " · no commits yet"
+				branch += a.tr(" · no commits yet")
 			}
 			title += " · " + branch
 		}
-		ui.Text(c, title).Bold().Grow(1).MinWidth(180).SingleLine().Tooltip(title)
-		ui.Button(c, "Refresh source control").OnClick(a.refreshSCM)
-		ui.Button(c, "Branches").Disabled(a.busy || g.repo == nil).OnClick(a.openBranchPicker)
-		ui.Button(c, "Review comments").OnClick(a.openReviewComments)
-		ui.Button(c, "Fetch").Disabled(a.busy || g.repo == nil).OnClick(func() { a.gitNetwork("Fetch") })
-		ui.Button(c, "Pull").Disabled(!a.repositoryWriteAllowed(f, g.repo)).OnClick(func() { a.gitNetwork("Pull") })
-		ui.Button(c, "Push").Disabled(a.busy || g.repo == nil || g.status == nil || g.status.Branch == "").OnClick(func() { a.gitNetwork("Push") })
-		ui.Button(c, "Back to files").OnClick(func() { a.scmVisible = false; a.showFiles = true })
+		ui.Text(c, a.tr(title)).Bold().Grow(1).MinWidth(180).SingleLine().Tooltip(title)
+		ui.Button(c, a.tr("Refresh source control")).OnClick(a.refreshSCM)
+		ui.Button(c, a.tr("Branches")).Disabled(a.busy || g.repo == nil).OnClick(a.openBranchPicker)
+		ui.Button(c, a.tr("Review comments")).OnClick(a.openReviewComments)
+		ui.Button(c, a.tr("Fetch")).Disabled(a.busy || g.repo == nil).OnClick(func() { a.gitNetwork("Fetch") })
+		ui.Button(c, a.tr("Pull")).Disabled(!a.repositoryWriteAllowed(f, g.repo)).OnClick(func() { a.gitNetwork("Pull") })
+		ui.Button(c, a.tr("Push")).Disabled(a.busy || g.repo == nil || g.status == nil || g.status.Branch == "").OnClick(func() { a.gitNetwork("Push") })
+		ui.Button(c, a.tr("Back to files")).OnClick(func() { a.scmVisible = false; a.showFiles = true })
 		if a.selected != nil {
-			ui.Button(c, "Back to session").OnClick(func() { a.scmVisible = false })
+			ui.Button(c, a.tr("Back to session")).OnClick(func() { a.scmVisible = false })
 		}
 	})
 	ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Button(c, "Review all changes").Disabled(g.repo == nil).OnClick(func() { a.showSCMChanges(f, nil) })
-		ui.Button(c, "Stage all SCM").Disabled(!a.sourceIndexAllowed(f) || !g.batchAvailable(false)).OnClick(func() { a.runSourceIndex(f, false, true, false) })
-		ui.Button(c, "Unstage all SCM").Disabled(!a.sourceIndexAllowed(f) || !g.batchAvailable(true)).OnClick(func() { a.runSourceIndex(f, true, true, false) })
-		ui.Button(c, "Undo SCM index").Disabled(!a.sourceIndexAllowed(f) || !g.hasIndexUndo).OnClick(func() { a.runSourceIndex(f, false, false, true) })
-		ui.Button(c, "Undo SCM file revert").Disabled(!a.sourceIndexAllowed(f) || !g.hasDiscardUndo).OnClick(func() { a.applySourceDiscard(f, nil, true) })
-		ui.Checkbox(c, &g.all, "All branches").OnClick(func() { g.stale = true })
-		ui.Button(c, "View as tree").Selected(g.tree).OnClick(func() {
+		ui.Button(c, a.tr("Review all changes")).Disabled(g.repo == nil).OnClick(func() { a.showSCMChanges(f, nil) })
+		ui.Button(c, a.tr("Stage all SCM")).Disabled(!a.sourceIndexAllowed(f) || !g.batchAvailable(false)).OnClick(func() { a.runSourceIndex(f, false, true, false) })
+		ui.Button(c, a.tr("Unstage all SCM")).Disabled(!a.sourceIndexAllowed(f) || !g.batchAvailable(true)).OnClick(func() { a.runSourceIndex(f, true, true, false) })
+		ui.Button(c, a.tr("Undo SCM index")).Disabled(!a.sourceIndexAllowed(f) || !g.hasIndexUndo).OnClick(func() { a.runSourceIndex(f, false, false, true) })
+		ui.Button(c, a.tr("Undo SCM file revert")).Disabled(!a.sourceIndexAllowed(f) || !g.hasDiscardUndo).OnClick(func() { a.applySourceDiscard(f, nil, true) })
+		ui.Checkbox(c, &g.all, a.tr("All branches")).OnClick(func() { g.stale = true })
+		ui.Button(c, a.tr("View as tree")).Selected(g.tree).OnClick(func() {
 			a.changePreference(func(p *settings.Prefs) { p.ScmTree = !p.ScmTree })
 		})
 	})
@@ -374,30 +374,30 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 	}
 	ui.Text(c, location).SingleLine().FontSize(11).TextColor(muted).Tooltip(location)
 	if g.err != "" {
-		ui.Text(c, "Source control: "+g.err).TextColor(amber).SingleLine()
+		ui.Text(c, a.tr("Source control: ")+g.err).TextColor(amber).SingleLine()
 	}
 	if g.repo == nil && !g.running {
-		ui.Text(c, "No Git repository found. Files, search and previews remain available.").TextColor(muted)
+		ui.Text(c, a.tr("No Git repository found. Files, search and previews remain available.")).TextColor(muted)
 		return
 	}
 	ui.Row(c).Grow(1).MinHeight(0).Gap(10).AlignItems(ui.Stretch).Children(func() {
 		ui.Column(c).Width(260).Background(panel).Children(func() {
 			a.scmCommitView(c, f)
 			if g.running {
-				ui.Text(c, "Refreshing…").FontSize(11).TextColor(muted).Padding(6)
+				ui.Text(c, a.tr("Refreshing…")).FontSize(11).TextColor(muted).Padding(6)
 			}
 			g.list.Selected = &g.selected
 			rows := g.visibleRows()
 			list := ui.List(c.Key("scm-entries"), &g.list, len(rows), func(i int) {
 				row := rows[i]
 				if row.header {
-					b := ui.ButtonBase(c.Key(row.key)).FillWidth().Height(28).Padding(4, 7).Justify(ui.Start).Background(panel).Label("Toggle SCM " + groupNames[row.group])
+					b := ui.ButtonBase(c.Key(row.key)).FillWidth().Height(28).Padding(4, 7).Justify(ui.Start).Background(panel).Label(a.tr("Toggle SCM ") + a.tr(groupNames[row.group]))
 					b.Children(func() {
 						arrow := "▾ "
 						if g.collapsed[row.group] {
 							arrow = "▸ "
 						}
-						ui.Text(c, arrow+row.label).FontSize(11).Bold().TextColor(muted)
+						ui.Text(c, arrow+a.tr(row.label)).FontSize(11).Bold().TextColor(muted)
 					})
 					if b.Clicked() {
 						a.post(func() { a.toggleSCMGroup(f, row.group) })
@@ -406,12 +406,12 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 				}
 				label := row.label
 				if row.commit != nil {
-					label = "Commit " + row.commit.Short() + ": " + row.label
+					label = a.tr("Commit ") + row.commit.Short() + ": " + row.label
 				} else if !row.more {
-					label = groupNames[row.group] + ": " + row.label
+					label = a.tr(groupNames[row.group]) + ": " + row.label
 				}
 				if row.dir != "" {
-					label = "Toggle SCM folder " + groupNames[row.group] + ": " + row.dir
+					label = a.tr("Toggle SCM folder ") + a.tr(groupNames[row.group]) + ": " + row.dir
 				}
 				button := ui.ButtonBase(c.Key(row.key)).Label(label).FillWidth().Height(34).Padding(4, float32(7+row.depth*14)).Gap(6).Justify(ui.Start)
 				// Mayoi scm.go scmFile permits dragging existing files,
@@ -500,7 +500,7 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 							a.post(func() { a.runSCMRowIndex(f, row) })
 						}
 						if row.group != groupStaged && row.group != groupMerge && !row.entry.Submodule() {
-							discard := ui.ButtonBase(c.Key("row-discard")).Label("Discard Changes…").Tooltip("Discard Changes…").Size(24, 24).Disabled(!a.sourceIndexAllowed(f))
+							discard := ui.ButtonBase(c.Key("row-discard")).Label(a.tr("Discard Changes…")).Tooltip(a.tr("Discard Changes…")).Size(24, 24).Disabled(!a.sourceIndexAllowed(f))
 							discard.Children(func() { ui.Text(c, "↶").TextColor(a.pal.Text) })
 							if discard.Clicked() {
 								a.post(func() { a.prepareSCMDiscardRows(f, row) })
@@ -511,7 +511,7 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 						ui.Text(c, row.refs).SingleLine().FontSize(10).TextColor(amber).MaxWidth(100)
 					}
 				})
-			}).Grow(1).MinHeight(0).Focusable().Label("SCM entries")
+			}).Grow(1).MinHeight(0).Focusable().Label(a.tr("SCM entries"))
 			a.takeKeys(list, placeSCM)
 			g.scmSelectionKeys(list, rows)
 			if list.Submitted() && g.selected >= 0 && g.selected < len(rows) {
@@ -521,24 +521,24 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 				a.toggleSelectedSCMStage(f)
 			}
 		})
-		reviewPane := ui.Column(c).Grow(1).MinWidth(0).Gap(6).Label("Drop SCM file to open in editor")
+		reviewPane := ui.Column(c).Grow(1).MinWidth(0).Gap(6).Label(a.tr("Drop SCM file to open in editor"))
 		a.takeWorkspaceFileDrop(reviewPane, f, nil, 0, 0, false)
 		reviewPane.Children(func() {
 			a.scmDiscardPreviewView(c, f)
 			if g.editor {
 				ui.Row(c).Wrap().Gap(8).Children(func() {
 					a.scmFileButtons(c, f)
-					ui.Button(c, "Keep diff in editor").Disabled(a.activeDiffTab() == nil).OnClick(a.keepSCMDiffTab)
+					ui.Button(c, a.tr("Keep diff in editor")).Disabled(a.activeDiffTab() == nil).OnClick(a.keepSCMDiffTab)
 				})
 				a.fileColumnsView(c, f)
 				return
 			}
 			if g.review == nil {
-				ui.Text(c, "Choose a file or commit to review changes.").TextColor(muted)
+				ui.Text(c, a.tr("Choose a file or commit to review changes.")).TextColor(muted)
 				return
 			}
 			if g.reviewRunning && g.review.reviewModel == nil {
-				ui.Text(c, "Reading selected versions…").TextColor(muted)
+				ui.Text(c, a.tr("Reading selected versions…")).TextColor(muted)
 				return
 			}
 			ui.Row(c).Wrap().Gap(8).Children(func() {
@@ -548,17 +548,17 @@ func (a *application) scmBody(c *ui.Context, f *fileWorkspace) {
 					if unstage {
 						label = "Unstage SCM file"
 					}
-					ui.Button(c, label).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.runSourceIndex(f, unstage, false, false) })
+					ui.Button(c, a.tr(label)).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.runSourceIndex(f, unstage, false, false) })
 					if !unstage && !g.choice.entry.Untracked() && !g.choice.entry.Submodule() {
-						ui.Button(c, "Revert SCM file").Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.prepareSourceDiscard(f) })
+						ui.Button(c, a.tr("Revert SCM file")).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.prepareSourceDiscard(f) })
 					}
 				}
-				ui.Button(c, "Keep diff in editor").OnClick(a.keepSCMDiffTab)
-				ui.Button(c, "SCM inline diff").OnClick(func() { setReviewLayout(g.review, "inline") })
-				ui.Button(c, "SCM side by side").OnClick(func() { setReviewLayout(g.review, "split") })
-				ui.Button(c, "SCM auto layout").OnClick(func() { setReviewLayout(g.review, "") })
+				ui.Button(c, a.tr("Keep diff in editor")).OnClick(a.keepSCMDiffTab)
+				ui.Button(c, a.tr("SCM inline diff")).OnClick(func() { setReviewLayout(g.review, "inline") })
+				ui.Button(c, a.tr("SCM side by side")).OnClick(func() { setReviewLayout(g.review, "split") })
+				ui.Button(c, a.tr("SCM auto layout")).OnClick(func() { setReviewLayout(g.review, "") })
 				if g.reviewRunning {
-					ui.Text(c, "Reading versions…").FontSize(11).TextColor(muted)
+					ui.Text(c, a.tr("Reading versions…")).FontSize(11).TextColor(muted)
 				}
 			})
 			a.splitDiffView(c, g.review)
@@ -584,9 +584,9 @@ func (a *application) scmFileButtons(c *ui.Context, f *fileWorkspace) {
 	if unstage {
 		label = "Unstage SCM file"
 	}
-	ui.Button(c, label).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.runSourceIndex(f, unstage, false, false) })
+	ui.Button(c, a.tr(label)).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.runSourceIndex(f, unstage, false, false) })
 	if !unstage && !g.choice.entry.Untracked() && !g.choice.entry.Submodule() {
-		ui.Button(c, "Revert SCM file").Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.prepareSourceDiscard(f) })
+		ui.Button(c, a.tr("Revert SCM file")).Disabled(!a.sourceIndexAllowed(f)).OnClick(func() { a.prepareSourceDiscard(f) })
 	}
 }
 

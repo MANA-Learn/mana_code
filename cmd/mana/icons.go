@@ -38,6 +38,7 @@ var (
 )
 
 func (a *application) iconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
+	label = a.tr(label)
 	p := a.pal
 	b := ui.ButtonBase(c).Size(26, 24).Radius(5).Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
 	col := p.Muted

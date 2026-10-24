@@ -11,10 +11,10 @@ import (
 )
 
 func (a *application) terminalPanelHeader(c *ui.Context, f *fileWorkspace, owner, selected *sessionView) {
-	ui.Row(c.Key("terminal-panel-header")).Label("Terminal panel header").MinHeight(32).MinWidth(0).
+	ui.Row(c.Key("terminal-panel-header")).Label(a.tr("Terminal panel header")).MinHeight(32).MinWidth(0).
 		Wrap().Padding(2, 6).Gap(4).AlignItems(ui.Center).Background(a.pal.Chrome).Children(func() {
-		ui.Text(c, "TERMINAL").FontSize(10).Bold().TextColor(muted).SingleLine()
-		ui.ScrollHorizontal(c.Key("panel-terminals")).Label("Terminal panel tabs").Grow(1).MinWidth(64).Height(28).Children(func() {
+		ui.Text(c, a.tr("TERMINAL")).FontSize(10).Bold().TextColor(muted).SingleLine()
+		ui.ScrollHorizontal(c.Key("panel-terminals")).Label(a.tr("Terminal panel tabs")).Grow(1).MinWidth(64).Height(28).Children(func() {
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Children(func() {
 				selectTerm := func(v *sessionView) {
 					label := v.data.Name
@@ -44,17 +44,17 @@ func (a *application) terminalPanelHeader(c *ui.Context, f *fileWorkspace, owner
 			})
 		})
 		a.terminalAttentionAction(c, selected)
-		a.iconButton(c, iconPlus, "New terminal").Disabled(a.busy).OnClick(a.newShell)
-		a.iconButton(c, iconToEditor, "Move to editor area").Disabled(a.busy).OnClick(a.moveTerminalEditor)
-		a.iconButton(c, iconColumns, "Move to locked right").Disabled(a.busy).OnClick(a.moveTerminalToLockedRight)
+		a.iconButton(c, iconPlus, a.tr("New terminal")).Disabled(a.busy).OnClick(a.newShell)
+		a.iconButton(c, iconToEditor, a.tr("Move to editor area")).Disabled(a.busy).OnClick(a.moveTerminalEditor)
+		a.iconButton(c, iconColumns, a.tr("Move to locked right")).Disabled(a.busy).OnClick(a.moveTerminalToLockedRight)
 		if selected.standalone {
-			a.iconButton(c, iconTrash, "Close shell").OnClick(func() { a.closeShell(selected) })
+			a.iconButton(c, iconTrash, a.tr("Close shell")).OnClick(func() { a.closeShell(selected) })
 		}
 		icon, label := iconMaximize, "Maximize terminal"
 		if a.tabTerminal {
 			icon, label = iconMinimize, "Restore terminal panel"
 		}
 		a.iconButton(c, icon, label).OnClick(a.moveTerminalPanel)
-		a.iconButton(c, iconX, "Hide terminal panel").OnClick(a.toggleTerminalPanel)
+		a.iconButton(c, iconX, a.tr("Hide terminal panel")).OnClick(a.toggleTerminalPanel)
 	})
 }

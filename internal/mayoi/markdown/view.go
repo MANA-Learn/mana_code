@@ -5,6 +5,7 @@
 package markdown
 
 import (
+ "mana/internal/localization"
 	"github.com/egoist/mygo/ui"
 	east "github.com/yuin/goldmark/extension/ast"
 	"mana/internal/mayoi/vfs"
@@ -89,6 +90,8 @@ func (a *renderer) markdownText(c *ui.Context, runs []markdownInline, size float
 }
 
 func (a *renderer) markdownLink(c *ui.Context, dest, root, path string, image bool) ui.Element {
+ manaLocale := c.Locale()
+
 	u, err := url.Parse(dest)
 	remote := err == nil && (u.Scheme == "http" || u.Scheme == "https")
 	local := ""
@@ -109,7 +112,7 @@ func (a *renderer) markdownLink(c *ui.Context, dest, root, path string, image bo
 	} else {
 		e = ui.Link(c, "", "")
 	}
-	e = e.Label("Open link " + dest)
+	e = e.Label(localization.Label(manaLocale, "Open link ") + dest)
 	if remote {
 		return e.OnClick(func() { c.OpenURL(dest) })
 	}
@@ -130,6 +133,8 @@ func (a *renderer) markdownImage(c *ui.Context, r markdownInline, width float32,
 }
 
 func (a *renderer) markdownView(c *ui.Context, m *Preview, name string) {
+ manaLocale := c.Locale()
+
 
 	p := a.pal
 	size := a.settings.FontSize
@@ -143,7 +148,7 @@ func (a *renderer) markdownView(c *ui.Context, m *Preview, name string) {
 		m.measure, _ = ui.ShapeText(strings.Repeat("0", 80), font, 0).Size()
 	}
 	width := m.measure
-	ui.List(c.Key("markdown"), &m.list, len(m.blocks)).TrackScroll(&m.scroll).Fill().Background(p.editor).Label("Preview "+name).Padding(8, 16).Rows(func(row ui.ListRow) {
+	ui.List(c.Key("markdown"), &m.list, len(m.blocks)).TrackScroll(&m.scroll).Fill().Background(p.editor).Label(localization.Label(manaLocale, "Preview ")+name).Padding(8, 16).Rows(func(row ui.ListRow) {
 		c := row.Context
 		b := m.blocks[row.Index]
 		top, bottom := a.markdownSpacing(b)

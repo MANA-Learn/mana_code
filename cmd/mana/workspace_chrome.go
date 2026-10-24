@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/egoist/mygo/ui"
+	"mana/internal/localization"
 )
 
 func (a *application) sessionsVisible() bool {
@@ -42,7 +43,7 @@ func (a *application) workspaceHeader(c *ui.Context) {
 	if compact {
 		left, right = 70, 100
 	}
-	ui.Row(c.Key("workspace-header")).Label("Workspace header").Height(max(bar.Height, 38)).
+	ui.Row(c.Key("workspace-header")).Label(a.tr("Workspace header")).Height(max(bar.Height, 38)).
 		Padding(0, bar.Right+8, 0, bar.Left+8).Gap(6).AlignItems(ui.Center).DragWindow().Children(func() {
 		ui.Row(c).Basis(0).Grow(1).MinWidth(left).Gap(6).AlignItems(ui.Center).Children(func() {
 			menuLabel := "MANA"
@@ -52,12 +53,12 @@ func (a *application) workspaceHeader(c *ui.Context) {
 			menu := ui.MenuButton(c, menuLabel, func(m *ui.Menu) {
 				for _, id := range []string{"file.new", "file.open", "file.openFolder", "file.openFolderWindow", "file.openRecent", "session.source", "session.loose", "view.sessions", "file.reveal", "remote.connect", "remote.openFolder", "remote.connectURL", "file.settings", "file.keybindings", "go.commands", "session.demo"} {
 					for _, cmd := range a.commands() {
-						if cmd.id == id && m.Item(cmd.label).Disabled(cmd.available != nil && !cmd.available()).Chosen() {
+						if cmd.id == id && m.Item(localization.Command(a.menuLocale(), cmd.id, cmd.label)).Disabled(cmd.available != nil && !cmd.available()).Chosen() {
 							a.post(func() { a.runCommand(cmd.id) })
 						}
 					}
 				}
-			}).Label("Application menu").Height(26).FontSize(11)
+			}).Label(a.tr("Application menu")).Height(26).FontSize(11)
 			if compact {
 				menu.Width(36).Padding(0, 4)
 			}
@@ -73,7 +74,7 @@ func (a *application) workspaceHeader(c *ui.Context) {
 				a.iconButton(c, icon, label).OnClick(a.toggleFileSidebar)
 			}
 			if !compact {
-				ui.Button(c, "Sessions").Height(26).FontSize(11).Tooltip("Show or hide sessions · agent selection and launch").OnClick(a.toggleSessions)
+				ui.Button(c, a.tr("Sessions")).Height(26).FontSize(11).Tooltip(a.tr("Show or hide sessions · agent selection and launch")).OnClick(a.toggleSessions)
 			}
 		})
 		ui.Row(c).Width(420).MaxWidthPercent(60).MinWidth(90).Shrink(1).Children(func() { a.commandCenter(c) })
@@ -84,12 +85,12 @@ func (a *application) workspaceHeader(c *ui.Context) {
 					owner.eachTerminal(func(s *sessionView) { count += s.attention })
 				}
 			})
-			next := ui.Button(c, "Next attention").Height(26).Padding(0, 6).FontSize(11).OnClick(a.nextAttention)
+			next := ui.Button(c, a.tr("Next attention")).Height(26).Padding(0, 6).FontSize(11).OnClick(a.nextAttention)
 			if count > 0 {
-				next.TextColor(amber).Tooltip(fmt.Sprintf("%d pending notifications · jump to original terminal", count))
+				next.TextColor(amber).Tooltip(fmt.Sprintf(a.tr("%d pending notifications · jump to original terminal"), count))
 			}
 			if !compact {
-				ui.Button(c, "Settings").Height(26).FontSize(11).OnClick(a.openSettings)
+				ui.Button(c, a.tr("Settings")).Height(26).FontSize(11).OnClick(a.openSettings)
 			}
 		})
 	})
@@ -97,7 +98,7 @@ func (a *application) workspaceHeader(c *ui.Context) {
 
 func (a *application) commandCenter(c *ui.Context) {
 	p := a.pal
-	b := ui.ButtonBase(c.Key("command-center")).Label("Quick open").Tooltip("Quick Open · Ctrl/⌘ P").Height(26).
+	b := ui.ButtonBase(c.Key("command-center")).Label(a.tr("Quick open")).Tooltip(a.tr("Quick Open · Ctrl/⌘ P")).Height(26).
 		Grow(1).MinWidth(90).MaxWidth(420).Padding(0, 10).Gap(8).Radius(6).
 		AlignItems(ui.Center).Justify(ui.Center).Border(1, p.Border).Background(p.Panel)
 	if b.Hovered() || b.Pressed() {

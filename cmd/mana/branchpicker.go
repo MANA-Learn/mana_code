@@ -188,8 +188,8 @@ func (a *application) branchPickerView(c *ui.Context) {
 			b.open = false
 		}
 		back.Children(func() {
-			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Branch Picker").Children(func() {
-				in := a.textInput(c, &b.query).Label("Switch Branch").Placeholder("Find a branch, or type a name to create").AutoFocus()
+			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label(a.tr("Branch Picker")).Children(func() {
+				in := a.textInput(c, &b.query).Label(a.tr("Switch Branch")).Placeholder(a.tr("Find a branch, or type a name to create")).AutoFocus()
 				if in.Changed() {
 					b.sel = 0
 				}
@@ -203,16 +203,16 @@ func (a *application) branchPickerView(c *ui.Context) {
 					choose(b.sel)
 				}
 				if b.repo != nil {
-					ui.Text(c, "Entire repository: "+remote.Display(b.repo.Root)).FontSize(11).SingleLine().Tooltip(remote.Display(b.repo.Root))
+					ui.Text(c, a.tr("Entire repository: ")+remote.Display(b.repo.Root)).FontSize(11).SingleLine().Tooltip(remote.Display(b.repo.Root))
 					if a.managedRepository(b.repo.Root) {
-						ui.Text(c, "Agent sessions stay detached. Switch branches in the source folder.").FontSize(11).TextColor(amber)
+						ui.Text(c, a.tr("Agent sessions stay detached. Switch branches in the source folder.")).FontSize(11).TextColor(amber)
 					}
 				}
 				if b.err != "" {
 					ui.Text(c, b.err).FontSize(11).TextColor(amber)
 				}
 				if b.loading {
-					ui.Text(c, "Reading branches…").TextColor(muted)
+					ui.Text(c, a.tr("Reading branches…")).TextColor(muted)
 				}
 				ui.Scroll(c).MaxHeight(380).Children(func() {
 					ui.Column(c).Gap(2).Children(func() {
@@ -243,7 +243,7 @@ func (a *application) branchPickerView(c *ui.Context) {
 						}
 					})
 				})
-				ui.Button(c, "Close branches").OnClick(func() { a.cancelCommandMacro(); b.open = false })
+				ui.Button(c, a.tr("Close branches")).OnClick(func() { a.cancelCommandMacro(); b.open = false })
 			})
 		})
 	})

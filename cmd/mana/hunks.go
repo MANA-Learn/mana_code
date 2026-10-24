@@ -34,7 +34,7 @@ func (a *application) fileActions(c *ui.Context, s *sessionView, f review.File) 
 		actions = []string{"Unstage"}
 	}
 	for _, action := range actions {
-		ui.Button(c, action+" file").Disabled(!a.hunkAllowed(s)).OnClick(func() {
+		ui.Button(c, a.tr(action+" file")).Disabled(!a.hunkAllowed(s)).OnClick(func() {
 			a.startHunk(s, workspace.HunkRequest{SessionID: s.data.ID, View: s.reviewMode, Path: f.Path, Action: action, Whole: true})
 		})
 	}
@@ -68,9 +68,9 @@ func (a *application) hunkActions(c *ui.Context, s *sessionView, f review.File, 
 		actions = []string{"Unstage"}
 	}
 	ui.Row(c).Height(27).Gap(6).Background(panel).Children(func() {
-		ui.Text(c, fmt.Sprintf("Hunk %d · %s", h+1, f.Path)).FontSize(10).TextColor(muted).Grow(1)
+		ui.Text(c, fmt.Sprintf(a.tr("Hunk %d · %s"), h+1, f.Path)).FontSize(10).TextColor(muted).Grow(1)
 		for _, action := range actions {
-			ui.Button(c, action+" hunk").Disabled(!a.hunkAllowed(s)).OnClick(func() {
+			ui.Button(c, a.tr(action+" hunk")).Disabled(!a.hunkAllowed(s)).OnClick(func() {
 				r := workspace.HunkRequest{SessionID: s.data.ID, View: s.reviewMode, Path: f.Path, Action: action, Old: f.Old, New: f.New, Hunk: f.Hunks[h]}
 				a.startHunk(s, r)
 			})

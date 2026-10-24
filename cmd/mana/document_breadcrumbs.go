@@ -12,7 +12,7 @@ import (
 )
 
 func (a *application) documentBreadcrumbs(c *ui.Context, f *fileWorkspace, col *fileColumn, d *editor.Document, path string) {
-	ui.Row(c.Key("document-breadcrumbs")).Label("Document breadcrumbs").Grow(1).MinWidth(0).Clip().Gap(4).AlignItems(ui.Center).Children(func() {
+	ui.Row(c.Key("document-breadcrumbs")).Label(a.tr("Document breadcrumbs")).Grow(1).MinWidth(0).Clip().Gap(4).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, path).SingleLine().Shrink(1).MinWidth(24).FontSize(11).Tooltip(path)
 		if preview := f.previews[d]; preview != nil && preview.enabled {
 			return
@@ -22,7 +22,7 @@ func (a *application) documentBreadcrumbs(c *ui.Context, f *fileWorkspace, col *
 		}
 		for i, crumb := range d.ScopeBreadcrumbs() {
 			ui.Icon(c, iconChevronRight).FontSize(11).TextColor(a.pal.Faint).Shrink(0)
-			b := ui.ButtonBase(c.Key(fmt.Sprintf("scope:%d", i))).Height(20).Padding(0, 5).Radius(4).AlignItems(ui.Center).Shrink(1).MinWidth(0).Label("Go to " + crumb.Label).Tooltip("Go to " + crumb.Label)
+			b := ui.ButtonBase(c.Key(fmt.Sprintf("scope:%d", i))).Height(20).Padding(0, 5).Radius(4).AlignItems(ui.Center).Shrink(1).MinWidth(0).Label(a.tr("Go to ") + crumb.Label).Tooltip(a.tr("Go to ") + crumb.Label)
 			if b.Hovered() {
 				b.Background(a.pal.Hover)
 			}

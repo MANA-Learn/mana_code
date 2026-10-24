@@ -81,10 +81,10 @@ func (a *application) fileSidebarView(c *ui.Context, f *fileWorkspace) {
 	if p.SidebarClosed {
 		return
 	}
-	ui.Column(c).Width(p.SidebarWidth).MinWidth(160).MaxWidthPercent(55).MinHeight(0).Shrink(0).Clip().Label("Files sidebar").Children(func() {
+	ui.Column(c).Width(p.SidebarWidth).MinWidth(160).MaxWidthPercent(55).MinHeight(0).Shrink(0).Clip().Label(a.tr("Files sidebar")).Children(func() {
 		a.fileSidebarHeader(c, f)
 		a.fileSidebarContents(c, f)
-		h := ui.Box(c).Absolute().Top(0).Bottom(0).Width(5).Cursor(ui.CursorResizeEW).Focusable().Label("Resize files sidebar")
+		h := ui.Box(c).Absolute().Top(0).Bottom(0).Width(5).Cursor(ui.CursorResizeEW).Focusable().Label(a.tr("Resize files sidebar"))
 		if a.settings.SidebarRight {
 			h.Left(0)
 		} else {

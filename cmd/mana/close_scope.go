@@ -335,22 +335,22 @@ func (a *application) closeScopeView(c *ui.Context) {
 		if p.owner {
 			kind = "project group"
 		}
-		ui.Text(c, fmt.Sprintf("Close %s: %s", kind, path)).Bold().SingleLine()
-		ui.Text(c, fmt.Sprintf("%d unsaved files · %d running terminals will stop. Worktrees and checkpoints stay on disk.", len(a.scopeDirty(p)), a.scopeRunning(p))).TextColor(amber)
+		ui.Text(c, fmt.Sprintf(a.tr("Close %s: %s"), a.tr(kind), path)).Bold().SingleLine()
+		ui.Text(c, fmt.Sprintf(a.tr("%d unsaved files · %d running terminals will stop. Worktrees and checkpoints stay on disk."), len(a.scopeDirty(p)), a.scopeRunning(p))).TextColor(amber)
 		if p.owner {
-			ui.Text(c, "This includes this project's aliases and Loose files.").FontSize(11).TextColor(muted)
+			ui.Text(c, a.tr("This includes this project's aliases and Loose files.")).FontSize(11).TextColor(muted)
 		}
 		if p.message != "" {
 			ui.Text(c, p.message).TextColor(amber)
 		}
 		if p.saving {
-			ui.Text(c, "Saving files…").TextColor(muted)
+			ui.Text(c, a.tr("Saving files…")).TextColor(muted)
 		}
 		ui.Row(c).Wrap().Gap(8).Children(func() {
-			ui.Button(c, "Keep open").OnClick(a.cancelScopeClose)
+			ui.Button(c, a.tr("Keep open")).OnClick(a.cancelScopeClose)
 			blocked := p.saving || a.busy || a.scopeSaving(p)
-			ui.Button(c, "Save and close").Disabled(blocked).OnClick(func() { a.saveScopeAndClose(p) })
-			ui.Button(c, "Discard and close").Disabled(blocked).OnClick(func() { a.finishScopeClose(p, true) })
+			ui.Button(c, a.tr("Save and close")).Disabled(blocked).OnClick(func() { a.saveScopeAndClose(p) })
+			ui.Button(c, a.tr("Discard and close")).Disabled(blocked).OnClick(func() { a.finishScopeClose(p, true) })
 		})
 	})
 }

@@ -190,7 +190,7 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 		folder = filepath.Base(f.root)
 	}
 	branch, branchLabel := a.statusBranch(f)
-	platform := "LOCAL · " + runtime.GOOS
+	platform := a.tr("LOCAL") + " · " + runtime.GOOS
 	if f != nil && remote.Is(f.root) {
 		platform = "SSH · " + remote.HostOf(f.root)
 	}
@@ -202,24 +202,31 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 	// Activity controls have their own wrapping row only while active. A long
 	// transfer name or waiting macro cannot displace the caret/zoom/cell count.
 	if a.keys != nil && (a.keys.chain != nil || len(a.keys.chord) > 0) || len(a.terminalTransfers) > 0 {
-		ui.Row(c.Key("status-activity")).Label("Status activity").Wrap().MinHeight(24).Padding(0, 6).Gap(4).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("status-activity")).Label(a.tr("Status activity")).Wrap().MinHeight(24).Padding(0, 6).Gap(4).AlignItems(ui.Center).Children(func() {
 			a.commandMacroView(c)
 			if a.keys != nil && len(a.keys.chord) > 0 {
-				ui.Text(c, "Waiting for next shortcut key…").FontSize(11).SingleLine().MinWidth(0).MaxWidthPercent(100).Tooltip("Waiting for next shortcut key…")
+				ui.Text(c, a.tr("Waiting for next shortcut key…")).FontSize(11).SingleLine().MinWidth(0).MaxWidthPercent(100).Tooltip(a.tr("Waiting for next shortcut key…"))
 			}
 			a.terminalTransferView(c)
 		})
 	}
-	bar := ui.Row(c.Key("workspace-status")).Label("Status bar").MinHeight(24).Padding(0, 6).Gap(2).Background(panel).AlignItems(ui.Center)
+	bar := ui.Row(c.Key("workspace-status")).Label(a.tr("Status bar")).MinHeight(24).Padding(0, 6).Gap(2).Background(panel).AlignItems(ui.Center)
 	if actual := bar.Bounds().W; actual > 0 {
 		width = actual
 	}
 	if a.status != "" {
 		reserved = min(120, width/4)
 	}
-	visible := statusFit(c, width, reserved, info, vim, folder, branchLabel, platform, extra)
+	fitInfo := info
+	if info != nil {
+		copy := *info
+		copy.Indentation = a.indentTranslation.resolve(a.menuLocale(), info.Indentation)
+		fitInfo = &copy
+	}
+	visible := statusFit(c, width, reserved, fitInfo, vim, folder, branchLabel, platform, extra)
 	bar.Children(func() {
 		item := func(key, label, tip string, fn func()) {
+			tip = a.tr(tip)
 			if fn == nil {
 				t := ui.Text(c.Key("status:"+key), label).FontSize(11).TextColor(muted).SingleLine().Padding(0, 6).Shrink(0)
 				if tip != "" {
@@ -230,6 +237,7 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 			ui.Button(c.Key("status:"+key), label).Label(tip).Tooltip(tip).Height(18).FontSize(11).Padding(0, 6).Shrink(0).OnClick(fn)
 		}
 		menu := func(key, label, tip string, disabled bool, build func(*ui.Menu)) {
+			tip = a.tr(tip)
 			b := ui.ButtonBase(c.Key("status:"+key)).Label(tip).Tooltip(tip).Height(18).Padding(0, 6).Shrink(0).Disabled(disabled)
 			b.Children(func() { ui.Text(c, label).FontSize(11).TextColor(muted).SingleLine() })
 			b.Menu(build)
@@ -241,11 +249,11 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 			if visible.branchLabel {
 				label += " " + branchLabel
 			}
-			menu("branch", label, "Branch "+branch, false, func(m *ui.Menu) {
+			menu("branch", label, fmt.Sprintf(a.tr("Branch %s"), branch), false, func(m *ui.Menu) {
 				// An explicitly opened file can belong to a nested/foreign repo.
 				// Never label that branch and then mutate the project repository.
 				if metadata.repo == nil || !sourcecontrol.WithinScope(metadata.repo.Root, f.root) {
-					if m.Item("Open Repository Folder…").Disabled(metadata.repo == nil).Chosen() {
+					if m.Item(a.tr("Open Repository Folder…")).Disabled(metadata.repo == nil).Chosen() {
 						a.post(func() {
 							if !f.closed && a.fileSpace() == f && f.gitMetadata == metadata && metadata.status == status {
 								a.switchFolder(metadata.repo.Root, false)
@@ -255,7 +263,7 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 					return
 				}
 				for _, entry := range []struct{ id, label string }{{"git.switchBranch", "Switch Branch…"}, {"git.createBranch", "Create Branch…"}, {"git.fetch", "Fetch"}, {"git.pull", "Pull"}, {"git.push", "Push"}} {
-					if m.Item(entry.label).Disabled(a.busy).Chosen() {
+					if m.Item(a.tr(entry.label)).Disabled(a.busy).Chosen() {
 						id := entry.id
 						a.post(func() {
 							if f != nil && !f.closed && a.fileSpace() == f && f.gitMetadata == metadata && metadata.status == status {
@@ -282,7 +290,7 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 				})
 			}
 		}
-		ui.Text(c, a.status).Label("Application status").Tooltip(a.status).FontSize(11).SingleLine().Grow(1).MinWidth(0)
+		ui.Text(c, a.localizedStatus()).Label(a.tr("Application status")).Tooltip(a.localizedStatus()).FontSize(11).SingleLine().Grow(1).MinWidth(0)
 		if extra.image != nil {
 			item("dimensions", extra.dimensions, "Image dimensions", nil)
 			if visible.bytes {
@@ -299,10 +307,10 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 			})
 		}
 		if visible.terminal && extra.cwd != "" {
-			ui.Text(c.Key("status:cwd"), extra.cwd).Label("Terminal current directory").Tooltip(extra.cwd).FontSize(11).TextColor(muted).SingleLine().Padding(0, 6).Shrink(0)
+			ui.Text(c.Key("status:cwd"), extra.cwd).Label(a.tr("Terminal current directory")).Tooltip(extra.cwd).FontSize(11).TextColor(muted).SingleLine().Padding(0, 6).Shrink(0)
 		}
 		if extra.cells != "" {
-			ui.Text(c.Key("status:cells"), extra.cells).Label("Terminal cell dimensions").FontSize(11).TextColor(muted).SingleLine().Padding(0, 6).Shrink(0)
+			ui.Text(c.Key("status:cells"), extra.cells).Label(a.tr("Terminal cell dimensions")).FontSize(11).TextColor(muted).SingleLine().Padding(0, 6).Shrink(0)
 		}
 		if info != nil {
 			if d.Missing {
@@ -322,21 +330,21 @@ func (a *application) workspaceStatusBar(c *ui.Context) {
 				item("lines", statusLineCount(info.Lines), "", nil)
 			}
 			if visible.indent {
-				menu("indent", info.Indentation, "Indentation", a.busy || !d.FormatEditable(), func(m *ui.Menu) {
-					if m.Item("Indent Using Tabs").Checked(info.Indentation == "Tabs").Chosen() {
+				menu("indent", fitInfo.Indentation, "Indentation", a.busy || !d.FormatEditable(), func(m *ui.Menu) {
+					if m.Item(a.tr("Indent Using Tabs")).Checked(info.Indentation == "Tabs").Chosen() {
 						a.statusDocumentAction(f, d, func() { d.SetIndentation(true, 4, false) })
 					}
 					for _, n := range []int{2, 4, 8} {
-						label := fmt.Sprintf("Indent Using %d Spaces", n)
+						label := fmt.Sprintf(a.tr("Indent Using %d Spaces"), n)
 						if m.Item(label).Checked(info.Indentation == fmt.Sprintf("Spaces: %d", n)).Chosen() {
 							a.statusDocumentAction(f, d, func() { d.SetIndentation(false, n, false) })
 						}
 					}
 					m.Separator()
-					if m.Item("Convert Indentation to Tabs").Chosen() {
+					if m.Item(a.tr("Convert Indentation to Tabs")).Chosen() {
 						a.statusDocumentAction(f, d, func() { d.SetIndentation(true, 4, true) })
 					}
-					if m.Item("Convert Indentation to Spaces").Chosen() {
+					if m.Item(a.tr("Convert Indentation to Spaces")).Chosen() {
 						size := 4
 						for _, n := range []int{2, 4, 8} {
 							if info.Indentation == fmt.Sprintf("Spaces: %d", n) {

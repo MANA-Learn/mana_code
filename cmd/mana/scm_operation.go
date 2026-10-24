@@ -31,26 +31,26 @@ func (a *application) scmOperationView(c *ui.Context, f *fileWorkspace) {
 		g.operationPreview = nil
 	}
 	ui.Column(c).Padding(8).Gap(6).Children(func() {
-		ui.Text(c, op.Title()+" in progress").Bold().FontSize(12).TextColor(amber)
-		ui.Text(c, "Resolve conflicts, save and stage the files, then continue.").FontSize(11).TextColor(muted)
+		ui.Text(c, op.Title()+a.tr(" in progress")).Bold().FontSize(12).TextColor(amber)
+		ui.Text(c, a.tr("Resolve conflicts, save and stage the files, then continue.")).FontSize(11).TextColor(muted)
 		if op != git.OpRebase {
-			a.textArea(c.Key(f.root+":scm-commit-message"), &g.message).Label("Commit Message").Placeholder("Use Git's message when empty…").MinHeight(52).MaxHeight(100).FontSize(12).Disabled(a.busy)
+			a.textArea(c.Key(f.root+":scm-commit-message"), &g.message).Label(a.tr("Commit Message")).Placeholder(a.tr("Use Git's message when empty…")).MinHeight(52).MaxHeight(100).FontSize(12).Disabled(a.busy)
 		}
 		ui.Row(c).Wrap().Gap(6).Children(func() {
-			ui.Button(c, "Continue Git operation").Disabled(!allowed).OnClick(func() { a.prepareSourceOperation(f, false) })
-			ui.Button(c, "Abort Git operation…").Disabled(!allowed).OnClick(func() { a.prepareSourceOperation(f, true) })
+			ui.Button(c, a.tr("Continue Git operation")).Disabled(!allowed).OnClick(func() { a.prepareSourceOperation(f, false) })
+			ui.Button(c, a.tr("Abort Git operation…")).Disabled(!allowed).OnClick(func() { a.prepareSourceOperation(f, true) })
 		})
 		if p := g.operationPreview; p != nil {
 			action := "Continue"
 			if p.Aborting() {
 				action = "Abort"
-				ui.Text(c, "Abort lets Git restore HEAD, index and files to before this operation; conflict resolutions may be lost.").FontSize(11).TextColor(amber)
+				ui.Text(c, a.tr("Abort lets Git restore HEAD, index and files to before this operation; conflict resolutions may be lost.")).FontSize(11).TextColor(amber)
 			}
-			ui.Text(c, "Affects the entire repository: "+remote.Display(p.Repository())).FontSize(11).Tooltip(remote.Display(p.Repository()))
-			ui.Text(c, fmt.Sprintf("Save recovery evidence for %d local paths before running. Recovery is manual.", p.Count())).FontSize(10).TextColor(muted)
+			ui.Text(c, a.tr("Affects the entire repository: ")+remote.Display(p.Repository())).FontSize(11).Tooltip(remote.Display(p.Repository()))
+			ui.Text(c, fmt.Sprintf(a.tr("Save recovery evidence for %d local paths before running. Recovery is manual."), p.Count())).FontSize(10).TextColor(muted)
 			ui.Row(c).Wrap().Gap(6).Children(func() {
-				ui.Button(c, "Confirm "+strings.ToLower(action)+" operation").Disabled(!allowed).OnClick(func() { a.applySourceOperation(f, *p) })
-				ui.Button(c, "Cancel Git operation action").OnClick(func() { a.cancelCommandMacro(); g.operationPreview = nil })
+				ui.Button(c, fmt.Sprintf(a.tr("Confirm %s operation"), a.tr(strings.ToLower(action)))).Disabled(!allowed).OnClick(func() { a.applySourceOperation(f, *p) })
+				ui.Button(c, a.tr("Cancel Git operation action")).OnClick(func() { a.cancelCommandMacro(); g.operationPreview = nil })
 			})
 		}
 	})

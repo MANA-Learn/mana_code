@@ -30,6 +30,7 @@ import (
 )
 
 type sessionView struct {
+	messageTranslation        localizedViewText
 	standalone                bool
 	shellDirectory            string // real cwd; data.Dir remains the owning container
 	owner                     *sessionView
@@ -89,6 +90,8 @@ type sessionView struct {
 	reviewBuild, reviewCursor int
 }
 type application struct {
+	statusTranslation                       localizedViewText
+	indentTranslation                       localizedViewText
 	remotePick                              *remotePicker
 	nativeClosed                            bool
 	windows                                 *windowGroup
@@ -838,13 +841,13 @@ func (a *application) view(c *ui.Context) {
 				if a.windows == nil || a.windows.quitting {
 					message = "Unsaved files: save them before quitting, or explicitly discard."
 				}
-				ui.Text(c, message).Grow(1).TextColor(amber)
-				ui.Button(c, "Cancel close").OnClick(a.cancelNativeClose)
+				ui.Text(c, a.tr(message)).Grow(1).TextColor(amber)
+				ui.Button(c, a.tr("Cancel close")).OnClick(a.cancelNativeClose)
 				label := "Discard and close"
 				if a.windows == nil || a.windows.quitting {
 					label = "Discard and quit"
 				}
-				ui.Button(c, label).Disabled(a.anySaving() || a.busy).OnClick(a.confirmNativeClose)
+				ui.Button(c, a.tr(label)).Disabled(a.anySaving() || a.busy).OnClick(a.confirmNativeClose)
 			})
 		}
 		a.closeScopeView(c)
@@ -885,41 +888,41 @@ func (a *application) view(c *ui.Context) {
 						})
 					}
 					welcome.Children(func() {
-						ui.Text(c, "Your attention, in the right place.").FontSize(29).Bold()
-						ui.Button(c, "New File").OnClick(a.newUntitledFile)
-						ui.Button(c, "Open Files…").OnClick(a.chooseLocalFiles)
-						ui.Text(c, "Open a folder or create the two-agent demo.").TextColor(muted)
-						ui.Text(c, "Isolated changes · real Ghostty terminals · reversible checkpoints").TextColor(accent)
-						ui.PrimaryButton(c, "Create demo").Disabled(a.busy || a.store == nil).OnClick(a.demo)
+						ui.Text(c, a.tr("Your attention, in the right place.")).FontSize(29).Bold()
+						ui.Button(c, a.tr("New File")).OnClick(a.newUntitledFile)
+						ui.Button(c, a.tr("Open Files…")).OnClick(a.chooseLocalFiles)
+						ui.Text(c, a.tr("Open a folder or create the two-agent demo.")).TextColor(muted)
+						ui.Text(c, a.tr("Isolated changes · real Ghostty terminals · reversible checkpoints")).TextColor(accent)
+						ui.PrimaryButton(c, a.tr("Create demo")).Disabled(a.busy || a.store == nil).OnClick(a.demo)
 					})
 					return
 				}
 				ui.Row(c.Key("session-tools")).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, s.data.Name).FontSize(16).Bold().SingleLine().Shrink(1).MinWidth(32)
-					ui.Text(c, s.message).FontSize(11).TextColor(muted).SingleLine().Grow(1).MinWidth(0)
+					ui.Text(c, a.localizedSessionMessage(s)).FontSize(11).TextColor(muted).SingleLine().Grow(1).MinWidth(0)
 					if count := a.sessionAttention(s); count > 0 {
-						ui.Button(c, fmt.Sprintf("Mark handled (%d)", count)).TextColor(amber).OnClick(func() { a.clearSessionAttention(s); s.message = "Handled" })
+						ui.Button(c, fmt.Sprintf(a.tr("Mark handled (%d)"), count)).TextColor(amber).OnClick(func() { a.clearSessionAttention(s); s.message = "Handled" })
 					}
-					ui.Button(c, "Refresh diff").Disabled(a.busy).OnClick(a.refresh)
+					ui.Button(c, a.tr("Refresh diff")).Disabled(a.busy).OnClick(a.refresh)
 				})
 				ui.Text(c, s.data.Dir).FontSize(11).TextColor(muted).SingleLine()
 				if s.diffError != "" {
-					ui.Text(c, "Auto refresh: "+s.diffError).TextColor(amber).FontSize(11).SingleLine()
+					ui.Text(c, a.tr("Auto refresh: ")+s.diffError).TextColor(amber).FontSize(11).SingleLine()
 				}
 				ui.Row(c).Gap(8).Children(func() {
-					ui.Button(c, "Changes").OnClick(func() { a.showFiles = false })
-					ui.Button(c, "Files").OnClick(func() { a.showFiles = true; a.showSearch = false; a.tabTerminal = false })
-					ui.Button(c, "Search").OnClick(a.openSearch)
-					ui.Button(c, "Preview group revert").Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(func() { a.prepare(false) })
-					ui.Button(c, "Undo last operation").Disabled(a.busy || a.runningTerminalIn(s.data.Dir) || !s.hasBackup).OnClick(func() { a.prepare(true) })
-					ui.Text(c, "Exit the terminal before rollback.").TextColor(muted).FontSize(11)
+					ui.Button(c, a.tr("Changes")).OnClick(func() { a.showFiles = false })
+					ui.Button(c, a.tr("Files")).OnClick(func() { a.showFiles = true; a.showSearch = false; a.tabTerminal = false })
+					ui.Button(c, a.tr("Search")).OnClick(a.openSearch)
+					ui.Button(c, a.tr("Preview group revert")).Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(func() { a.prepare(false) })
+					ui.Button(c, a.tr("Undo last operation")).Disabled(a.busy || a.runningTerminalIn(s.data.Dir) || !s.hasBackup).OnClick(func() { a.prepare(true) })
+					ui.Text(c, a.tr("Exit the terminal before rollback.")).TextColor(muted).FontSize(11)
 				})
 				if a.preview != nil {
 					p := a.preview
 					ui.Row(c).Background(a.pal.Modified.Alpha(0.14)).Padding(12).Gap(12).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, fmt.Sprintf("%d files · recovery checkpoint will be saved", p.Files)).Grow(1).TextColor(amber)
-						ui.Button(c, "Cancel").OnClick(func() { a.cancelCommandMacro(); a.preview = nil })
-						ui.Button(c, "Confirm · no external writers").Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(a.apply)
+						ui.Text(c, fmt.Sprintf(a.tr("%d files · recovery checkpoint will be saved"), p.Files)).Grow(1).TextColor(amber)
+						ui.Button(c, a.tr("Cancel")).OnClick(func() { a.cancelCommandMacro(); a.preview = nil })
+						ui.Button(c, a.tr("Confirm · no external writers")).Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(a.apply)
 					})
 				}
 				if !a.tabTerminal {
@@ -951,13 +954,13 @@ func (a *application) sidebar(c *ui.Context) {
 		}
 		return
 	}
-	ui.Column(c.Key("session-navigation")).Label("Sessions sidebar").Width(260).Background(panel).Padding(10).Gap(8).Children(func() {
+	ui.Column(c.Key("session-navigation")).Label(a.tr("Sessions sidebar")).Width(260).Background(panel).Padding(10).Gap(8).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "SESSIONS").FontSize(10).Bold().TextColor(muted).Grow(1)
-			ui.Button(c, "Hide sessions").Height(24).FontSize(11).OnClick(a.toggleSessions)
+			ui.Text(c, a.tr("SESSIONS")).FontSize(10).Bold().TextColor(muted).Grow(1)
+			ui.Button(c, a.tr("Hide sessions")).Height(24).FontSize(11).OnClick(a.toggleSessions)
 		})
 		if len(a.projects) > 1 {
-			ui.Text(c, "WORKSPACES").FontSize(10).Bold().TextColor(muted)
+			ui.Text(c, a.tr("WORKSPACES")).FontSize(10).Bold().TextColor(muted)
 		}
 		for _, p := range a.projects {
 			if len(a.projects) < 2 {
@@ -1003,21 +1006,21 @@ func (a *application) sidebar(c *ui.Context) {
 						if s.running {
 							state = "Running"
 						}
-						ui.Text(c, state+" · isolated worktree").FontSize(10).TextColor(muted)
+						ui.Text(c, a.tr(state)+a.tr(" · isolated worktree")).FontSize(10).TextColor(muted)
 					})
 				}
 			})
 		})
-		a.textInput(c, &a.name).Placeholder("Task name")
-		ui.PrimaryButton(c, "New isolated session").Disabled(a.busy || !a.sessionFolderAvailable()).OnClick(a.create)
+		a.textInput(c, &a.name).Placeholder(a.tr("Task name"))
+		ui.PrimaryButton(c, a.tr("New isolated session")).Disabled(a.busy || !a.sessionFolderAvailable()).OnClick(a.create)
 		if a.project != "" && !a.sessionFolderAvailable() {
 			if a.folderProbes[a.project] != nil {
-				ui.Text(c, "Checking repository… Files and search are available.").FontSize(11).TextColor(muted)
+				ui.Text(c, a.tr("Checking repository… Files and search are available.")).FontSize(11).TextColor(muted)
 			} else {
-				ui.Text(c, "Files and search are available.\nIsolated sessions need a Git repository with an initial commit.").FontSize(11).TextColor(muted)
+				ui.Text(c, a.tr("Files and search are available.\nIsolated sessions need a Git repository with an initial commit.")).FontSize(11).TextColor(muted)
 			}
 		} else {
-			ui.Text(c, "Each session starts from HEAD.\nSource changes stay untouched.").FontSize(11).TextColor(muted)
+			ui.Text(c, a.tr("Each session starts from HEAD.\nSource changes stay untouched.")).FontSize(11).TextColor(muted)
 		}
 	})
 }
@@ -1025,21 +1028,21 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 	ui.Column(c.Key(s.data.ID + "-diff")).Grow(1).MinHeight(90).Background(a.pal.Editor).Radius(8).Padding(8).Children(func() {
 		ui.Row(c).Wrap().Gap(8).Children(func() {
 			a.sessionReviewLayout(c, s)
-			ui.Button(c, "Review comments").OnClick(a.openReviewComments)
+			ui.Button(c, a.tr("Review comments")).OnClick(a.openReviewComments)
 			for _, mode := range []string{workspace.SessionView, workspace.UnstagedView, workspace.StagedView} {
-				ui.Button(c, mode+" changes").Disabled(a.busy).OnClick(func() { a.setReviewMode(s, mode) })
+				ui.Button(c, mode+a.tr(" changes")).Disabled(a.busy).OnClick(func() { a.setReviewMode(s, mode) })
 			}
 			if s.reviewMode == workspace.UnstagedView || s.reviewMode == workspace.StagedView {
 				action := "Stage"
 				if s.reviewMode == workspace.StagedView {
 					action = "Unstage"
 				}
-				ui.Button(c, action+" all").Disabled(!a.hunkAllowed(s) || len(s.reviewInputs) == 0).OnClick(func() {
+				ui.Button(c, a.tr(action+" all")).Disabled(!a.hunkAllowed(s) || len(s.reviewInputs) == 0).OnClick(func() {
 					a.startHunk(s, workspace.HunkRequest{SessionID: s.data.ID, View: s.reviewMode, Action: action, Whole: true})
 				})
 			}
 			if s.usesReviewModel() {
-				ui.Checkbox(c, &s.reviewFull, "Show all lines").OnClick(func() { a.buildReview(s) })
+				ui.Checkbox(c, &s.reviewFull, a.tr("Show all lines")).OnClick(func() { a.buildReview(s) })
 			}
 		})
 		ui.Row(c).Padding(6).Children(func() {
@@ -1052,11 +1055,11 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 				label = "STAGED CHANGES"
 				comparison = "  ·  HEAD → index"
 			}
-			ui.Text(c, label).FontSize(10).Bold().TextColor(muted)
-			ui.Text(c, comparison).FontSize(10).TextColor(muted)
-			label = "  ·  manual"
+			ui.Text(c, a.tr(label)).FontSize(10).Bold().TextColor(muted)
+			ui.Text(c, a.tr(comparison)).FontSize(10).TextColor(muted)
+			label = a.tr("  ·  manual")
 			if s.monitor != nil {
-				label = "  ·  LIVE"
+				label = a.tr("  ·  LIVE")
 			}
 			if !s.updated.IsZero() {
 				label += " · " + s.updated.Format("15:04:05")
@@ -1069,9 +1072,9 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 				unit = "file"
 			}
 			ui.Row(c).Gap(8).Children(func() {
-				ui.Text(c, "Revert selected "+unit+": "+a.hunkPreview.Request.Path).Grow(1)
-				ui.Button(c, "Confirm "+unit+" revert").Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
-				ui.Button(c, "Cancel "+unit+" revert").OnClick(func() { a.cancelCommandMacro(); a.hunkPreview = nil })
+				ui.Text(c, a.tr("Revert selected ")+unit+": "+a.hunkPreview.Request.Path).Grow(1)
+				ui.Button(c, fmt.Sprintf(a.tr("Confirm %s revert"), a.tr(unit))).Disabled(a.busy || a.runningTerminalIn(s.data.Dir)).OnClick(func() { a.applyHunk(s, *a.hunkPreview) })
+				ui.Button(c, fmt.Sprintf(a.tr("Cancel %s revert"), a.tr(unit))).OnClick(func() { a.cancelCommandMacro(); a.hunkPreview = nil })
 			})
 		}
 		if s.usesReviewModel() {
@@ -1096,7 +1099,7 @@ func (a *application) diffView(c *ui.Context, s *sessionView) {
 				color = a.pal.Changed
 			}
 			ui.Row(c).MinHeight(20).Background(background).Padding(1, 8).Children(func() {
-				ui.Text(c, fmt.Sprintf("%4d", i+1)).Font("monospace").FontSize(11).TextColor(muted).Width(45)
+				ui.Text(c, fmt.Sprintf(a.tr("%4d"), i+1)).Font("monospace").FontSize(11).TextColor(muted).Width(45)
 				ui.Text(c, line).Font("monospace").FontSize(12).TextColor(color).SingleLine()
 			})
 		}).Grow(1)

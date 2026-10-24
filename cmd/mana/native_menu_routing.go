@@ -16,7 +16,7 @@ import (
 
 type nativeMenuSnapshot struct {
 	owner                                                                   *application
-	root, theme, appearance                                                 string
+	root, theme, appearance, locale, language                               string
 	keys                                                                    *keymap.Map
 	focus                                                                   keyPlace
 	notes                                                                   int
@@ -36,7 +36,7 @@ func (a *application) nativeMenuSnapshot() nativeMenuSnapshot {
 			vimControl = d.VimOwnsControlKeys()
 		}
 	}
-	return nativeMenuSnapshot{owner: a, root: a.fileRoot(), theme: p.Theme, appearance: p.Appearance,
+	return nativeMenuSnapshot{owner: a, root: a.fileRoot(), theme: p.Theme, appearance: p.Appearance, locale: a.menuLocale(), language: p.Language,
 		keys: k.mapping, focus: k.focus, notes: a.nativeReviewCount(), vimControl: vimControl, sessions: a.sessionsVisible(), autoSave: p.AutoSave,
 		sidebarRight: p.SidebarRight, wordWrap: p.WordWrap, vim: p.Vim, projectTabs: p.ProjectTabs,
 		projectIcons: p.ProjectIcons, blame: p.Blame, recent: a.settings.Recent}
@@ -49,7 +49,7 @@ func sameNativeMenu(old *nativeMenuSnapshot, next nativeMenuSnapshot) bool {
 	a, b := *old, next
 	a.recent, b.recent, a.menu, b.menu = nil, nil, nil, nil
 	// Slices are compared separately; the remaining fields form a cheap key.
-	return a.owner == b.owner && a.root == b.root && a.theme == b.theme && a.appearance == b.appearance &&
+	return a.owner == b.owner && a.root == b.root && a.theme == b.theme && a.appearance == b.appearance && a.locale == b.locale && a.language == b.language &&
 		a.sessions == b.sessions && a.keys == b.keys && a.focus == b.focus && a.vimControl == b.vimControl && a.notes == b.notes && a.autoSave == b.autoSave &&
 		a.sidebarRight == b.sidebarRight && a.wordWrap == b.wordWrap && a.vim == b.vim &&
 		a.projectTabs == b.projectTabs && a.projectIcons == b.projectIcons && a.blame == b.blame &&

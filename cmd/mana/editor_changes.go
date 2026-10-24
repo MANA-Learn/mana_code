@@ -285,15 +285,15 @@ func (a *application) editorStagePreviewView(c *ui.Context) {
 			return
 		}
 		back.Children(func() {
-			ui.Column(c).WidthPercent(96).HeightPercent(92).Padding(12).Gap(8).Background(panel).Border(1, amber).Radius(8).Role(ui.RoleDialog).Label("Review combined editor stage").Children(func() {
-				ui.Text(c, "Review combined staged changes").Bold()
-				ui.Text(c, "The current index groups this change with other lines. Compare the existing index with the proposed index before applying.").FontSize(12)
+			ui.Column(c).WidthPercent(96).HeightPercent(92).Padding(12).Gap(8).Background(panel).Border(1, amber).Radius(8).Role(ui.RoleDialog).Label(a.tr("Review combined editor stage")).Children(func() {
+				ui.Text(c, a.tr("Review combined staged changes")).Bold()
+				ui.Text(c, a.tr("The current index groups this change with other lines. Compare the existing index with the proposed index before applying.")).FontSize(12)
 				ui.Text(c, p.path).SingleLine().Tooltip(p.path).FontSize(11).TextColor(muted)
-				ui.Text(c, "Working file and unsaved buffer stay as they are; the index gets an undo checkpoint.").FontSize(11).TextColor(muted)
+				ui.Text(c, a.tr("Working file and unsaved buffer stay as they are; the index gets an undo checkpoint.")).FontSize(11).TextColor(muted)
 				ui.Row(c).Gap(8).Children(func() {
-					ui.Checkbox(c, &p.view.reviewFull, "Show all proposal lines").OnClick(func() { a.buildReview(p.view) })
-					ui.Button(c, "Cancel combined stage").OnClick(func() { a.cancelCommandMacro(); f.clearEditorStagePreview() })
-					ui.Button(c, "Confirm combined stage").Disabled(!a.editorStageAllowed(f, p.doc) || p.view.reviewLoading || p.view.reviewModel == nil).OnClick(func() { a.confirmEditorStage(f, p) })
+					ui.Checkbox(c, &p.view.reviewFull, a.tr("Show all proposal lines")).OnClick(func() { a.buildReview(p.view) })
+					ui.Button(c, a.tr("Cancel combined stage")).OnClick(func() { a.cancelCommandMacro(); f.clearEditorStagePreview() })
+					ui.Button(c, a.tr("Confirm combined stage")).Disabled(!a.editorStageAllowed(f, p.doc) || p.view.reviewLoading || p.view.reviewModel == nil).OnClick(func() { a.confirmEditorStage(f, p) })
 				})
 				ui.Column(c).Grow(1).MinHeight(0).Children(func() { a.splitDiffView(c, p.view) })
 			})

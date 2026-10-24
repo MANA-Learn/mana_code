@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/localization"
 	"mana/internal/mayoi/keymap"
 	"mana/internal/mayoi/remote"
 	"runtime"
@@ -18,13 +19,15 @@ const nativeRecentCommand = "file.recent:"
 
 func (a *application) nativeMenu(cli bool, run func(id string, win *mygo.Window)) *mygo.Menu {
 	a.ensureSettings()
+	locale := a.menuLocale()
+	label := func(s string) string { return localization.Label(locale, s) }
 	byID := map[string]command{}
 	for _, cmd := range a.commands() {
 		byID[cmd.id] = cmd
 	}
 	item := func(id string) *mygo.MenuItem {
 		cmd := byID[id]
-		it := &mygo.MenuItem{ID: cmd.id, Label: cmd.label, Accelerator: a.nativeMenuAccel(cmd), Click: func(_ *mygo.MenuItem, win *mygo.Window) {
+		it := &mygo.MenuItem{ID: cmd.id, Label: localization.Command(locale, cmd.id, cmd.label), Accelerator: a.nativeMenuAccel(cmd), Click: func(_ *mygo.MenuItem, win *mygo.Window) {
 			run(id, win)
 		}}
 		if a.ensureKeys().focus == placeInput || a.ensureKeys().focus == placeTerminal {
@@ -67,19 +70,19 @@ func (a *application) nativeMenu(cli bool, run func(id string, win *mygo.Window)
 		recent = append(recent, mygo.Separator())
 	}
 	more := item("file.openRecent")
-	more.Label = "More…"
+	more.Label = label("More…")
 	forget := item("file.clearRecent")
 	forget.Disabled = len(a.settings.Recent) == 0
 	recent = append(recent, more, mygo.Separator(), forget)
 	file := []*mygo.MenuItem{
 		item("file.new"), item("file.open"), item("file.openFolder"), item("file.openFolderWindow"),
-		{Label: "Open Recent", Submenu: recent},
+		{Label: label("Open Recent"), Submenu: recent},
 	}
 	{
 		// Reconnecting and disconnecting are of a remote folder's window.
 		reconnect, disconnect, forward := item("remote.reconnect"), item("remote.disconnect"), item("remote.forwardPort")
 		reconnect.Disabled, disconnect.Disabled, forward.Disabled = !remote.Is(a.fileRoot()), !remote.Is(a.fileRoot()), !remote.Is(a.fileRoot())
-		file = append(file, &mygo.MenuItem{Label: "Remote SSH", Submenu: []*mygo.MenuItem{
+		file = append(file, &mygo.MenuItem{Label: label("Remote SSH"), Submenu: []*mygo.MenuItem{
 			item("remote.connect"), item("remote.openFolder"), mygo.Separator(), reconnect, disconnect, mygo.Separator(), forward,
 		}})
 	}
@@ -99,23 +102,32 @@ func (a *application) nativeMenu(cli bool, run func(id string, win *mygo.Window)
 		it.Disabled = a.nativeReviewCount() == 0
 		return it
 	}
+	var languages []*mygo.MenuItem
+	for _, choice := range localization.Choices() {
+		it := radio("view.language."+choice.Tag, a.settings.Language == choice.Tag || a.settings.Language == "" && choice.Tag == "en")
+		it.Label = choice.Name
+		languages = append(languages, it)
+	}
+	system := radio("view.language.system", a.settings.Language == "system")
+	system.Label = label("System default")
+	languages = append(languages, mygo.Separator(), system)
 	menus := []*mygo.MenuItem{
 		appMenu,
-		{Label: "File", Submenu: file},
-		{Label: "Edit", Submenu: []*mygo.MenuItem{
+		{Label: label("File"), Submenu: file},
+		{Label: label("Edit"), Submenu: []*mygo.MenuItem{
 			item("edit.undo"), item("edit.redo"), mygo.Separator(),
 			{Role: mygo.RoleCut}, {Role: mygo.RoleCopy}, {Role: mygo.RolePaste}, {Role: mygo.RoleSelectAll}, mygo.Separator(),
 			item("edit.find"), item("edit.replace"), item("edit.findNext"), item("edit.findPrev"), mygo.Separator(),
 			item("edit.findInFiles"), item("edit.replaceInFiles"),
 		}},
-		{Label: "Selection", Submenu: []*mygo.MenuItem{
+		{Label: label("Selection"), Submenu: []*mygo.MenuItem{
 			item("sel.line"), mygo.Separator(),
 			item("sel.comment"), item("sel.indent"), item("sel.outdent"), mygo.Separator(),
 			item("sel.moveUp"), item("sel.moveDown"), item("sel.copyUp"), item("sel.copyDown"), mygo.Separator(),
 			item("sel.lineBelow"), item("sel.lineAbove"), item("sel.deleteLine"), mygo.Separator(),
 			item("sel.sortAsc"), item("sel.sortDesc"), item("sel.camelCase"),
 		}},
-		{Label: "View", Submenu: []*mygo.MenuItem{
+		{Label: label("View"), Submenu: []*mygo.MenuItem{
 			item("view.sidebar"), checkbox("view.sessions", a.sessionsVisible()), checkbox("view.sidebarRight", a.settings.SidebarRight), item("view.explorer"), item("view.search"), item("view.scm"), mygo.Separator(),
 			checkbox("view.wordWrap", a.settings.WordWrap), item("view.wordWrapTab"), item("view.togglePreview"),
 			checkbox("view.vim", a.settings.Vim), checkbox("view.projectTabs", a.settings.ProjectTabs), checkbox("view.projectIcons", a.settings.ProjectIcons), mygo.Separator(),
@@ -123,19 +135,20 @@ func (a *application) nativeMenu(cli bool, run func(id string, win *mygo.Window)
 			item("view.moveTabNext"), item("view.moveTabPrev"), mygo.Separator(),
 			item("view.terminal"), item("view.newTerminal"), item("view.terminalTab"), item("view.terminalMove"), mygo.Separator(),
 			item("view.zoomIn"), item("view.zoomOut"), item("view.zoomReset"), mygo.Separator(),
-			{Label: "Theme", Submenu: []*mygo.MenuItem{
+			{Label: label("Language"), Submenu: languages},
+			{Label: label("Theme"), Submenu: []*mygo.MenuItem{
 				appearance("view.appearance.system", ""), appearance("view.appearance.light", "light"), appearance("view.appearance.dark", "dark"),
 				mygo.Separator(), theme("view.theme.mayoi", ""), theme("view.theme.matrix", "matrix"), theme("view.theme.claude", "claude"),
 				theme("view.theme.qoder", "qoder"),
 			}}, mygo.Separator(),
 			{Role: mygo.RoleToggleFullScreen}, {Role: mygo.RoleToggleDevTools},
 		}},
-		{Label: "Go", Submenu: []*mygo.MenuItem{
+		{Label: label("Go"), Submenu: []*mygo.MenuItem{
 			item("go.quickOpen"), item("go.commands"), item("go.symbol"), item("go.line"), item("go.bracket"), mygo.Separator(),
 			item("go.nextTab"), item("go.prevTab"), mygo.Separator(),
 			item("go.nextProject"), item("go.prevProject"),
 		}},
-		{Label: "Git", Submenu: []*mygo.MenuItem{
+		{Label: label("Git"), Submenu: []*mygo.MenuItem{
 			item("git.commit"), item("git.commitPush"), item("git.amend"), item("git.undoCommit"), mygo.Separator(),
 			item("git.continue"), item("git.abort"), mygo.Separator(),
 			item("git.openChanges"), item("git.openAllChanges"), item("git.nextChange"), item("git.prevChange"), mygo.Separator(),
@@ -149,7 +162,7 @@ func (a *application) nativeMenu(cli bool, run func(id string, win *mygo.Window)
 		{Role: mygo.RoleWindowMenu},
 	}
 	if len(help) > 0 {
-		menus = append(menus, &mygo.MenuItem{Label: "Help", Submenu: help})
+		menus = append(menus, &mygo.MenuItem{Label: label("Help"), Submenu: help})
 	}
 	result := mygo.NewMenu(menus)
 	for _, id := range []string{"edit.undo", "edit.redo"} {

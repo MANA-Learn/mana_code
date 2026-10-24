@@ -336,7 +336,7 @@ func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
 		}
 		ui.Row(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			for i, col := range f.columns {
-				box := ui.Column(c.Key(col.id)).Bind(&col.body).Basis(0).Grow(col.weight).MinWidth(0).MinHeight(0).Clip().Label(fmt.Sprintf("Editor column %d", col.id))
+				box := ui.Column(c.Key(col.id)).Bind(&col.body).Basis(0).Grow(col.weight).MinWidth(0).MinHeight(0).Clip().Label(fmt.Sprintf(a.tr("Editor column %d"), col.id))
 				over := a.takeColumnFiles(box, f, col)
 				col.filesOver = col.filesOver || over
 				if col.diffActive || col.active == nil || col.terminalActive && col.terminal != nil && col.terminal.term == nil {
@@ -353,7 +353,7 @@ func (a *application) fileColumnsView(c *ui.Context, f *fileWorkspace) {
 					}
 					if i+1 < len(f.columns) {
 						next := f.columns[i+1]
-						h := ui.Box(c).Absolute().Top(0).Bottom(0).Right(0).Width(5).Cursor(ui.CursorResizeEW).Label("Resize editor columns")
+						h := ui.Box(c).Absolute().Top(0).Bottom(0).Right(0).Width(5).Cursor(ui.CursorResizeEW).Label(a.tr("Resize editor columns"))
 						if h.Hovered() || h.Dragging() {
 							h.Background(accent.Alpha(0.35))
 						}

@@ -13,37 +13,37 @@ import (
 
 func (a *application) fileSidebarHeader(c *ui.Context, f *fileWorkspace) {
 	ui.Row(c).Height(34).Padding(0, 6).Gap(2).AlignItems(ui.Center).Children(func() {
-		a.iconButton(c, iconFiles, "Files").OnClick(func() { a.showSearch = false; a.showFileSidebar(f) })
-		a.iconButton(c, iconSearch, "Search").Disabled(f.loose).OnClick(a.openSearch)
+		a.iconButton(c, iconFiles, a.tr("Files")).OnClick(func() { a.showSearch = false; a.showFileSidebar(f) })
+		a.iconButton(c, iconSearch, a.tr("Search")).Disabled(f.loose).OnClick(a.openSearch)
 		title := "EXPLORER"
 		if a.showSearch {
 			title = "SEARCH"
 		}
-		ui.Text(c, title).FontSize(11).TextColor(muted).SingleLine().Grow(1).MinWidth(0)
+		ui.Text(c, a.tr(title)).FontSize(11).TextColor(muted).SingleLine().Grow(1).MinWidth(0)
 		ui.MenuButton(c, "⋯", func(m *ui.Menu) {
-			if m.Item("Open files…").Disabled(a.busy).Chosen() {
+			if m.Item(a.tr("Open files…")).Disabled(a.busy).Chosen() {
 				a.chooseLocalFiles()
 			}
-			if m.Item("Source Control").Disabled(f.loose).Chosen() {
+			if m.Item(a.tr("Source Control")).Disabled(f.loose).Chosen() {
 				a.openSCM()
 			}
-		}).Label("Files actions").Height(24).Padding(0, 4)
+		}).Label(a.tr("Files actions")).Height(24).Padding(0, 4)
 	})
 	ui.Row(c).Height(24).Padding(0, 6).Gap(2).AlignItems(ui.Center).Children(func() {
 		title := filepath.Base(a.project)
 		if f.loose {
-			title = "Loose files"
+			title = a.tr("Loose files")
 		}
 		ui.Text(c, strings.ToUpper(title)).FontSize(11).TextColor(muted).SingleLine().Grow(1).MinWidth(0)
-		a.iconButton(c, iconFilePlus, "New file").Disabled(a.busy).OnClick(func() {
+		a.iconButton(c, iconFilePlus, a.tr("New file")).Disabled(a.busy).OnClick(func() {
 			if f.loose {
 				a.newUntitledFile()
 			} else {
 				a.askFileAction(f, "New file", "")
 			}
 		})
-		a.iconButton(c, iconFolderPlus, "New folder").Disabled(a.busy || f.loose).OnClick(func() { a.askFileAction(f, "New folder", "") })
-		a.iconButton(c, iconRefresh, "Refresh files").OnClick(func() {
+		a.iconButton(c, iconFolderPlus, a.tr("New folder")).Disabled(a.busy || f.loose).OnClick(func() { a.askFileAction(f, "New folder", "") })
+		a.iconButton(c, iconRefresh, a.tr("Refresh files")).OnClick(func() {
 			if !f.loose {
 				a.refreshFolderCapability(a.project)
 				f.tree.Refresh()

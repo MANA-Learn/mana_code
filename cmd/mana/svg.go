@@ -139,17 +139,17 @@ func (a *application) svgView(c *ui.Context, f *fileWorkspace, d *editor.Documen
 	a.followSVG(f, d, s)
 	ui.Column(c.Key(d.Path()+":svg-preview")).Basis(0).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Clip().BorderWidth(0, 0, 0, 1).BorderColor(a.pal.Border).Padding(0, 0, 0, 8).Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf("SVG PREVIEW · %g × %g", s.w, s.h)).FontSize(10).TextColor(muted).Grow(1).MinWidth(0).SingleLine()
-			ui.Button(c, "Zoom out SVG").OnClick(func() { s.view.Zoom(-1) })
+			ui.Text(c, fmt.Sprintf(a.tr("SVG PREVIEW · %g × %g"), s.w, s.h)).FontSize(10).TextColor(muted).Grow(1).MinWidth(0).SingleLine()
+			ui.Button(c, a.tr("Zoom out SVG")).OnClick(func() { s.view.Zoom(-1) })
 			ui.Text(c, s.view.Percent()).FontSize(10)
-			ui.Button(c, "Zoom in SVG").OnClick(func() { s.view.Zoom(1) })
-			ui.Button(c, "Fit SVG").OnClick(func() { s.view.Zoom(0) })
+			ui.Button(c, a.tr("Zoom in SVG")).OnClick(func() { s.view.Zoom(1) })
+			ui.Button(c, a.tr("Fit SVG")).OnClick(func() { s.view.Zoom(0) })
 		})
 		if s.err != "" {
 			ui.Text(c, s.err).TextColor(amber)
 		}
 		if s.svg == nil {
-			ui.Text(c, "Waiting for a valid SVG…").TextColor(muted)
+			ui.Text(c, a.tr("Waiting for a valid SVG…")).TextColor(muted)
 			return
 		}
 		pane := s.view.Render(c, a.pal, "SVG preview "+filepath.Base(d.Path())).Height(0).Grow(1).MinHeight(0)

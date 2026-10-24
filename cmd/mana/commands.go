@@ -7,6 +7,7 @@ package main
 
 import (
 	"github.com/egoist/mygo/ui"
+	"mana/internal/localization"
 	"mana/internal/mayoi/editor"
 	"mana/internal/mayoi/keymap"
 	"mana/internal/mayoi/markdown"
@@ -324,6 +325,10 @@ func (a *application) commands() []command {
 	for _, item := range []struct{ name, id string }{{"System", ""}, {"Light", "light"}, {"Dark", "dark"}} {
 		cmds = append(cmds, command{"view.appearance." + map[string]string{"": "system", "light": "light", "dark": "dark"}[item.id], item.name, "", func() { a.changePreference(func(p *settings.Prefs) { p.Appearance = item.id }) }, func() bool { return a.settings.Theme != "matrix" }})
 	}
+	for _, choice := range localization.Choices() {
+		cmds = append(cmds, command{id: "view.language." + choice.Tag, label: choice.Name, run: func() { a.setMenuLanguage(choice.Tag) }})
+	}
+	cmds = append(cmds, command{id: "view.language.system", label: "System default", run: func() { a.setMenuLanguage("system") }})
 	a.commandCache = cmds
 	return cmds
 }

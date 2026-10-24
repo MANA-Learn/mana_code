@@ -183,33 +183,33 @@ func (a *application) findView(c *ui.Context, f *fileWorkspace, d *editor.Docume
 			d.Focus()
 		}
 		row.Children(func() {
-			input := a.textInput(c, &s.query).Label("Find in document").Bind(&s.input).MinWidth(160).Grow(1)
+			input := a.textInput(c, &s.query).Label(a.tr("Find in document")).Bind(&s.input).MinWidth(160).Grow(1)
 			if input.Changed() {
 				s.stale = true
 			}
 			if input.Submitted() {
 				a.stepFind(f, d, s, 1)
 			}
-			ui.Checkbox(c, &s.matchCase, "Case").OnClick(func() { s.stale = true })
-			ui.Checkbox(c, &s.word, "Word").OnClick(func() { s.stale = true })
-			ui.Checkbox(c, &s.regex, "Regex").OnClick(func() { s.stale = true })
-			ui.Text(c, fmt.Sprintf("%d / %d", max(0, s.cur+1), len(s.matches))).FontSize(11)
-			ui.Button(c, "Previous match").Disabled(s.running).OnClick(func() { a.stepFind(f, d, s, -1) })
-			ui.Button(c, "Next match").Disabled(s.running).OnClick(func() { a.stepFind(f, d, s, 1) })
-			ui.Button(c, "Close find").OnClick(func() { s.open = false; s.generation++; d.SetFindMatches(nil, -1, d.Version()); d.Focus() })
+			ui.Checkbox(c, &s.matchCase, a.tr("Case")).OnClick(func() { s.stale = true })
+			ui.Checkbox(c, &s.word, a.tr("Word")).OnClick(func() { s.stale = true })
+			ui.Checkbox(c, &s.regex, a.tr("Regex")).OnClick(func() { s.stale = true })
+			ui.Text(c, fmt.Sprintf(a.tr("%d / %d"), max(0, s.cur+1), len(s.matches))).FontSize(11)
+			ui.Button(c, a.tr("Previous match")).Disabled(s.running).OnClick(func() { a.stepFind(f, d, s, -1) })
+			ui.Button(c, a.tr("Next match")).Disabled(s.running).OnClick(func() { a.stepFind(f, d, s, 1) })
+			ui.Button(c, a.tr("Close find")).OnClick(func() { s.open = false; s.generation++; d.SetFindMatches(nil, -1, d.Version()); d.Focus() })
 		})
 		if s.replacing {
 			ui.Row(c).Wrap().Gap(6).Children(func() {
-				a.textInput(c, &s.with).Label("Replace with").MinWidth(160).Grow(1)
+				a.textInput(c, &s.with).Label(a.tr("Replace with")).MinWidth(160).Grow(1)
 				disabled := a.busy || s.running || s.version != d.Version() || len(s.matches) == 0 || a.hunkBusyRoot == f.root
-				ui.Button(c, "Replace match").Disabled(disabled).OnClick(func() { a.replaceFind(f, d, s, false) })
-				ui.Button(c, "Replace all in document").Disabled(disabled).OnClick(func() { a.replaceFind(f, d, s, true) })
+				ui.Button(c, a.tr("Replace match")).Disabled(disabled).OnClick(func() { a.replaceFind(f, d, s, false) })
+				ui.Button(c, a.tr("Replace all in document")).Disabled(disabled).OnClick(func() { a.replaceFind(f, d, s, true) })
 			})
 		}
 		if s.err != "" {
 			ui.Text(c, s.err).TextColor(amber)
 		} else if s.running {
-			ui.Text(c, "Finding…").FontSize(11).TextColor(muted)
+			ui.Text(c, a.tr("Finding…")).FontSize(11).TextColor(muted)
 		}
 	})
 }

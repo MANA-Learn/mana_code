@@ -195,7 +195,7 @@ func (a *application) terminalTransferView(c *ui.Context) {
 	if total := x.progress.Total(); total > 0 {
 		label += fmt.Sprintf(" · %d%%", min(x.progress.Done()*100/total, 100))
 	}
-	ui.Button(c, "Cancel · "+label).Label("Cancel terminal transfer").MaxWidth(360).MaxWidthPercent(100).MinWidth(0).
+	ui.Button(c, a.tr("Cancel · ")+label).Label(a.tr("Cancel terminal transfer")).MaxWidth(360).MaxWidthPercent(100).MinWidth(0).
 		Height(22).FontSize(11).SingleLine().Tooltip(label).OnClick(func() { x.progress.Cancel() })
 	c.After(250 * time.Millisecond)
 }

@@ -6,6 +6,7 @@ package main
 
 import (
 	"fmt"
+	"mana/internal/localization"
 	"os"
 	"path/filepath"
 	"slices"
@@ -83,10 +84,10 @@ func (f *nativeFrame) openRailFolders(paths []string) {
 }
 
 func (f *nativeFrame) railMenu(m *ui.Menu, a *application, root string) {
-	if m.Item("Reveal in File Manager").Disabled(root == "" || remote.Is(root)).Chosen() {
+	if m.Item(a.tr("Reveal in File Manager")).Disabled(root == "" || remote.Is(root)).Chosen() {
 		mygo.Shell.ShowItemInFolder(root)
 	}
-	if m.Item("Copy Path").Disabled(root == "").Chosen() {
+	if m.Item(a.tr("Copy Path")).Disabled(root == "").Chosen() {
 		text := root
 		if _, raw, ok := remote.Split(root); ok {
 			text = raw
@@ -99,10 +100,10 @@ func (f *nativeFrame) railMenu(m *ui.Menu, a *application, root string) {
 	if len(a.projects) > 1 {
 		label = "Close Project Group"
 	}
-	if m.Item(label).Disabled(blocked).Chosen() {
+	if m.Item(a.tr(label)).Disabled(blocked).Chosen() {
 		f.active.post(func() { f.closeProject(a, nil) })
 	}
-	if m.Item("Close Other Projects").Disabled(blocked || len(f.tabs) < 2).Chosen() {
+	if m.Item(a.tr("Close Other Projects")).Disabled(blocked || len(f.tabs) < 2).Chosen() {
 		f.active.post(func() { f.closeOthers(a) })
 	}
 }
@@ -203,10 +204,12 @@ func (f *nativeFrame) moveProject(a, before *application) bool {
 }
 
 func (f *nativeFrame) projectRailView(c *ui.Context) {
-	rail := ui.Column(c.Key("native-project-rail")).Label("Project rail").Width(projectRailWidth).FillHeight().MinHeight(0).Shrink(0).Background(panel)
+	manaLocale := c.Locale()
+
+	rail := ui.Column(c.Key("native-project-rail")).Label(localization.Label(manaLocale, "Project rail")).Width(projectRailWidth).FillHeight().MinHeight(0).Shrink(0).Background(panel)
 	f.railDrop(rail, nil)
 	rail.Children(func() {
-		ui.Scroll(c).Label("Project rail scroll").Grow(1).MinHeight(0).Children(func() {
+		ui.Scroll(c).Label(localization.Label(manaLocale, "Project rail scroll")).Grow(1).MinHeight(0).Children(func() {
 			ui.Column(c).FillWidth().Padding(5).Gap(7).Children(func() {
 				for _, a := range slices.Clone(f.tabs) {
 					a.syncProjectLogos()
@@ -226,7 +229,7 @@ func (f *nativeFrame) projectRailView(c *ui.Context) {
 						button.ContextMenu(func(m *ui.Menu) { f.railMenu(m, a, "") })
 					}
 				}
-				ui.Button(c, "+").Label("Open project folder").Tooltip("Open Folder…").Shrink(0).OnClick(f.active.openProject)
+				ui.Button(c, "+").Label(localization.Label(manaLocale, "Open project folder")).Tooltip(localization.Label(manaLocale, "Open Folder…")).Shrink(0).OnClick(f.active.openProject)
 			})
 		})
 	})

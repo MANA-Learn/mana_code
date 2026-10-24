@@ -15,21 +15,21 @@ import (
 func (a *application) fileSidebarContents(c *ui.Context, f *fileWorkspace) {
 	if f.loose {
 		ui.Column(c).Padding(12).Gap(8).Children(func() {
-			ui.Text(c, "No folder opened").Bold()
-			ui.Text(c, "Files keep their own paths. Open a folder to browse or search a project.").TextColor(muted)
-			ui.Button(c, "Open folder…").OnClick(a.openProject)
+			ui.Text(c, a.tr("No folder opened")).Bold()
+			ui.Text(c, a.tr("Files keep their own paths. Open a folder to browse or search a project.")).TextColor(muted)
+			ui.Button(c, a.tr("Open folder…")).OnClick(a.openProject)
 		})
 		return
 	}
 	if f.copyProgress != nil && f.copyRemote {
-		ui.Button(c, "Cancel file transfer").OnClick(func() {
+		ui.Button(c, a.tr("Cancel file transfer")).OnClick(func() {
 			if f.copyProgress != nil {
 				f.copyProgress.Cancel()
 			}
 		})
 	}
 	if f.downloaded != "" {
-		ui.Button(c, "Reveal downloaded file").Tooltip(f.downloaded).OnClick(func() {
+		ui.Button(c, a.tr("Reveal downloaded file")).Tooltip(f.downloaded).OnClick(func() {
 			mygo.Shell.ShowItemInFolder(f.downloaded)
 		})
 	}
@@ -50,9 +50,9 @@ func (a *application) fileSidebarContents(c *ui.Context, f *fileWorkspace) {
 			outline := ui.Outline(c, &f.outline, f.tree.Children(f.root), children, func(path string) {
 				row := ui.Row(c).Height(24).Grow(1).AlignItems(ui.Center)
 				if !f.tree.IsDir(path) {
-					a.dragWorkspaceFile(row.Label("Drag file "+f.tree.Rel(path)), fileDrag{workspace: f, path: path})
+					a.dragWorkspaceFile(row.Label(a.tr("Drag file ")+f.tree.Rel(path)), fileDrag{workspace: f, path: path})
 				} else {
-					row = row.Label("Copy files into " + f.tree.Rel(path))
+					row = row.Label(a.tr("Copy files into ") + f.tree.Rel(path))
 				}
 				if row.FileDragOver() {
 					row.Background(accent.Alpha(.16))
@@ -72,20 +72,20 @@ func (a *application) fileSidebarContents(c *ui.Context, f *fileWorkspace) {
 				}
 				row.Children(func() { ui.Text(c, filepath.Base(path)).SingleLine().FontSize(12) })
 				row.ContextMenu(func(m *ui.Menu) { a.fileMenu(m, f, path) })
-			}).Grow(1).Label("Files tree")
+			}).Grow(1).Label(a.tr("Files tree"))
 			outline.ContextMenu(func(m *ui.Menu) {
 				if a.busy {
 					return
 				}
 				for _, action := range []string{"New file", "New folder"} {
-					if m.Item(action).Chosen() {
+					if m.Item(a.tr(action)).Chosen() {
 						a.askFileAction(f, action, "")
 					}
 				}
-				if m.Item("Paste").Disabled(len(a.clipboardSources()) == 0).Chosen() {
+				if m.Item(a.tr("Paste")).Disabled(len(a.clipboardSources()) == 0).Chosen() {
 					a.copyPathsInto(f, a.clipboardSources(), f.root)
 				}
-				if remote.Is(f.root) && m.Item("Upload…").Disabled(!sshOnline(f.root)).Chosen() {
+				if remote.Is(f.root) && m.Item(a.tr("Upload…")).Disabled(!sshOnline(f.root)).Chosen() {
 					a.askRemoteTransfer(f, f.root, false)
 				}
 			})

@@ -186,3 +186,5 @@ MyGo f58e5a0d8ba9 的 ui/textarea.go area.sync 增加 MANA MIT 排版复用：�
 终端面板标题栏改编固定Mayoi119343b4458453c0a52f9bce8238fc5903cd9eff panel.go的紧凑标题/横向chips/图标动作，复用icons.go六图标，保留MIT/ISC及原版权。MANA保留原VT/进程/注意力/拖放/布局处理器和可访问动作名称；具体来源、改编文件与验证范围见源码UPSTREAM。agentBar等其余界面不因本项被称作全部完成。
 
 2026-10-24候选来源补充：固定Mayoi/MyGo/Ghostty版本不变，无新上游源文件导入。MANA自有文本刷新共享（editor/reload_text.go接入既有history mutation）保留1000步撤销；settings.edited复用VFS读协调；editor/save_local.go仅对Windows短暂rename占用有限重试，每次重查物理路径/原正文。配置/布局无效或不可读时保存拒绝覆盖，agent临时文件采用私有名称，保留未知恢复文件。固定MyGo plugins/terminal/terminal.go Close复用原view.release释放原生输入对象，view.go发布同锁，真实退出前Done及会话Git保护保持。原版权和MIT保留；完整失败、修正、全量及设备边界见源码UPSTREAM.md、MANA_PATCHES.md与docs/validation-local-stage.md。原生恢复注入、GPU采样和测试工具不进入普通生产程序。没有把诊断/交叉构建称作全平台验证或Mayoi性能完全对齐。
+
+菜单多语言复用固定 MyGo f58e5a0d8ba9 的 i18n/locale API，并节选 internal/l10n/messages/en.json、locales/zh-Hans/zh-Hans.json、locales/zh-Hant/zh-Hant.json 的完整183项 mygo.* 控件/原生菜单翻译。Copyright (c) 2026 MyGo contributors，MIT；MANA 添加日语、西语、命令及面板/右键菜单翻译，保留 SDK 的 MIT 文本。精确指纹见源码 internal/localization/README.md。

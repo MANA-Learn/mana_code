@@ -100,7 +100,7 @@ func (a *application) launchAgent(s *sessionView) {
 func (a *application) agentBar(c *ui.Context, s *sessionView) {
 	if err := a.agents.ReadError(); err != nil {
 		ui.Text(c, err.Error()).FontSize(11).TextColor(amber)
-		ui.Button(c, "Reload agent profiles").Disabled(a.busy).OnClick(a.reloadAgents)
+		ui.Button(c, a.tr("Reload agent profiles")).Disabled(a.busy).OnClick(a.reloadAgents)
 	}
 	p, ok := a.agents.Profile(s.agentID)
 	if !ok {
@@ -108,8 +108,8 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 	}
 	if s.running && !a.editingAgent {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, p.Name+" · Running").FontSize(11).TextColor(muted).Grow(1).MinWidth(0).SingleLine().Tooltip(p.Command)
-			a.iconButton(c, iconSettings, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
+			ui.Text(c, p.Name+a.tr(" · Running")).FontSize(11).TextColor(muted).Grow(1).MinWidth(0).SingleLine().Tooltip(p.Command)
+			a.iconButton(c, iconSettings, a.tr("Configure")).Disabled(a.busy).OnClick(func() { a.editAgent(s) })
 			label := "Expand"
 			if a.tabTerminal {
 				label = "Dock"
@@ -120,7 +120,7 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 	}
 	ui.Column(c).Gap(6).Children(func() {
 		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "AGENT").Bold().TextColor(accent)
+			ui.Text(c, a.tr("AGENT")).Bold().TextColor(accent)
 			names := make([]string, 0, len(a.agents.Profiles))
 			for _, p := range a.agents.Profiles {
 				names = append(names, p.Name)
@@ -134,11 +134,11 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 					}
 				}
 			})
-			a.iconButton(c, iconSettings, "Configure").Disabled(a.busy).OnClick(func() { a.editAgent(s) })
-			ui.PrimaryButton(c, "Launch agent").Disabled(a.busy || s.running).OnClick(func() { a.launchAgent(s) })
-			ui.Button(c, "Open shell").Disabled(a.busy || s.running).OnClick(func() { a.launchCommand(s, "") })
+			a.iconButton(c, iconSettings, a.tr("Configure")).Disabled(a.busy).OnClick(func() { a.editAgent(s) })
+			ui.PrimaryButton(c, a.tr("Launch agent")).Disabled(a.busy || s.running).OnClick(func() { a.launchAgent(s) })
+			ui.Button(c, a.tr("Open shell")).Disabled(a.busy || s.running).OnClick(func() { a.launchCommand(s, "") })
 			if strings.HasPrefix(s.data.Name, "Agent ") && !remote.Is(s.data.Dir) {
-				ui.Button(c, "Run demo agent").Disabled(a.busy || s.running).OnClick(func() {
+				ui.Button(c, a.tr("Run demo agent")).Disabled(a.busy || s.running).OnClick(func() {
 					cmd, e := a.demoCommand(s)
 					if e != nil {
 						a.reportError(e.Error())
@@ -157,12 +157,12 @@ func (a *application) agentBar(c *ui.Context, s *sessionView) {
 			editing, _ := a.agents.Profile(a.editProfile)
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, editing.Name).FontSize(11)
-				a.textInput(c.Key("agent-command"), &a.editCommand).Placeholder("CLI command, including optional arguments").Grow(1).Disabled(a.busy)
-				ui.Button(c, "Save command").Disabled(a.busy).OnClick(a.saveAgent)
-				ui.Button(c, "Cancel config").Disabled(a.busy).OnClick(func() { a.editingAgent = false })
+				a.textInput(c.Key("agent-command"), &a.editCommand).Placeholder(a.tr("CLI command, including optional arguments")).Grow(1).Disabled(a.busy)
+				ui.Button(c, a.tr("Save command")).Disabled(a.busy).OnClick(a.saveAgent)
+				ui.Button(c, a.tr("Cancel config")).Disabled(a.busy).OnClick(func() { a.editingAgent = false })
 			})
 			if a.agents.ReadError() == nil {
-				ui.Button(c, "Reload agent profiles").Disabled(a.busy).OnClick(a.reloadAgents)
+				ui.Button(c, a.tr("Reload agent profiles")).Disabled(a.busy).OnClick(a.reloadAgents)
 			}
 		}
 	})

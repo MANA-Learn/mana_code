@@ -155,9 +155,9 @@ func (a *application) sessionTerminalView(c *ui.Context, f *fileWorkspace, s *se
 	if s.term == nil {
 		ui.Column(c).Grow(1).Center().Children(func() {
 			if s.standalone {
-				ui.Button(c, "Start shell").Disabled(a.busy || !sshOnline(s.data.Dir)).OnClick(func() { a.startShell(s) })
+				ui.Button(c, a.tr("Start shell")).Disabled(a.busy || !sshOnline(s.data.Dir)).OnClick(func() { a.startShell(s) })
 			} else {
-				ui.Text(c, "Launch the session agent to use this terminal.").TextColor(muted)
+				ui.Text(c, a.tr("Launch the session agent to use this terminal.")).TextColor(muted)
 			}
 		})
 		return
@@ -191,9 +191,9 @@ func (a *application) terminalColumnView(c *ui.Context, f *fileWorkspace, col *f
 		a.agentBar(c, s)
 	}
 	ui.Row(c).Gap(4).Wrap().AlignItems(ui.Center).Children(func() {
-		ui.Button(c, "Move terminal to panel").OnClick(func() { a.terminalToPanel(f, s) })
+		ui.Button(c, a.tr("Move terminal to panel")).OnClick(func() { a.terminalToPanel(f, s) })
 		if s.standalone {
-			ui.Button(c, "Close shell").OnClick(func() { a.closeShellTab(f, s) })
+			ui.Button(c, a.tr("Close shell")).OnClick(func() { a.closeShellTab(f, s) })
 		}
 		a.terminalAttentionAction(c, s)
 	})

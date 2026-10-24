@@ -1,5 +1,7 @@
 # Mayoi 来源与复用记录
 
+2026-10-24 菜单多语言：复用固定 MyGo f58e5a0d8ba9 的 Catalog/CLDR/原生 locale API，节选其英文、简中、繁中 JSON 的原生角色翻译；MANA 添加日语、西语及命令翻译，不导入新的上游 Go 实现。原始路径、SHA-256、修改、MIT版权见 [catalog 来源](internal/localization/README.md)，测试与实机范围见 [多语言记录](docs/localization.md)。
+
 当前待办以[未完成清单](docs/remaining-work.md)为准。本页保留方案或按批次的历史来源/验证，其中旧待完成不作为当前状态；不改写原失败或来源。
 
 2026-10-23 Windows重复使用验证：新增MANA自有internal/changes/lifecycle_test.go及scripts/test-windows-package.ps1；复用现有应用项目关闭、重开和终端范围保护测试，不导入新上游源码或改变编辑器/会话/回滚实现。Mayoi/MyGo固定来源与原MIT/版权保持。两真实worktree12轮监听/外部保存及源/两会话HEAD/index保持通过，changes5项通过，三项应用用例各五轮通过，根vet通过。既有固定ZIP36文件校验后实际解压运行普通原生smoke通过；四类负面包验证拒绝，无上传或系统安装。生产源码/资源与上一434项候选保持，未重跑全量或新构建，不声称多日真实使用/无泄漏。详情见docs/windows-use-validation.md和docs/validation-local-stage.md，无提交/推送/Actions。
@@ -1268,3 +1270,15 @@ Create先解析固定HEAD并检查已提交树，拒绝检查点不支持的gitl
 静置private首尾161.493→162.120MB、句柄1056→1050，Dedicated中位20.132MB、Shared2.556→1.360MB，仍有相对预热保留；非同界面、非Go堆归因，不能称零泄漏或多日用户项目已完成。源码/脚本/随包文档1277项保持，未更改产品功能或会话兼容；无提交/推送/Actions/模型请求。用户选只本地未签名便携包、公开渠道后定，详见docs/windows-local-candidate.md。
 
 2026-10-24阶段基线入库：本批未新导入上游实现。补充产品/架构/取舍/测试边界开发快照和复现指南；固定Mayoi性能夹具字节/哈希不动，仅专用.gitattributes允许其原CR行尾，保留-text；文档与一个测试文件末尾空行清理，linediff6项复验。Git暂存树独立导出的完整根模块788项772PASS/16SKIP/0FAIL、1049.299秒、exit0与精确集合匹配，应用434项431PASS/3SKIP；普通程序与已验收SHA逐字相同，普通/诊断vet与独立SDK终端3项通过。许可证和原版权保留，真实loopback不代外部主机、交叉构建不代设备。用户授权集中提交并推送main作为后续迭代基线；Actions只手动、无构件/状态/密钥/原始日志进入Git，详细入口见docs/development-baseline-20261024.md。
+
+## 2026-10-24 五语言面板与右键菜单集中补齐
+
+固定Mayoi119343b4458453c0a52f9bce8238fc5903cd9eff、MyGo f58e5a0d8ba9和Ghostty基线不变。继续复用SDK Catalog/CLDR/原生locale流程，无新Go实现导入。目录扩展为固定SDK internal/l10n/messages/en.json、locales/zh-Hans/zh-Hans.json、locales/zh-Hant/zh-Hant.json的完整183项mygo.* 控件文字（编辑/查找替换/折叠/终端/权限/角色菜单），原ICU参数/复数/选择式保持；三份原文件精确SHA见internal/localization/README.md。SDK Copyright (c) 2026 MyGo contributors、MIT原文保留分发；MANA新增日语/西语、应用文字和测试，新增部分MANA MIT。无Mayoi品牌图形导入。
+
+改动位置为cmd/mana菜单、面板及右键菜单显示调用，internal/mayoi/editor/{view,hunks}.go、markdown/view.go只接显示翻译，settings/settings.go增加可选language偏好。原Mayoi版权/MIT保持，未改Git路径/操作ID/会话盘格式/rollback范围。动态菜单显示与操作值分离，命令面板保留原英文/ID检索；SDK/应用固定词典预计算，所属视图只缓存最后一个动态状态。设置输入补可见标签和标题换行。原生Windows smoke读取五语言实际系统菜单；其余UI保护/截图/回归证据及构件范围见docs/localization.md，未把headless菜单测试写成Mac实机。
+
+另冻结翻译前原生诊断基线完成2232.175秒/887800行输出/60会话循环、1023 OS-GPU和224 Go样本，forcedGC0，源/兄弟/活动正文及退出释放通过；静置private与Go堆自然回落，不新增产品GC策略或缩减撤销/会话保护。不是最终面板构件的多日验证，见docs/windows-long-stability-20261024.md。所有构件、状态及原始日志本地忽略；本次按用户授权集中提交/推送主分支，云Actions保持仅workflow_dispatch。
+
+本轮资源最终补验：普通最终日语程序397.267秒/53保存/61转发/177 OS-GPU样本；同源码诊断变体750.549秒/79保存/87转发/326 OS-GPU及76 Go样本、forcedGC0；源/兄弟与退出GPU释放通过，未改运行时GC或保护行为。词典首轮全量因编译旧词典与后来源码扫描混用保留1FAIL，随后固定暂存树6f1fe4332a5ccb0b3af80b24ad2d4618be71620d独立导出重跑，具体最终结果见docs/localization.md。原始诊断和构件不入Git。
+
+五语最终冻结全量：树6f1fe4332a5ccb0b3af80b24ad2d4618be71620d完整根模块799个顶层run/结束精确匹配，783PASS/16SKIP/0FAIL、exit0；应用440项437PASS/3SKIP、915.813秒。原1FAIL首轮保持799项780PASS/18SKIP/1FAIL，未改写；本轮提供实际生产目录消除两个环境跳过，保留16项外部主机/截图/权限或平台边界。76个改动Go/词典输入与冻结树按Git行尾规范一致，之后只补文档。根vet、四目标构建及Windows原生五语smoke通过。用户授权本次集中推送main，详细范围见docs/localization.md，未触发云Actions或付费模型请求。

@@ -111,7 +111,7 @@ func (a *application) railButton(c *ui.Context, key, label, initials, tip string
 	}
 	b.Children(func() {
 		if logo != nil {
-			ui.Image(c, logo).Size(24, 24).Label("Project icon " + tip)
+			ui.Image(c, logo).Size(24, 24).Label(a.tr("Project icon ") + tip)
 		} else {
 			ui.Text(c, initials).FontSize(12).Bold().TextColor(ink)
 		}
@@ -124,7 +124,7 @@ func (a *application) railButton(c *ui.Context, key, label, initials, tip string
 
 func (a *application) projectRail(c *ui.Context) {
 	a.syncProjectLogos()
-	rail := ui.Column(c.Key("project-rail")).Width(projectRailWidth).Shrink(0).Background(panel).Padding(5).Gap(7).Label("Project tabs")
+	rail := ui.Column(c.Key("project-rail")).Width(projectRailWidth).Shrink(0).Background(panel).Padding(5).Gap(7).Label(a.tr("Project tabs"))
 	a.projectRailDrop(rail, "")
 	rail.Children(func() {
 		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
@@ -135,7 +135,7 @@ func (a *application) projectRail(c *ui.Context) {
 					if count > 0 {
 						label = fmt.Sprintf("● %s  (%d)", label, count)
 					}
-					tab := a.railButton(c, "project:"+root, label, projectInitials(filepath.Base(root)), root, a.project == root, count, a.projectLogo(root), func() { a.showProject(root) }).Label("Project tab " + label).Drag(projectRailDrag{root})
+					tab := a.railButton(c, "project:"+root, label, projectInitials(filepath.Base(root)), root, a.project == root, count, a.projectLogo(root), func() { a.showProject(root) }).Label(a.tr("Project tab ") + label).Drag(projectRailDrag{root})
 					railDirty(tab, a.projectDirty(root))
 					a.projectRailDrop(tab, root)
 					if _, over := ui.DragOver[projectRailDrag](tab); over {
@@ -157,8 +157,8 @@ func (a *application) projectRail(c *ui.Context) {
 				}
 			})
 		})
-		ui.Button(c, "+").Label("Projects and sessions").Tooltip("Expand projects and create an isolated session").OnClick(func() { a.projectNavExpanded = true })
-		ui.Button(c, "…").Label("Open project folder").Tooltip("Open another folder in this window").OnClick(a.openProject)
+		ui.Button(c, "+").Label(a.tr("Projects and sessions")).Tooltip(a.tr("Expand projects and create an isolated session")).OnClick(func() { a.projectNavExpanded = true })
+		ui.Button(c, "…").Label(a.tr("Open project folder")).Tooltip(a.tr("Open another folder in this window")).OnClick(a.openProject)
 	})
 }
 

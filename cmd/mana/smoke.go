@@ -77,6 +77,7 @@ func (a *application) smoke(report string) {
 					result["native_system_menu_reachable"] = chrome.menuReachable()
 					result["native_caption_buttons"] = chrome.buttons
 					result["native_caption_actions"] = chrome.controls
+					result["native_menu_languages"] = chrome.languages
 				}
 			}
 			if finished.Swap(true) {

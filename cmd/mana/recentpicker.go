@@ -80,8 +80,8 @@ func (a *application) recentPickerView(c *ui.Context) {
 			r.open = false
 		}
 		back.Children(func() {
-			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label("Open Recent").Children(func() {
-				in := a.textInput(c, &r.query).Label("Open Recent").Placeholder("Find a recent folder").AutoFocus()
+			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Padding(12).Gap(8).Background(panel).Border(1, a.pal.Border).Radius(10).Role(ui.RoleDialog).Label(a.tr("Open Recent")).Children(func() {
+				in := a.textInput(c, &r.query).Label(a.tr("Open Recent")).Placeholder(a.tr("Find a recent folder")).AutoFocus()
 				if in.Changed() {
 					r.sel = 0
 				}
@@ -97,7 +97,7 @@ func (a *application) recentPickerView(c *ui.Context) {
 				ui.Scroll(c).MaxHeight(380).Children(func() {
 					ui.Column(c).Gap(2).Children(func() {
 						for i, m := range results {
-							row := ui.ButtonBase(c.Key(r.dirs[m.Index])).Label("Open "+r.dirs[m.Index]).FillWidth().MinHeight(32).Padding(5, 8)
+							row := ui.ButtonBase(c.Key(r.dirs[m.Index])).Label(a.tr("Open ")+r.dirs[m.Index]).FillWidth().MinHeight(32).Padding(5, 8)
 							if i == r.sel {
 								row.Background(a.pal.Active)
 								row.ScrollIntoView()
@@ -108,13 +108,13 @@ func (a *application) recentPickerView(c *ui.Context) {
 							row.Children(func() { ui.Text(c, r.names[m.Index]).SingleLine().Grow(1).MinWidth(0) })
 						}
 						if len(results) == 0 {
-							ui.Text(c, "No matching recent folders").TextColor(muted).Padding(10)
+							ui.Text(c, a.tr("No matching recent folders")).TextColor(muted).Padding(10)
 						}
 					})
 				})
 				ui.Row(c).Gap(8).Children(func() {
-					ui.Button(c, "Clear recent folder history").OnClick(a.clearRecent)
-					ui.Button(c, "Close recent folders").OnClick(func() { a.cancelCommandMacro(); r.open = false })
+					ui.Button(c, a.tr("Clear recent folder history")).OnClick(a.clearRecent)
+					ui.Button(c, a.tr("Close recent folders")).OnClick(func() { a.cancelCommandMacro(); r.open = false })
 				})
 			})
 		})

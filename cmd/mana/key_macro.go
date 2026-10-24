@@ -270,6 +270,6 @@ func (a *application) commandMacroView(c *ui.Context) {
 	if a.macroPromptOpen() {
 		label += " · waiting for input"
 	}
-	ui.Button(c, fmt.Sprintf("Macro %d · Cancel", chain.done)).Label("Cancel command macro").Tooltip(label).
+	ui.Button(c, fmt.Sprintf(a.tr("Macro %d · Cancel"), chain.done)).Label(a.tr("Cancel command macro")).Tooltip(label).
 		MaxWidthPercent(100).MinWidth(0).Height(22).FontSize(11).SingleLine().OnClick(a.cancelCommandMacro)
 }

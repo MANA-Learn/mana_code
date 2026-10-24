@@ -136,11 +136,11 @@ func (a *application) keybindingsView(c *ui.Context) {
 	k.focus = placeInput // Keep custom bindings out of the editor of their own rules.
 	ui.Column(c).Fill().Gap(12).Children(func() {
 		ui.Row(c).Wrap().Gap(8).Children(func() {
-			ui.Text(c, "Keyboard Shortcuts").FontSize(23).Bold().Grow(1)
-			ui.Button(c, "Open Keyboard Shortcuts (JSON)").Disabled(a.busy).OnClick(a.openKeybindingsJSON)
-			ui.Button(c, "Apply keybindings").Disabled(a.busy).OnClick(a.saveKeybindings)
-			ui.Button(c, "Reload keybindings").Disabled(a.busy).OnClick(a.reloadKeybindingsDraft)
-			ui.Button(c, "Close keybindings").Disabled(a.busy).OnClick(func() {
+			ui.Text(c, a.tr("Keyboard Shortcuts")).FontSize(23).Bold().Grow(1)
+			ui.Button(c, a.tr("Open Keyboard Shortcuts (JSON)")).Disabled(a.busy).OnClick(a.openKeybindingsJSON)
+			ui.Button(c, a.tr("Apply keybindings")).Disabled(a.busy).OnClick(a.saveKeybindings)
+			ui.Button(c, a.tr("Reload keybindings")).Disabled(a.busy).OnClick(a.reloadKeybindingsDraft)
+			ui.Button(c, a.tr("Close keybindings")).Disabled(a.busy).OnClick(func() {
 				a.cancelCommandMacro()
 				k.open = false
 				if _, d := a.activeDocument(); d != nil {
@@ -149,14 +149,14 @@ func (a *application) keybindingsView(c *ui.Context) {
 			})
 		})
 		ui.Text(c, keymap.Path(a.settings.Path())).FontSize(11).TextColor(muted).Selectable()
-		ui.Text(c, "JSONC · key/chord, command, args, when · Ctrl on Windows/Linux, Cmd on macOS").TextColor(muted)
+		ui.Text(c, a.tr("JSONC · key/chord, command, args, when · Ctrl on Windows/Linux, Cmd on macOS")).TextColor(muted)
 		// This field deliberately uses native text editing without the custom
 		// map, so a printable-key binding cannot lock someone out of fixing it.
-		ui.TextArea(c, &k.draft).Label("Keybindings JSONC").Font(reviewFont()).FontSize(13).Grow(1).MinHeight(180).ReadOnly(a.busy)
+		ui.TextArea(c, &k.draft).Label(a.tr("Keybindings JSONC")).Font(reviewFont()).FontSize(13).Grow(1).MinHeight(180).ReadOnly(a.busy)
 		if k.error != "" {
 			ui.Text(c, k.error).TextColor(amber).Selectable()
 		}
-		ui.Text(c, `Example: { "key": "ctrl+k s", "command": "file.save", "when": "editorTextFocus" }`).FontSize(11).TextColor(muted)
-		ui.Text(c, "Use -command to remove a default binding. External saves reload automatically; invalid files keep the last valid map.").FontSize(11).TextColor(muted)
+		ui.Text(c, a.tr(`Example: { "key": "ctrl+k s", "command": "file.save", "when": "editorTextFocus" }`)).FontSize(11).TextColor(muted)
+		ui.Text(c, a.tr("Use -command to remove a default binding. External saves reload automatically; invalid files keep the last valid map.")).FontSize(11).TextColor(muted)
 	})
 }

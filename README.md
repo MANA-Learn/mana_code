@@ -8,6 +8,8 @@
 
 本次主分支基线：[2026-10-24产品与开发快照](docs/development-baseline-20261024.md) · [开发与复现指南](docs/development.md) · [当前待办](docs/remaining-work.md)。后续在此基础上迭代；本地未签名测试包和正式公开发行分别管理。
 
+产品文档：[详细功能介绍](docs/product-overview.md) · [使用手册](docs/user-manual.md) · [界面多语言与范围](docs/localization.md)。
+
 ## 当前能力
 
 | 工作 | 已接入的本地功能 |
@@ -21,49 +23,34 @@
 | 终端 | Ghostty VT；底部面板或编辑区多标签；本地与 SSH shell；截图 / 文件粘贴、远程上传与可取消传输 |
 | 预览与键盘 | Markdown 实时预览、图片 / SVG 查看；基础 Vim；命令面板、符号跳转；JSONC 快捷键、chord 和命令宏 |
 | 远程开发 | 系统 OpenSSH、主机 / 目录选择、远程文件、终端、隔离会话与 diff；端口转发、断线提醒及重连 |
-| 外观与设置 | Mayoi、Claude、Qoder、Matrix（代码雨），明暗与系统外观；图形设置及 Settings / Keyboard Shortcuts JSON；响应式底栏、缩进与行尾菜单 |
+| 外观与设置 | Mayoi、Claude、Qoder、Matrix（代码雨），明暗与系统外观；图形设置及 Settings / Keyboard Shortcuts JSON；响应式底栏、缩进与行尾菜单；英/日/简中/繁中/西语菜单、右键菜单及主要面板 |
 
 “已接入”表示源码中有对应实现，不代表所有平台实机或完整性能已通过。完整命令及边界见 [Mayoi 对照清单](docs/mayoi-parity.md)，操作保护和特殊条目限制见 [验收说明](docs/prototype-acceptance.md)。
 
 ## 当前验证进展
 
-当前状态与下一步集中维护在[未完成清单](docs/remaining-work.md)，功能范围见[Mayoi映射](docs/mayoi-parity.md)，保护与限制见[验收说明](docs/prototype-acceptance.md)。不再在README中堆叠互相覆盖的历史“待完成”段落。
+本轮补齐五语言主菜单、命令面板、右键菜单、设置/会话/搜索/SCM/审阅/SSH等主要面板，以及SDK183项控件文字。命令ID、文件内容、路径与agent输出保持原样；底层工具错误及部分动态技术提示保留原文。操作与维护范围见[多语言说明](docs/localization.md)。
 
-固定Windows主开发，先收敛本地可完成的发布工作，再集中进入Mac阶段；两平台分别完成发布门槛，见[交付计划](docs/next-milestone.md)。Windows新增[完整便携包制作与校验](docs/windows-distribution.md)，本地构件不等于公开发布。
+- **Windows功能回归**：最终未签名production模式本地构件已通过完整原生smoke，实际系统弹出菜单逐种验证五语；终端、通知/注意力、自动diff、hunk和源/兄弟保护通过。构件/真实CLI模块13项、catalog5项、UI/菜单/设置等31项及根go vet通过；冻结根模块799个顶层用例全部结束：783通过、16条件跳过、0失败，exit0；应用440项437通过/3跳过。完整范围和首轮失败见[验证记录](docs/localization.md)。
+- **资源稳定性**：翻译前冻结基线完成37.203分钟、887800行输出和60次会话循环，静置内存自然回落；最终普通日语版另397.267秒、53保存/61转发通过。同源码诊断750.549秒、79保存/87转发、无强制GC，预热/末次HeapAlloc约27.4MB、goroutine16，运行时未归还估算增加约6.5MB；相对预热仍约8MB进程保留，不称零泄漏或多日使用结项。源/兄弟保护与退出进程/GPU释放通过，见[分组证据](docs/windows-long-stability-20261024.md)。
+- **已有设备结果**：Windows与Intel Mac此前完整原生smoke及本机签名更新/重启通过；Mac中文输入/保存撤销、菜单快捷键由用户确认，截图附件粘贴未测。Windows实际S0休眠/唤醒已通过。本轮新Mac/Linux构件只有交叉构建，五语Mac面板尚未实机验证。
+- **仍有性能差距**：Windows/Intel Mac各完成16入口、21场景、252样本覆盖；Mac SCM状态帧2.416ms对Mayoi0.868ms，未达到完整性能目标。同源MANA A/B候选无明确收益，未接入。具体范围见[Mac性能](docs/macos-performance-results.md)、[SCM诊断](docs/macos-scm-profile.md)与[Windows启动](docs/windows-native-startup.md)。
+- **发布状态**：当前仅本地未签名测试构件，未配置公开feed/key，公开渠道后定。源码推送不等于公开二进制发行或Apple签名公证；[发布门槛](docs/release-readiness.md)、[本地候选](docs/windows-local-candidate.md)分别记录。Actions仅手动触发，本次不运行云验证。
 
-核心工作流已经实现；距离首个正式可用版本，重点是稳定性结项、冻结候选包回归和公开分发准备，见[首发剩余工作](docs/first-usable-release.md)。[GPU与休眠恢复验证](docs/windows-gpu-resume.md)分别记录本应用资源计数、隔离原生恢复和真实系统睡眠，三者不混称通过。
+后续继续Windows真实项目/更长静置与多日使用；外部SSH、真实symlink权限、Apple Silicon/Linux设备和部分跨应用输入仍待验证。固定Windows主开发，Mac需求集中安排，不逐项等待确认。[当前待办](docs/remaining-work.md)是唯一汇总，[交付计划](docs/next-milestone.md)记录平台顺序。历史失败、修复与旧构件范围保留在[验证历史摘要](docs/validation-history-through-20261024.md)、[开发历史](HISTORY.md)、UPSTREAM和各专项记录中。
 
-2026-10-24已按用户选择准备[Windows本地测试候选](docs/windows-local-candidate.md)：未签名便携包，公开渠道稍后决定。完整解压约24.762MB，实际解压原生smoke、CLI及同源码本机签名更新/重启流程通过；当前普通包未配置公开自动更新，不将本地测试当作正式公开发布。
-
-Windows 最新 GPU/恢复队列完成 17.2 分钟、60 次会话循环与 8 次隔离原生恢复，472 个 OS/GPU、104 个未强制 GC 的 Go 样本；退出后进程组归零、GPU 实例消失，源/兄弟/活动正文保护通过。静置仍有资源保留，不据此声明零泄漏。2026-10-24 用户完成真实 S0 休眠/唤醒，已核对系统事件及完整报告通过；无睡眠反向队列仍保持正确拒绝。多日使用继续待完成。
-
-- Windows、Intel Mac完整原生smoke及实际签名更新/重启通过。Mac中文输入/保存撤销、顶部菜单和⌘P/⌘S/⌘⇧P已由用户确认；截图附件粘贴未测。
-- 配置启动恢复批次完整应用432项：429通过、3跳过，809.728秒，精确用例集合及源码指纹保持。两项按需截图随后分别通过并查看；真实符号链接权限项仍缺验证。原431项及核心junction夹具首次失败/隔离复测继续保留在历史验证记录，不改写失败。
-- Windows和Intel Mac各完成16性能入口/21场景/252样本覆盖。Mac SCM状态帧2.416ms对Mayoi0.868ms，范围无重叠；仍未达到全部性能目标。[Mac调用栈诊断](docs/macos-scm-profile.md)专项计时、四个CPU表及最终诊断PASS已返回，本地功能/验证继续推进。重复模型重建候选收益不足，未接入。
-- [Windows原生启动](docs/windows-native-startup.md)已取得12次有效正文证明：MANA/Mayoi中位475.19/462.52ms，窗口发现107.05/91.95ms；范围与观察器开销分开记录。此为配置恢复改动前的会话创建修复快照，其他平台及物理输入/长期负载仍缺验证。
-- 损坏agents.json现在只读降级，运行中被外部改坏也在保存前拒绝覆盖；修复后可Reload agent profiles，窗口与终端保持，见[故障恢复](docs/recovery.md)。已完成相关测试、四目标构建及Windows正常/损坏配置原生验证；配置启动恢复批次432项完整回归已通过（429通过/3跳过，截图补测）；随后运行中保护新增相关回归与原生验证通过，未冒充重跑全量。
-- 后续恢复收尾修复agent保存覆盖已有agents.json.tmp的问题，新增真实进程异常退出后锁/端点接管及兄弟实例保护验证；相关模块/应用/构件回归、Windows普通原生smoke与当前源码实际签名更新重启通过。Mac同源A/B原2.0475385ms、候选2.145007ms，候选约+4.76%不采用，无需重测；保留原实现继续Windows收尾。
-- 最新设置恢复修复：保存拒绝覆盖无法加载的原设置/布局，错误包含路径，保留原文件和当前设置；JSON语法合法但字段类型错误也受保护。完整settings19项、应用新2项及冻结源码全量434项（431通过/3跳过，902.972秒）通过，源码与用例集合保持。两截图随后通过并查看；构件/CLI13项、根vet、四目标构建、Windows普通原生smoke及真实签名更新重启通过，真实symlink权限仍缺。
-- [Windows重复使用验证](docs/windows-use-validation.md)新增两会话12轮真实文件监听/外部保存，三项关闭重开/终端保护用例各五轮通过；既有固定ZIP也已完整解压、校验并运行原生smoke。新增PowerShell 7脚本可重复验证候选包。没有修改运行时代码；短测不等同多日真实使用或无泄漏证明。
-- [Windows原生资源观察](docs/windows-resource-validation.md)补充同一进程的外部保存/CLI转发负载、停止负载后的资源采样、正文可读和退出清理检查；失败队列单独保留。真实ConPTY延迟启动/关闭回归重复10次通过。资源样本不替代多日项目使用、终端持续输出或GPU内存验证。
-- [内存增长定位](docs/windows-memory-origin.md)确认外部刷新撤销历史中的整文复制保留；共享未变化文本块后，独立8文件/16,000次刷新控制的存活Go堆约63.4→2.54 MB，每文件1000步撤销保持。该控制使用强制GC，原生长队列另记，不代表产品总内存同比下降或全部增长已解决。
-- [终端与会话资源验证](docs/windows-terminal-resources.md)增加真实持续输出、关闭重开和静置后的 heap/goroutine 观测；已复现并修复关闭后不再绘制时的原生输入对象释放缺口。较长应用队列与独立强制回收控制分开记录，不把缓存回落等同多日无泄漏。
-- 正确加载会话的普通/诊断资源队列分别完成约36.1/26.5分钟，源与会话保护及退出清理通过；先前松散文件误用相对状态路径的范围已修正记录。另修复设置读取/保存冲突，并为Windows短暂rename占用加入带路径/正文复查的有限保存重试。最终完整应用434项：431通过/3跳过/零失败，根vet、四目标构建及Windows原生smoke通过；Mac/Linux新包仍只有交叉构建。
-- 整体长期使用验证仍待完成；外部SSH、Apple Silicon/Linux设备及部分系统集成缺实测。公开更新服务与Apple签名公证尚未完成。
-
-数据与失败记录见[本地验证](docs/validation-local-stage.md)、[Windows性能](docs/performance-current-cohort.md)、[Mac性能](docs/macos-performance-results.md)。早期版本与阶段结论保留在[开发历史](HISTORY.md)、来源及原始验证记录中。
 ## 平台与体积
 
 最新完整分发如下（十进制 MB，含原生终端库、资源、说明及许可证）：
 
 | 平台 | 架构 | 完整目录 | 已有证据 |
 | --- | --- | ---: | --- |
-| Windows | x64 | 24.762 MB | 最新便携ZIP完整解压含校验清单；实际解压smoke、CLI和本机更新重启回归通过 |
-| macOS | Apple Silicon | 22.567 MB | 交叉构建及未签名 bundle；尚无实机结果 |
-| macOS | Intel x64 | 24.496 MB | 此前.app用户实机smoke/正常open通过；本批新包仅交叉构建，未签名/公证 |
-| Linux | x64 | 24.208 MB | 2026-10-24普通交叉构建；GUI 待实机验证 |
+| Windows | x64 | 25.220 MB | 本轮未签名production模式本地目录；Windows运行与回归范围见[多语言记录](docs/localization.md) |
+| macOS | Apple Silicon | 23.016 MB | 本轮交叉构建及未签名.app；尚无该架构实机结果 |
+| macOS | Intel x64 | 24.951 MB | 本轮交叉构建及未签名.app；此前英语版本实机smoke/更新/IME通过，未外推本轮五语 |
+| Linux | x64 | 24.663 MB | 本轮普通交叉构建；GUI待实机验证 |
 
-Windows为2026-10-24最新便携ZIP完整解压（24,762,213B，含校验清单），对应平铺构建24,758,626B、ZIP10,790,959B；Linux为同日完整平铺分发24,207,631B。Mac数字保留2026-10-23输入释放修正后的原构建范围，未冒充新包实机通过。约20 MB为优化目标，当前上限30 MB；系统Git、SSH、agent CLI和用户数据单独统计。macOS包尚未签名、公证，此前实机范围见[Intel Mac验证](docs/macos-intel-validation.md)。
+完整目录为`build/panels-release-20261024`，Windows25,219,933B、Linux24,663,306B、Intel Mac .app24,951,092B、Apple Silicon .app23,016,430B，含库/资源/说明/许可证。不是此前ZIP的解压数或校验值。约20MB为优化目标，当前上限30MB；系统Git/SSH、agent CLI和用户数据另计。包未签名、未配置公开feed/key；此前设备证据见[Intel Mac验证](docs/macos-intel-validation.md)。
 
 ## 从源码运行
 

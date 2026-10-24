@@ -588,13 +588,13 @@ func (a *application) fileLayoutBanner(c *ui.Context, f *fileWorkspace) {
 	s := a.layoutState(f)
 	if s.restoring {
 		ui.Row(c).Gap(8).Children(func() {
-			ui.Text(c, "Restoring saved tabs…").TextColor(muted).Grow(1)
-			ui.Button(c, "Cancel restoring tabs").OnClick(func() { a.cancelLayoutRestore(f) })
+			ui.Text(c, a.tr("Restoring saved tabs…")).TextColor(muted).Grow(1)
+			ui.Button(c, a.tr("Cancel restoring tabs")).OnClick(func() { a.cancelLayoutRestore(f) })
 		})
 	} else if s.failed {
 		ui.Row(c).Gap(8).Children(func() {
-			ui.Text(c, "Saved tabs are not loaded; their layout is kept.").TextColor(muted).Grow(1)
-			ui.Button(c, "Retry restoring tabs").OnClick(func() { s.failed, s.loaded = false, false; a.beginFileLayout(f) })
+			ui.Text(c, a.tr("Saved tabs are not loaded; their layout is kept.")).TextColor(muted).Grow(1)
+			ui.Button(c, a.tr("Retry restoring tabs")).OnClick(func() { s.failed, s.loaded = false, false; a.beginFileLayout(f) })
 		})
 	}
 }

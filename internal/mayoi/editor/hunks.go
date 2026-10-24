@@ -8,6 +8,7 @@ package editor
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/localization"
 	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/theme"
 	"strings"
@@ -153,6 +154,8 @@ func (d *Document) RevertChange(h linediff.Hunk) bool {
 }
 
 func (d *Document) changeWidgets(c *ui.Context, g geometry, first, last int, gutterW, viewW, viewH float32) {
+	manaLocale := c.Locale()
+
 	revision, version := d.changes.Revision, d.Version()
 	current := func() bool { return d.Version() == version && d.changes.Revision == revision }
 	base, hs, _ := d.Changes()
@@ -176,7 +179,7 @@ func (d *Document) changeWidgets(c *ui.Context, g geometry, first, last int, gut
 		if bottom <= top {
 			continue
 		}
-		b := ui.ButtonBase(c.Key(fmt.Sprintf("git-mark:%d", h.B))).Absolute().Left(gutterW-9).Top(top).Size(11, bottom-top).Label(fmt.Sprintf("Git change line %d", line+1)).Tooltip("Show Change")
+		b := ui.ButtonBase(c.Key(fmt.Sprintf("git-mark:%d", h.B))).Absolute().Left(gutterW-9).Top(top).Size(11, bottom-top).Label(fmt.Sprintf(localization.Label(manaLocale, "Git change line %d"), line+1)).Tooltip(localization.Label(manaLocale, "Show Change"))
 		if b.Clicked() && current() {
 			d.peekLine(h.B)
 		}
@@ -201,24 +204,24 @@ func (d *Document) changeWidgets(c *ui.Context, g geometry, first, last int, gut
 	}
 	y := 8 + g.top(min(h.B+h.BLen, n)) - d.vscroll.Y
 	y = min(max(float32(0), y), max(float32(0), viewH-100-float32(min(h.ALen, 12))*d.font.lineH))
-	ui.Column(c.Key("hunk-peek")).Absolute().Top(y+1).Left(gutterW-4).Width(max(float32(120), viewW-gutterW-16)).MaxHeight(max(float32(80), viewH-8)).Radius(6).Clip().Background(p.Chrome).Border(1, p.Border).Role(ui.RoleToolbar).Label("Change").Children(func() {
+	ui.Column(c.Key("hunk-peek")).Absolute().Top(y+1).Left(gutterW-4).Width(max(float32(120), viewW-gutterW-16)).MaxHeight(max(float32(80), viewH-8)).Radius(6).Clip().Background(p.Chrome).Border(1, p.Border).Role(ui.RoleToolbar).Label(localization.Label(manaLocale, "Change")).Children(func() {
 		ui.Row(c).Wrap().Gap(5).Padding(5).Children(func() {
-			ui.Text(c, fmt.Sprintf("Change %d of %d since HEAD", k+1, len(hs))).FontSize(11).TextColor(p.Muted)
+			ui.Text(c, fmt.Sprintf(localization.Label(manaLocale, "Change %d of %d since HEAD"), k+1, len(hs))).FontSize(11).TextColor(p.Muted)
 			if d.onStageChange != nil {
-				ui.Button(c, "Stage Change").Disabled(d.stageChangeAllowed != nil && !d.stageChangeAllowed(d)).OnClick(func() {
+				ui.Button(c, localization.Label(manaLocale, "Stage Change")).Disabled(d.stageChangeAllowed != nil && !d.stageChangeAllowed(d)).OnClick(func() {
 					if current() {
 						d.onStageChange(d, h)
 					}
 				})
 			}
-			ui.Button(c, "Revert Change (buffer)").Disabled(d.locked()).OnClick(func() {
+			ui.Button(c, localization.Label(manaLocale, "Revert Change (buffer)")).Disabled(d.locked()).OnClick(func() {
 				if current() {
 					d.RevertChange(h)
 				}
 			})
-			ui.Button(c, "Previous Change").OnClick(func() { d.StepChange(-1) })
-			ui.Button(c, "Next Change").OnClick(func() { d.StepChange(1) })
-			ui.Button(c, "Close Change").OnClick(func() { d.peekChange = nil; d.Focus() })
+			ui.Button(c, localization.Label(manaLocale, "Previous Change")).OnClick(func() { d.StepChange(-1) })
+			ui.Button(c, localization.Label(manaLocale, "Next Change")).OnClick(func() { d.StepChange(1) })
+			ui.Button(c, localization.Label(manaLocale, "Close Change")).OnClick(func() { d.peekChange = nil; d.Focus() })
 		})
 		if h.ALen > 0 && base != nil {
 			ui.Scroll(c).MaxHeight(max(float32(24), viewH/2)).Children(func() {
@@ -235,7 +238,7 @@ func (d *Document) changeWidgets(c *ui.Context, g geometry, first, last int, gut
 						ui.Text(c, line).Font(d.font.family).FontSize(d.font.size).FontWeight(d.font.weight).FontFeatures(d.font.featureList()...).SingleLine().TextColor(p.Text)
 					}
 					if h.ALen > 12 {
-						ui.Text(c, fmt.Sprintf("… %d more lines", h.ALen-12)).FontSize(11).TextColor(p.Faint)
+						ui.Text(c, fmt.Sprintf(localization.Label(manaLocale, "… %d more lines"), h.ALen-12)).FontSize(11).TextColor(p.Faint)
 					}
 				})
 			})

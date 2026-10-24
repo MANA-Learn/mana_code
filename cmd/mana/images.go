@@ -303,7 +303,7 @@ func (a *application) imageTabs(c *ui.Context, f *fileWorkspace) {
 			label = "▸ " + label
 		}
 		ui.Button(c.Key(v.path+":image"), label).OnClick(func() { a.selectImage(f, v) })
-		ui.Button(c.Key(v.path+":image-close"), "×").Label("Close image " + filepath.Base(v.path)).OnClick(func() { a.closeImageTab(f, v) })
+		ui.Button(c.Key(v.path+":image-close"), "×").Label(a.tr("Close image ") + filepath.Base(v.path)).OnClick(func() { a.closeImageTab(f, v) })
 	}
 }
 
@@ -320,11 +320,11 @@ func (a *application) imageView(c *ui.Context, f *fileWorkspace, v *imageTab) {
 			label = fmt.Sprintf("%s · %d × %d · %d bytes", label, v.image.Width, v.image.Height, v.image.Bytes)
 		}
 		ui.Text(c, label).SingleLine().Grow(1).MinWidth(0).FontSize(11)
-		ui.Button(c, "Zoom out image").OnClick(func() { v.view.Zoom(-1) })
+		ui.Button(c, a.tr("Zoom out image")).OnClick(func() { v.view.Zoom(-1) })
 		ui.Text(c, v.view.Percent()).FontSize(11)
-		ui.Button(c, "Zoom in image").OnClick(func() { v.view.Zoom(1) })
-		ui.Button(c, "Fit image").OnClick(func() { v.view.Zoom(0) })
-		ui.Button(c, "Reload image").Disabled(v.loading).OnClick(func() { a.loadImage(f, v) })
+		ui.Button(c, a.tr("Zoom in image")).OnClick(func() { v.view.Zoom(1) })
+		ui.Button(c, a.tr("Fit image")).OnClick(func() { v.view.Zoom(0) })
+		ui.Button(c, a.tr("Reload image")).Disabled(v.loading).OnClick(func() { a.loadImage(f, v) })
 	})
 	if v.err != "" {
 		ui.Text(c, v.err).TextColor(amber)
@@ -334,7 +334,7 @@ func (a *application) imageView(c *ui.Context, f *fileWorkspace, v *imageTab) {
 		if v.err != "" {
 			text = "Cannot show this image. The file is unchanged."
 		}
-		ui.Column(c).Grow(1).Center().Children(func() { ui.Text(c, text).TextColor(muted) })
+		ui.Column(c).Grow(1).Center().Children(func() { ui.Text(c, a.tr(text)).TextColor(muted) })
 		return
 	}
 	pane := v.view.Render(c, a.pal, "Image "+filepath.Base(v.path))

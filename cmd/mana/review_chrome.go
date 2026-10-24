@@ -8,12 +8,12 @@ package main
 import "github.com/egoist/mygo/ui"
 
 func (a *application) sessionReviewLayout(c *ui.Context, s *sessionView) {
-	a.iconButton(c, iconColumns, "Review layout").Menu(func(m *ui.Menu) {
+	a.iconButton(c, iconColumns, a.tr("Review layout")).Menu(func(m *ui.Menu) {
 		for _, choice := range []struct{ key, label string }{
 			{"", "Auto diff layout"}, {"split", "Side by side"}, {"inline", "Unified diff"},
 		} {
 			checked := s.reviewAuto && choice.key == "" || !s.reviewAuto && (s.reviewSplit && choice.key == "split" || !s.reviewSplit && choice.key == "inline")
-			if m.Item(choice.label).Checked(checked).Chosen() {
+			if m.Item(a.tr(choice.label)).Checked(checked).Chosen() {
 				setReviewLayout(s, choice.key)
 			}
 		}

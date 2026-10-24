@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"mana/internal/localization"
 	"mana/internal/mayoi/vfs"
 )
 
@@ -100,6 +101,8 @@ type legacy struct {
 // Prefs are the settings a person chooses, which an edit of the file
 // applies as Mayoi runs: not the windows and the layout it keeps itself.
 type Prefs struct {
+	// MANA menu language; empty retains the previous English default.
+	Language string `json:"language,omitempty"`
 	// MANA: pause decorative animation; no effect on terminal output.
 	ReduceMotion bool    `json:"reduceMotion,omitempty"`
 	FontSize     float32 `json:"fontSize"`
@@ -378,6 +381,7 @@ func (s *Settings) layOut(old oldLayout) {
 // normalize keeps the preferences in their bounds, the defaults where the
 // file leaves them out or makes no sense.
 func (s *Settings) normalize() {
+	s.Language = localization.NormalizeChoice(s.Language)
 	if s.Appearance != "" && s.Appearance != "light" && s.Appearance != "dark" && s.Appearance != "matrix" && s.Appearance != "claude" {
 		s.Appearance = ""
 	}

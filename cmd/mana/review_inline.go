@@ -82,7 +82,7 @@ func (a *application) inlineReviewNotes(c *ui.Context, s *sessionView, file revi
 }
 
 func (a *application) reviewNoteCard(c *ui.Context, root string, r *reviewState, n *reviewnote.Note) {
-	card := ui.Column(c.Key("inline-note:"+n.ID)).Padding(8).Gap(5).Margin(4, 8).Background(panel).Border(1, a.pal.Border).Radius(6).Label("Review comment " + n.ID)
+	card := ui.Column(c.Key("inline-note:"+n.ID)).Padding(8).Gap(5).Margin(4, 8).Background(panel).Border(1, a.pal.Border).Radius(6).Label(a.tr("Review comment ") + n.ID)
 	if r.focusID == n.ID {
 		card.BorderColor(accent)
 		card.ScrollIntoView()
@@ -95,8 +95,8 @@ func (a *application) reviewNoteCard(c *ui.Context, root string, r *reviewState,
 				label += " · outdated"
 			}
 			ui.Text(c, label).FontSize(11).TextColor(muted).Grow(1)
-			ui.Button(c, "Edit inline comment").Disabled(a.busy).OnClick(func() { a.startReviewDraft(root, n) })
-			ui.Button(c, "Open comment list").OnClick(func() { a.reviewRoot = root })
+			ui.Button(c, a.tr("Edit inline comment")).Disabled(a.busy).OnClick(func() { a.startReviewDraft(root, n) })
+			ui.Button(c, a.tr("Open comment list")).OnClick(func() { a.reviewRoot = root })
 		})
 		if n.Outdated {
 			ui.Text(c, reviewQuotePreview(n.Snippet)).Font(reviewFont()).FontSize(11).TextColor(muted).Selectable()

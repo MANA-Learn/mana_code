@@ -172,21 +172,21 @@ func (g *scmState) scmActionEntries(r scmRow) []git.Entry {
 }
 
 func (a *application) scmSelectionMenu(m *ui.Menu, f *fileWorkspace, row scmRow) {
-	if m.Item("Open Changes").Chosen() {
+	if m.Item(a.tr("Open Changes")).Chosen() {
 		a.post(func() { a.chooseSCMRow(f, row, true) })
 	}
-	if m.Item(scmOpenPathLabel(row.entry)).Disabled(a.busy || f.closed || row.entry.Letter() == 'D' && row.group != groupStaged).Chosen() {
+	if m.Item(a.tr(scmOpenPathLabel(row.entry))).Disabled(a.busy || f.closed || row.entry.Letter() == 'D' && row.group != groupStaged).Chosen() {
 		a.post(func() { a.openSCMEntryPath(f, row.entry) })
 	}
 	label := "Stage Changes"
 	if row.group == groupStaged {
 		label = "Unstage Changes"
 	}
-	if m.Item(label).Disabled(!a.sourceIndexAllowed(f)).Chosen() {
+	if m.Item(a.tr(label)).Disabled(!a.sourceIndexAllowed(f)).Chosen() {
 		a.post(func() { a.runSCMRowIndex(f, row) })
 	}
 	if row.group != groupStaged && row.group != groupMerge && !row.entry.Submodule() {
-		if m.Item("Discard Changes…").Disabled(!a.sourceIndexAllowed(f)).Chosen() {
+		if m.Item(a.tr("Discard Changes…")).Disabled(!a.sourceIndexAllowed(f)).Chosen() {
 			a.post(func() { a.prepareSCMDiscardRows(f, row) })
 		}
 	}

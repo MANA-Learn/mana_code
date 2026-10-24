@@ -9,6 +9,7 @@ package editor
 import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
+	"mana/internal/localization"
 	"mana/internal/mayoi/highlight"
 	"mana/internal/mayoi/linediff"
 	"mana/internal/mayoi/theme"
@@ -29,6 +30,8 @@ func codeFont() string {
 }
 
 func (d *Document) View(c *ui.Context) {
+	manaLocale := c.Locale()
+
 	if d.ViewClosed() {
 		return
 	}
@@ -62,14 +65,14 @@ func (d *Document) View(c *ui.Context) {
 		g.lines = &d.lines
 	}
 	ui.ScrollHorizontal(c.Key("editor-horizontal")).Fill().TrackScroll(&d.hscroll).Background(p.Editor).Children(func() {
-		area := ui.TextAreaBufferBase(c.Key(d.Key()), d.buf).Label("Editor "+d.name()).Font(f.family).FontSize(f.size).FontWeight(f.weight).FontFeatures(f.featureList()...).FixedLineHeight(lineHeight).TextColor(p.Text).FillHeight().Padding(8, 24, 8, gutterW)
+		area := ui.TextAreaBufferBase(c.Key(d.Key()), d.buf).Label(localization.Label(manaLocale, "Editor ")+d.name()).Font(f.family).FontSize(f.size).FontWeight(f.weight).FontFeatures(f.featureList()...).FixedLineHeight(lineHeight).TextColor(p.Text).FillHeight().Padding(8, 24, 8, gutterW)
 		if id := area.ID(); d.areaID != id {
 			d.areaID = id
 			d.resync = true
 		}
 		if d.onAddReview != nil {
 			area.ContextMenu(func(m *ui.Menu) {
-				if m.Item("Add Review Comment").Chosen() {
+				if m.Item(localization.Label(manaLocale, "Add Review Comment")).Chosen() {
 					d.onAddReview()
 				}
 				m.Separator()
@@ -335,7 +338,7 @@ func (d *Document) View(c *ui.Context) {
 			if y < float32(len(sticky))*lineHeight {
 				continue // a covered marker must not intercept a sticky-row click
 			}
-			b := ui.ButtonBase(c.Key("review-hint:"+hint.ID)).Absolute().Left(gutterW-24).Top(y).Size(12, lineHeight).Label("Review comment marker " + hint.ID).Tooltip(hint.Text).Radius(3).Background(p.Accent.Alpha(.25))
+			b := ui.ButtonBase(c.Key("review-hint:"+hint.ID)).Absolute().Left(gutterW-24).Top(y).Size(12, lineHeight).Label(localization.Label(manaLocale, "Review comment marker ") + hint.ID).Tooltip(hint.Text).Radius(3).Background(p.Accent.Alpha(.25))
 			b.Children(func() { ui.Text(c, "•").TextColor(p.Accent).FontSize(12) })
 			if b.Clicked() && d.onReviewHint != nil {
 				d.onReviewHint(hint.ID)

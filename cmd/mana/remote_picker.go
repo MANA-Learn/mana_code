@@ -500,9 +500,9 @@ func (a *application) remotePickerView(c *ui.Context) {
 			a.pickFolderRow(i)
 		}
 	}
-	title, placeholder := "Connect to Host", "Choose a host, or type user@host[:port]"
+	title, placeholder := a.tr("Connect to Host"), a.tr("Choose a host, or type user@host[:port]")
 	if r.stage != pickHost && r.conn != nil {
-		title, placeholder = "Open Folder on "+r.conn.Host, "Type the path of a folder, or ~ for home"
+		title, placeholder = fmt.Sprintf(a.tr("Open Folder on %s"), r.conn.Host), a.tr("Type the path of a folder, or ~ for home")
 	}
 	ui.Overlay(c, func() {
 		back := a.remotePickBackdrop(c, "remote")
@@ -561,7 +561,7 @@ func (a *application) pickHeader(c *ui.Context, title, placeholder string, rows 
 		}
 		ui.Icon(c, icon).FontSize(16).TextColor(p.Muted)
 		if r.stage == pickConnecting {
-			ui.Text(c, "Connecting to "+r.conn.Host+"…").FontSize(14).TextColor(p.Text).Grow(1).SingleLine()
+			ui.Text(c, a.tr("Connecting to ")+r.conn.Host+"…").FontSize(14).TextColor(p.Text).Grow(1).SingleLine()
 			ui.Spinner(c).Size(13, 13)
 			return
 		}
@@ -635,7 +635,7 @@ func (a *application) pickHeader(c *ui.Context, title, placeholder string, rows 
 
 // pickSection is the title of a group of rows of the box.
 func (a *application) pickSection(c *ui.Context, title string) {
-	ui.Text(c, strings.ToUpper(title)).FontSize(10.5).FontWeight(600).LetterSpacing(0.7).TextColor(a.pal.Faint).
+	ui.Text(c, strings.ToUpper(a.tr(title))).FontSize(10.5).FontWeight(600).LetterSpacing(0.7).TextColor(a.pal.Faint).
 		Padding(10, 10, 4)
 }
 
@@ -647,20 +647,20 @@ func (a *application) pickHostRows(c *ui.Context, extra bool, typed string, choo
 	p := a.pal
 	if !extra && len(r.results) == 0 {
 		ui.Column(c).Padding(22, 16).Gap(6).AlignItems(ui.Center).Children(func() {
-			msg, tip := "No hosts yet", "Type one to connect, as user@host, or add it to ~/.ssh/config."
+			msg, tip := a.tr("No hosts yet"), "Type one to connect, as user@host, or add it to ~/.ssh/config."
 			if typed != "" {
-				msg, tip = "No hosts match "+typed, "Press ⏎ to connect to it anyway."
+				msg, tip = fmt.Sprintf(a.tr("No hosts match %s"), typed), "Press ⏎ to connect to it anyway."
 			}
 			ui.Icon(c, remoteIconServer).FontSize(22).TextColor(p.Faint)
 			ui.Text(c, msg).FontSize(13).FontWeight(500).TextColor(p.Text)
-			ui.Text(c, tip).FontSize(12).TextColor(p.Muted).TextAlign(ui.Center)
+			ui.Text(c, a.tr(tip)).FontSize(12).TextColor(p.Muted).TextAlign(ui.Center)
 		})
 		return
 	}
 	ui.Scroll(c.Key("remote-hosts")).MaxHeight(400).Padding(4, 6, 6).Children(func() {
 		i := 0
 		if extra {
-			a.pickRow(c, 0, "remote-typed", remoteIconPlus, []ui.Span{{Text: "Connect to ", Color: p.Muted}, {Text: typed, Color: p.Text, Weight: 600}}, "", "", choose)
+			a.pickRow(c, 0, "remote-typed", remoteIconPlus, []ui.Span{{Text: a.tr("Connect to "), Color: p.Muted}, {Text: typed, Color: p.Text, Weight: 600}}, "", "", choose)
 			i++
 		}
 		grouped := typed == ""
@@ -715,16 +715,16 @@ func (a *application) pickConnecting(c *ui.Context) {
 	}
 	host := r.conn.Host
 	ui.Column(c).Padding(26, 20, 24).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "Signing in to "+host).FontSize(13.5).FontWeight(500).TextColor(p.Text)
+		ui.Text(c, a.tr("Signing in to ")+host).FontSize(13.5).FontWeight(500).TextColor(p.Text)
 		detail := r.resolved[host]
 		if detail == "" || detail == host {
-			detail = "with your keys and the SSH agent"
+			detail = a.tr("with your keys and the SSH agent")
 		} else {
-			detail = "as " + detail
+			detail = fmt.Sprintf(a.tr("as %s"), detail)
 		}
 		ui.Text(c, detail).FontSize(12).TextColor(p.Muted).SingleLine()
 		if took := time.Since(r.since); took >= 3*time.Second {
-			ui.Text(c, fmt.Sprintf("Waiting for the host · %ds", int(took.Seconds()))).FontSize(12).TextColor(p.Faint)
+			ui.Text(c, fmt.Sprintf(a.tr("Waiting for the host · %ds"), int(took.Seconds()))).FontSize(12).TextColor(p.Faint)
 		}
 		a.scheduleRemotePickTick()
 	})
@@ -746,13 +746,13 @@ func (a *application) pickFolderRows(c *ui.Context, rows []string, choose func(i
 		for i, name := range rows {
 			switch name {
 			case rowOpen:
-				label := []ui.Span{{Text: "Open ", Color: p.Muted}, {Text: path.Base(target), Color: p.Text, Weight: 600}}
+				label := []ui.Span{{Text: a.tr("Open "), Color: p.Muted}, {Text: path.Base(target), Color: p.Text, Weight: 600}}
 				a.pickRow(c, i, "remote-open", remoteIconFolderOpen, label, a.homeShort(host, target), "", choose)
 			case rowParent:
 				a.pickRow(c, i, "remote-parent", remoteIconParent, []ui.Span{{Text: "..", Color: p.Text}}, a.homeShort(host, path.Dir(dir)), "", choose)
 			default:
 				if dirs == 0 {
-					a.pickSection(c, "Folders in "+path.Base(dir))
+					a.pickSection(c, fmt.Sprintf(a.tr("Folders in %s"), path.Base(dir)))
 				}
 				dirs++
 				spans := []ui.Span{{Text: name, Color: p.Text}}
@@ -768,13 +768,13 @@ func (a *application) pickFolderRows(c *ui.Context, rows []string, choose func(i
 		msg := ""
 		switch {
 		case r.dir != dir:
-			msg = "Reading " + dir + "…"
+			msg = fmt.Sprintf(a.tr("Reading %s…"), dir)
 		case r.listErr != nil:
-			msg = "Could not read " + dir + ": " + r.listErr.Error()
+			msg = fmt.Sprintf(a.tr("Could not read %s: %s"), dir, r.listErr.Error())
 		case prefix != "":
-			msg = "No folders in " + path.Base(dir) + " start with " + prefix
+			msg = fmt.Sprintf(a.tr("No folders in %s start with %s"), path.Base(dir), prefix)
 		default:
-			msg = "No folders in " + path.Base(dir)
+			msg = fmt.Sprintf(a.tr("No folders in %s"), path.Base(dir))
 		}
 		ui.Text(c, msg).FontSize(12.5).TextColor(p.Muted).Padding(10, 10, 6)
 	})
@@ -832,7 +832,7 @@ func (a *application) connectingFooter(c *ui.Context) {
 	ui.Row(c).Height(30).Padding(0, 14).Gap(6).AlignItems(ui.Center).Background(p.Hover).
 		BorderWidth(1, 0, 0, 0).BorderColor(p.Border).Children(func() {
 		a.remotePickKeycaps(c, "esc")
-		ui.Text(c, "cancel").FontSize(11.5).TextColor(p.Muted).SingleLine()
+		ui.Text(c, a.tr("cancel")).FontSize(11.5).TextColor(p.Muted).SingleLine()
 	})
 }
 
@@ -859,7 +859,7 @@ func (a *application) remotePickFooter(c *ui.Context, isLine bool, open, tip str
 		hint := func(keys, label string) {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				a.remotePickKeycaps(c, keys)
-				ui.Text(c, label).FontSize(11.5).TextColor(p.Muted).SingleLine()
+				ui.Text(c, a.tr(label)).FontSize(11.5).TextColor(p.Muted).SingleLine()
 			})
 		}
 		if isLine {
@@ -873,7 +873,7 @@ func (a *application) remotePickFooter(c *ui.Context, isLine bool, open, tip str
 		switch {
 		case isLine:
 		case tip != "":
-			ui.Text(c, tip).FontSize(11.5).TextColor(p.Faint).SingleLine()
+			ui.Text(c, a.tr(tip)).FontSize(11.5).TextColor(p.Faint).SingleLine()
 		case prefixes:
 			hint(">", "commands")
 			hint(":", "line")

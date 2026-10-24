@@ -24,7 +24,7 @@ func (a *application) terminalDropTray(c *ui.Context, f *fileWorkspace) {
 	if !a.tabDragging || !a.tabDraggingTerminal {
 		return
 	}
-	box := ui.Column(c).Height(64).MinWidth(0).Shrink(0).Center().Background(a.pal.Panel).Radius(8).Label("Drop terminal in panel")
+	box := ui.Column(c).Height(64).MinWidth(0).Shrink(0).Center().Background(a.pal.Panel).Radius(8).Label(a.tr("Drop terminal in panel"))
 	a.takeTerminalDrop(box, f)
-	box.Children(func() { ui.Text(c, "Drop terminal here").TextColor(muted) })
+	box.Children(func() { ui.Text(c, a.tr("Drop terminal here")).TextColor(muted) })
 }

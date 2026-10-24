@@ -256,7 +256,7 @@ func (a *application) diffColumnView(c *ui.Context, f *fileWorkspace, tab *diffT
 					item.label = "SCM auto layout"
 				}
 			}
-			ui.Button(c, item.label).OnClick(func() { setReviewLayout(g.review, item.layout); a.scheduleFileLayout(f) })
+			ui.Button(c, a.tr(item.label)).OnClick(func() { setReviewLayout(g.review, item.layout); a.scheduleFileLayout(f) })
 		}
 	})
 	a.splitDiffView(c, g.review)

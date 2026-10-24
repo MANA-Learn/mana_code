@@ -279,15 +279,15 @@ func (a *application) searchReplacePromptView(c *ui.Context, f *fileWorkspace) {
 		return
 	}
 	ui.Column(c.Key("confirm-search-replace")).Padding(12).Gap(6).Background(panel).Border(1, amber).Children(func() {
-		ui.Text(c, fmt.Sprintf("Replace %s in %s?", replacementPlural(p.count, "occurrence"), replacementPlural(len(p.files), "file"))).Bold()
+		ui.Text(c, fmt.Sprintf(a.tr("Replace %s in %s?"), replacementPlural(p.count, "occurrence"), replacementPlural(len(p.files), "file"))).Bold()
 		name := filepath.Base(f.root)
 		if a.selected != nil && a.selected.data.Dir == f.root {
 			name = a.selected.data.Name
 		}
-		ui.Text(c, "Workspace · "+name).Tooltip(f.root).SingleLine().FontSize(11).TextColor(muted)
-		ui.Text(c, "Open files change as one undo step each. Save them when ready.").FontSize(11)
+		ui.Text(c, a.tr("Workspace · ")+name).Tooltip(f.root).SingleLine().FontSize(11).TextColor(muted)
+		ui.Text(c, a.tr("Open files change as one undo step each. Save them when ready.")).FontSize(11)
 		if p.closed > 0 {
-			ui.Text(c, fmt.Sprintf("%s not open will be written now. Editor undo cannot restore those disk writes. Errors may leave a partial result.", replacementPlural(p.closed, "file"))).FontSize(11).TextColor(amber)
+			ui.Text(c, fmt.Sprintf(a.tr("%s not open will be written now. Editor undo cannot restore those disk writes. Errors may leave a partial result."), replacementPlural(p.closed, "file"))).FontSize(11).TextColor(amber)
 		}
 		with := p.with
 		if with == "" {
@@ -296,10 +296,10 @@ func (a *application) searchReplacePromptView(c *ui.Context, f *fileWorkspace) {
 		if len(with) > 200 {
 			with = string([]rune(with)[:min(200, len([]rune(with)))]) + "…"
 		}
-		ui.Text(c, "Replace with: "+with).FontSize(11).SingleLine()
+		ui.Text(c, a.tr("Replace with: ")+with).FontSize(11).SingleLine()
 		ui.Row(c).Wrap().Gap(8).Children(func() {
-			ui.Button(c, "Cancel replacement").OnClick(func() { a.cancelCommandMacro(); f.search.replacePrompt = nil })
-			ui.Button(c, "Confirm replacement").Disabled(a.busy || f.search.running).OnClick(func() { a.performSearchReplace(f, p) })
+			ui.Button(c, a.tr("Cancel replacement")).OnClick(func() { a.cancelCommandMacro(); f.search.replacePrompt = nil })
+			ui.Button(c, a.tr("Confirm replacement")).Disabled(a.busy || f.search.running).OnClick(func() { a.performSearchReplace(f, p) })
 		})
 	})
 }

@@ -7,6 +7,7 @@ package main
 
 import (
 	"github.com/egoist/mygo/ui"
+	"mana/internal/localization"
 	"mana/internal/mayoi/workspace"
 	"runtime"
 	"slices"
@@ -35,17 +36,24 @@ func commandTitle(cmd command) string {
 	}
 	return group + ": " + cmd.label
 }
+func (a *application) localizedCommandTitle(cmd command) string {
+	canonical := commandTitle(cmd)
+	group, _, _ := strings.Cut(canonical, ": ")
+	return a.tr(group) + ": " + localization.Command(a.menuLocale(), cmd.id, cmd.label)
+}
 func (a *application) commandView(c *ui.Context) {
 	// Filtering/sorting must not mutate the shared registry across frames.
 	entries := slices.Clone(a.commands())
 	entries = slices.DeleteFunc(entries, func(cmd command) bool { return cmd.id == "go.commands" })
-	slices.SortStableFunc(entries, func(x, y command) int { return strings.Compare(commandTitle(x), commandTitle(y)) })
+	slices.SortStableFunc(entries, func(x, y command) int { return strings.Compare(a.localizedCommandTitle(x), a.localizedCommandTitle(y)) })
 	titles := make([]string, len(entries))
+	searchTitles := make([]string, len(entries))
 	for i, cmd := range entries {
-		titles[i] = commandTitle(cmd)
+		titles[i] = a.localizedCommandTitle(cmd)
+		searchTitles[i] = titles[i] + " " + commandTitle(cmd) + " " + cmd.id
 	}
 	query := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(a.quickQuery), ">"))
-	results := workspace.Fuzzy(titles, query, len(entries))
+	results := workspace.Fuzzy(searchTitles, query, len(entries))
 	if query == "" {
 		first := []workspace.Match{}
 		for _, id := range a.commandUsed {
@@ -80,8 +88,8 @@ func (a *application) commandView(c *ui.Context) {
 			a.closeQuick()
 		}
 		back.Children(func() {
-			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Background(panel).Border(1, a.pal.Border).Radius(10).Padding(12).Gap(8).Role(ui.RoleDialog).Label("Command Palette").Children(func() {
-				input := a.textInput(c, &a.quickQuery).Label("Command Palette").Placeholder("> Run a command by name").AutoFocus()
+			ui.Column(c).Width(640).MaxWidthPercent(94).MaxHeightPercent(85).Background(panel).Border(1, a.pal.Border).Radius(10).Padding(12).Gap(8).Role(ui.RoleDialog).Label(a.tr("Command Palette")).Children(func() {
+				input := a.textInput(c, &a.quickQuery).Label(a.tr("Command Palette")).Placeholder(a.tr("> Run a command by name")).AutoFocus()
 				if input.Changed() {
 					a.quickSelection = 0
 				}
@@ -112,11 +120,11 @@ func (a *application) commandView(c *ui.Context) {
 							})
 						}
 						if len(results) == 0 {
-							ui.Text(c, "No matching commands").Padding(10).TextColor(muted)
+							ui.Text(c, a.tr("No matching commands")).Padding(10).TextColor(muted)
 						}
 					})
 				})
-				ui.Text(c, "↑ ↓ select · Enter run · Esc close").FontSize(11).TextColor(muted)
+				ui.Text(c, a.tr("↑ ↓ select · Enter run · Esc close")).FontSize(11).TextColor(muted)
 			})
 		})
 	})

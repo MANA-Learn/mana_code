@@ -24,7 +24,7 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 		a.takeWorkspaceFileDrop(editorPane, f, nil, 0, 0, false)
 	}
 	if col == nil && len(f.columns) == 0 && f.activeImage == nil && a.tabDraggingTerminal && f.layout != nil && f.layout.loaded && !f.layout.restoring && !f.layout.failed {
-		editorPane.Label("Drop tab into column")
+		editorPane.Label(a.tr("Drop tab into column"))
 		if _, over := ui.DragOver[tabDrag](editorPane); over {
 			editorPane.Background(accent.Alpha(.14)).Border(1, accent)
 		}
@@ -67,10 +67,10 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 		}
 		if p := f.pendingClose; p != nil && (col == nil || slices.Contains(col.tabs, p)) {
 			ui.Row(c).Gap(8).Background(panel).Padding(8).Children(func() {
-				ui.Text(c, "Unsaved: "+p.Name()).Grow(1).TextColor(amber)
-				ui.Button(c, "Save").Disabled(p.Saving).OnClick(func() { a.saveFile(f, p) })
-				ui.Button(c, "Discard buffer").Disabled(p.Saving).OnClick(func() { a.rememberClosedFile(f, p); a.discardFile(f, p) })
-				ui.Button(c, "Cancel").OnClick(func() {
+				ui.Text(c, a.tr("Unsaved: ")+p.Name()).Grow(1).TextColor(amber)
+				ui.Button(c, a.tr("Save")).Disabled(p.Saving).OnClick(func() { a.saveFile(f, p) })
+				ui.Button(c, a.tr("Discard buffer")).Disabled(p.Saving).OnClick(func() { a.rememberClosedFile(f, p); a.discardFile(f, p) })
+				ui.Button(c, a.tr("Cancel")).OnClick(func() {
 					a.cancelCommandMacro()
 					f.pendingClose = nil
 					f.tabClose = nil
@@ -102,10 +102,10 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 		}
 		d := selected
 		if d == nil {
-			ui.Text(c, "Choose a file, or press Ctrl/⌘ P.").TextColor(muted)
+			ui.Text(c, a.tr("Choose a file, or press Ctrl/⌘ P.")).TextColor(muted)
 			return
 		}
-		tools := ui.Row(c.Key("document-tools")).Label("Document toolbar").Height(24).Gap(4).AlignItems(ui.Center)
+		tools := ui.Row(c.Key("document-tools")).Label(a.tr("Document toolbar")).Height(24).Gap(4).AlignItems(ui.Center)
 		if (col == nil || col == f.currentColumn()) && (a.defaultOverlay(tools, "file.save", ui.Cmd, ui.KeyS) || a.defaultOverlay(tools, "file.save", ui.Ctrl, ui.KeyS)) {
 			a.saveFile(f, d)
 		}
@@ -122,8 +122,8 @@ func (a *application) editorColumnView(c *ui.Context, f *fileWorkspace, col *fil
 		})
 		if d.Conflict {
 			ui.Row(c).Gap(8).Children(func() {
-				ui.Text(c, "Changed or removed on disk. Your buffer is preserved.").Grow(1).TextColor(amber)
-				ui.Button(c, "Reload disk (discard edits)").Disabled(d.Saving || f.checking[d]).OnClick(func() { a.checkDisk(f, d, true) })
+				ui.Text(c, a.tr("Changed or removed on disk. Your buffer is preserved.")).Grow(1).TextColor(amber)
+				ui.Button(c, a.tr("Reload disk (discard edits)")).Disabled(d.Saving || f.checking[d]).OnClick(func() { a.checkDisk(f, d, true) })
 			})
 		}
 		d.SetReadOnly(a.hunkBusyRoot == f.root || a.fileBusyRoot == f.root || a.sourcePathLocked(d.Path()))

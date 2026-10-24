@@ -113,7 +113,7 @@ func (a *application) markTerminalHandled(s *sessionView) {
 
 func (a *application) terminalAttentionAction(c *ui.Context, s *sessionView) {
 	if s.attention > 0 {
-		a.iconButton(c, iconCheck, fmt.Sprintf("Mark terminal handled (%d)", s.attention)).
+		a.iconButton(c, iconCheck, fmt.Sprintf(a.tr("Mark terminal handled (%d)"), s.attention)).
 			OnClick(func() { a.markTerminalHandled(s) })
 	}
 }
