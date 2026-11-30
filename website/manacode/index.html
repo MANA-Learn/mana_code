@@ -13,10 +13,10 @@
   <meta property="og:url" content="https://code.manatech.ai/">
   <meta property="og:image" content="https://code.manatech.ai/assets/workspace.png">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=20261130-source">
+  <link rel="stylesheet" href="assets/style.css?v=20261130-alpha1">
   <script src="assets/manual-i18n.js?v=20261108-guide" defer></script>
-  <script src="assets/beta-i18n.js?v=20261130-source" defer></script>
-  <script src="assets/i18n.js?v=20261130-source" defer></script>
+  <script src="assets/beta-i18n.js?v=20261130-alpha1" defer></script>
+  <script src="assets/i18n.js?v=20261130-alpha1" defer></script>
   <script src="assets/site.js?v=20261108-guide" defer></script>
 </head>
 <body>
@@ -33,7 +33,7 @@
 </header>
 <main id="main">
 <section class="hero wrap">
-  <a class="release" href="#source"><span class="status-dot"></span> MANA Code · MIT <span class="release-separator">/</span> 源码优先的开发者预览 <span aria-hidden="true">↗</span></a>
+  <a class="release" href="https://github.com/MANA-Learn/mana_code/releases/tag/v1.0.0-alpha.1"><span class="status-dot"></span> MANA Code · MIT <span class="release-separator">/</span> 1.0.0 Alpha 1 · 预发布 <span aria-hidden="true">↗</span></a>
   <p class="eyebrow">A LITTLE SPACE. A LOT TO BUILD.</p>
   <h1>轻装上阵，<br>专注<span class="word-focus">创造<svg viewBox="0 0 290 20" aria-hidden="true"><path d="M3 14 Q135 -3 286 11"/></svg></span>。</h1>
   <p class="hero-copy">让 Agent 写代码，让你掌握全局。<br>把项目、终端与代码审阅，放进一个轻量的原生工作台。</p>
@@ -55,10 +55,10 @@
 <p data-source="story">2026年以来，AI Agent 改变了我的开发方式：更多代码由 Agent 生成，我更多在描述任务、看 diff、review 和决定保留什么。对我的日常用法来说，完整 IDE 已不再是每次打开 editor 时都需要的东西。</p>
 <p data-source="purpose">所以，我按自己的使用方式开发了 MANA Code：需要时打开文件、审阅改动、处理 Git，然后回到终端。独立会话、自动 diff 和任务提醒，让多个 Agent 并行工作时也能看清全局。</p>
 <p data-source="size">当前完整候选约23–26 MB，包含原生库与许可。小巧、节省内存和大文件操作响应迅速是持续优化方向；具体性能以版本、设备和实测场景为准。</p>
-<div class="source-start"><h3 data-source="build-title">这次先从源码开始。</h3><p data-source="build-copy">源码与构建说明先行，四目标的新安装包待设备验收后提供。使用Go 1.27.2与系统Git，在原生图形桌面运行；首次运行会下载依赖与固定终端库。Linux还需GTK/Pango/Cairo/EGL等系统组件。</p><pre><code>git clone https://github.com/MANA-Learn/mana_code.git
+<div class="source-start"><h3 data-source="build-title">这次先从源码开始。</h3><p data-source="build-copy">源码与构建说明先行，四目标的新安装包待设备验收后提供。使用Go 1.27.2与系统Git，在原生图形桌面运行；首次运行会下载依赖与固定终端库。Linux还需GTK/Pango/Cairo/EGL等系统组件。</p><pre><code>git clone --branch v1.0.0-alpha.1 https://github.com/MANA-Learn/mana_code.git
 cd mana_code
 go mod download
-go run ./cmd/mana --state ./build/dev-state</code></pre><a href="https://github.com/MANA-Learn/mana_code#build-from-source" data-source="build-link">查看构建说明与平台范围 ↗</a></div>
+go run -ldflags="-X main.releaseVersion=1.0.0-alpha.1 -X main.releaseChannel=alpha" ./cmd/mana --state ./build/alpha-1-state</code></pre><a href="https://github.com/MANA-Learn/mana_code#build-from-source" data-source="build-link">查看构建说明与平台范围 ↗</a></div>
 </section>
 <section class="workflow wrap section" id="workflow"><div class="section-intro"><p class="eyebrow">LESS SWITCHING. MORE MAKING.</p><h2>从想法到改动，<br>思路始终连贯。</h2><p>Agent 在各自的会话里推进任务，<br>你在同一个窗口里组织、查看与决定。</p></div><div class="steps"><article><span class="step-num">01 / ORGANIZE</span><h3>为每个任务，留一个空间</h3><p>用独立 Git worktree 组织会话，让多个任务各自推进。多项目共窗或分窗，布局与会话状态可恢复。</p></article><article><span class="step-num">02 / FOCUS</span><h3>需要你时，再回到这里</h3><p>后台终端的 bell 与 OSC 通知点亮对应项目和会话。用 Next attention 找到待处理终端，明确处理后清除提醒。</p></article><article><span class="step-num">03 / REVIEW</span><h3>把每一次改动，看清楚</h3><p>按会话自动刷新差异，行内与左右对照自由切换。从词级高亮到 hunk 暂存，让审阅衔接到下一次提交。</p></article></div></section>
 <section class="feature-section section" id="features"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">SMALL FOOTPRINT. REAL TOOLS.</p><h2>轻巧，也趁手。</h2></div><p>从文件到终端，从本机到远端。<br>日常开发所需，触手可及。</p></div><div class="feature-grid"><article class="feature native"><span class="feature-icon">⌘</span><h3>原生，而自然</h3><p>Go + MyGo 原生 UI，搭配 libghostty-vt。Windows 完整应用约 25.2 MB，包含原生库、资源与许可。</p><div class="size-art"><strong>25.2<span>MB</span></strong><span>完整 Windows 应用 / 不含用户数据</span></div></article><article class="feature"><span class="feature-icon">&gt;_</span><h3>终端，就是工作现场</h3><p>把终端放在底部面板，或作为编辑区标签。支持多标签、文件与截图粘贴，连接自己的 Agent CLI。</p><div class="tiny-terminal"><span>❯</span> claude<br><span>❯</span> codex<br><span>❯</span> your-workflow <i>▌</i></div></article><article class="feature"><span class="feature-icon">↗</span><h3>远端，也在眼前</h3><p>复用系统 OpenSSH。浏览远程文件、启动终端、审阅会话差异，并支持端口转发与断线重连。</p><div class="ssh-art"><span>本机</span><i>──────── SSH ────────</i><span>远端</span></div></article><article class="feature feature-wide"><span class="feature-icon">⌕</span><h3>留住熟悉的编辑手感</h3><p>快速打开、全局搜索替换、基础 Vim、分栏与混合标签。Markdown 实时预览、图片与 SVG 查看，让想法不止停在代码里。</p><div class="key-row"><kbd>Ctrl / ⌘</kbd><kbd>P</kbd><span>快速打开</span><kbd>Ctrl / ⌘</kbd><kbd>Shift</kbd><kbd>F</kbd><span>全局搜索</span></div></article><article class="feature"><span class="feature-icon">◐</span><h3>按你的习惯来</h3><p>明暗与系统外观，多种主题。英语、日语、简体中文、繁体中文与西班牙语主要界面，支持自定义快捷键。</p><div class="locale-art">EN <span>日本語</span> 简 <span>繁</span> ES</div></article></div></div></section>

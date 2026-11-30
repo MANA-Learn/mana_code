@@ -6,6 +6,8 @@
 
 [English](README.md) · [产品主页](https://code.manatech.ai/) · [使用手册](docs/user-manual.md) · [项目进展](docs/project-status.md) · [从源码运行](#从源码运行) · [参与贡献](CONTRIBUTING.md)
 
+**[1.0.0 Alpha 1 — 预发布版](https://github.com/MANA-Learn/mana_code/releases/tag/v1.0.0-alpha.1)** · 首个固定源码版本，标签 `v1.0.0-alpha.1`。从源码构建，本次不附新版桌面安装包。[发布说明](docs/releases/1.0.0-alpha.1.md) · [路线图](ROADMAP.md)
+
 ## 为什么开发 MANA Code？
 
 2026年以来，AI Agent 改变了代码的生成方式，也改变了我的工作方式。越来越多的代码交给 Agent 生成，我的时间更多花在描述任务、查看 diff、review 结果，以及决定保留哪些改动上。对我自己的这套工作流来说，VS Code、Cursor 这类完整环境，已经不再符合每次需要打开 editor 时的实际需求。
@@ -26,7 +28,7 @@ MANA 使用你自行安装、登录的 Claude Code、Codex 等 Agent CLI。内�
 
 ## 当前阶段
 
-**源码优先的开发者预览，正在准备首个 Windows、macOS、Linux 统一公开测试版。** 本轮先发布源码与[构建说明](#从源码运行)，无需等待预编译安装包；安装包会在对应平台验收后提供。当前本地候选为 `0.43.0-beta.1`，四目标下载尚未公开。官网仍有历史 Windows `0.42.0-beta.1` 下载，与本轮构件不同。
+**1.0.0 Alpha 1：源码优先的开发者预览（Pre-release）。** 本轮先发布源码与[构建说明](#从源码运行)，无需等待预编译安装包；安装包会在对应平台验收后提供。当前本地候选为 `0.43.0-beta.1`，四目标下载尚未公开。官网仍有历史 Windows `0.42.0-beta.1` 下载，与本轮构件不同。
 
 | 目标 | 软件包 | 当前验证范围 |
 | --- | --- | --- |
@@ -71,10 +73,10 @@ MANA 使用你自行安装、登录的 Claude Code、Codex 等 Agent CLI。内�
 采用已验证的 **Go 1.27.2** 基线、系统 Git 和原生图形桌面；完整打包另需 Python 3。SSH 与 Agent CLI 按功能另装。Linux 需系统 GTK 3、GLib/GIO、GDK-Pixbuf、Pango/Cairo、EGL/OpenGL 及字体。
 
 ```sh
-git clone https://github.com/MANA-Learn/mana_code.git
+git clone --branch v1.0.0-alpha.1 https://github.com/MANA-Learn/mana_code.git
 cd mana_code
 go mod download
-go run ./cmd/mana --state ./build/dev-state
+go run -ldflags="-X main.releaseVersion=1.0.0-alpha.1 -X main.releaseChannel=alpha" ./cmd/mana --state ./build/alpha-1-state
 ```
 
 首次运行可能下载 Go 依赖与固定 Ghostty 原生库。保留已入库的 MyGo／lexer 本地 replace 模块，不直接换成上游最新版。

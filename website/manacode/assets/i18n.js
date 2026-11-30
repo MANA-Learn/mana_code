@@ -17,7 +17,7 @@ const translations = [
   ['.header .nav-home', 'MANA home ↗', 'MANA 公式サイト ↗'],
   ['.header > .button', 'GitHub source <span aria-hidden="true">↗</span>', 'GitHubソース <span aria-hidden="true">↗</span>'],
   ['.language-switch', 'Choose language', '言語を選択', 'aria-label'],
-  ['.release', '<span class="status-dot"></span> MANA Code · MIT <span class="release-separator">/</span> Source-first developer preview <span aria-hidden="true">↗</span>', '<span class="status-dot"></span> MANA Code · MIT <span class="release-separator">/</span> ソースから始める開発者プレビュー <span aria-hidden="true">↗</span>'],
+  ['.release', '<span class="status-dot"></span> MANA Code · MIT <span class="release-separator">/</span> 1.0.0 Alpha 1 · Pre-release <span aria-hidden="true">↗</span>', '<span class="status-dot"></span> MANA Code · MIT <span class="release-separator">/</span> 1.0.0 Alpha 1 · プレリリース <span aria-hidden="true">↗</span>'],
   ['.hero h1', `Build lighter.<br> Stay <span class="word-focus">focused${underline}</span>.`, `身軽に、<br>創造に<span class="word-focus">集中${underline}</span>。`],
   ['.hero-copy', 'Let your agents code. Keep the big picture.<br>Projects, terminals and code review, together in one lightweight native workspace.', 'コードはエージェントに。全体を見渡すのは、あなたに。<br>プロジェクト、ターミナル、レビューを、軽量なネイティブワークスペースに。'],
   ['.actions .button', 'Browse source on GitHub <span aria-hidden="true">↗</span>', 'GitHubでソースを見る <span aria-hidden="true">↗</span>'],

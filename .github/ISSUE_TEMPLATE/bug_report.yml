@@ -1,0 +1,46 @@
+name: Bug report / 问题反馈
+description: Report a reproducible problem; do not include credentials or private source.
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit / 版本或提交
+      placeholder: 1.0.0-alpha.1, source tag or exact commit
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, CPU and desktop / 系统、CPU与桌面
+      placeholder: macOS Intel / Apple Silicon; Windows x64; Ubuntu Xfce X11; native or VM
+    validations:
+      required: true
+  - type: dropdown
+    id: distribution
+    attributes:
+      label: How did you run MANA Code? / 运行方式
+      options:
+        - Built from source / 源码构建
+        - Historical package / 历史安装包
+        - Local development candidate / 本地候选
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction / 最小复现
+      description: Use Create demo or a disposable repository. Say whether the problem occurs in the source checkout, a session or SSH.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior / 预期与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence / 已脱敏证据
+      description: Optional error text or screenshot. Remove tokens, personal paths and private code. Preserve state/recovery evidence locally; do not upload the entire state directory.

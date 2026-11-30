@@ -1,0 +1,20 @@
+name: Feature or workflow proposal / 功能与工作流建议
+description: Explain the task and problem before proposing a solution.
+title: "[Proposal] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Your task and current obstacle / 使用任务与当前阻碍
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested behavior and alternatives / 建议行为与替代办法
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Relevant platform or agent CLI / 相关平台或 Agent CLI

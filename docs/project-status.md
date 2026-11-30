@@ -1,6 +1,6 @@
 # MANA Code 项目进展
 
-更新：2026-11-30。本页面向首次接触项目的用户与贡献者；精确来源见 [UPSTREAM](../UPSTREAM.md)，历史运行证据见各专项记录。本轮已完成源码优先的开发者预览：[GitHub仓库](https://github.com/MANA-Learn/mana_code)现为Public，英文／中文README与构建说明已推送，官网三语源码入口已上线。预编译安装包仍在平台验收后提供，不将源码公开称为四目标桌面公测完成。准确发布与在线验证见[源码首发记录](source-release-20261130.md)。
+更新：2026-11-30。当前固定源码版本：**1.0.0 Alpha 1**（`v1.0.0-alpha.1`，Pre-release）；[发布说明](releases/1.0.0-alpha.1.md) · [路线图](../ROADMAP.md)。本页面向首次接触项目的用户与贡献者；精确来源见 [UPSTREAM](../UPSTREAM.md)，历史运行证据见各专项记录。本轮已完成源码优先的开发者预览：[GitHub仓库](https://github.com/MANA-Learn/mana_code)现为Public，英文／中文README与构建说明已推送，官网三语源码入口已上线。预编译安装包仍在平台验收后提供，不将源码公开称为四目标桌面公测完成。准确发布与在线验证见[源码首发记录](source-release-20261130.md)。
 
 ## 已有产品能力
 
@@ -19,7 +19,7 @@
 | Mac alpha | Intel完整.app、独立macos-alpha状态、完整回归与恢复验证 | [alpha验证](macos-alpha-validation-20261108.md)；不代替M芯片验收 |
 | 四目标beta构建 | Windows x64、Mac Intel、Mac arm64、Linux x64；独立public-beta profile，完整包、库与许可校验 | 当前0.43.0-beta.1候选03，尚未公开；[使用说明](public-beta-guide.md) |
 | Linux运行修复 | GTK菜单替换延后至绘制结束；Pango默认字体保持前景色，保留LCD与彩色emoji | 保留原版崩溃／显示失败与对照；[Linux验证](linux-beta-validation-20261130.md) |
-| 官网 | 本地三语四平台说明、使用流程和Linux实拍，15组屏宽／语言检查通过 | 新下载入口保持关闭，未部署；[网站源码](../website/manacode/) |
+| 官网 | 三语源码入口、使用流程和Linux实拍已上线，专用域名HTTPS生效 | 新下载入口保持关闭；[网站源码](../website/manacode/) |
 
 ## 最新候选和验证
 
@@ -46,7 +46,7 @@ Linux最终候选03全量763 PASS／16 SKIP／0 FAIL，root／SDK vet、SDK Linu
 
 后续按以下顺序推进：
 
-1. 源码公开、README／构建说明推送与官网源码入口已完成；后续继续维护公开问题和贡献入口。Actions继续仅手动，不因发布自动运行。
+1. 源码公开、固定 Alpha 1 发布资料、README／构建说明与官网专用域名已完成；后续继续维护公开问题和贡献入口。Actions继续仅手动，不因发布自动运行。
 2. 用现有Windows和M芯片Mac按[快速测试](public-beta-quick-test.md)完成设备验收，特别是Windows安装／卸载与Mac原生arm64。
 3. 落实Mac发布身份／公证及最终分发策略，按签名后的真实字节重新验收；[首次分发步骤](macos-first-distribution.md)。
 4. 继续物理输入、持续使用、CLI并发观察、启动／SCM与资源问题；保留现有失败及范围，不通过删保护或强制GC改善数字。
