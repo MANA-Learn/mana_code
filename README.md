@@ -4,7 +4,7 @@
 
 Keep agent sessions, terminals, code and Git review together. MANA Code helps you see what changed, keep work separated and return to the sessions that need your attention.
 
-[中文](README.zh-CN.md) · [Website](https://www.manatech.ai/manacode/) · [User guide](docs/user-manual.md) · [Project status](docs/project-status.md) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
+[中文](README.zh-CN.md) · [Website](https://code.manatech.ai/) · [User guide](docs/user-manual.md) · [Project status](docs/project-status.md) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
 ## Why I built MANA Code
 

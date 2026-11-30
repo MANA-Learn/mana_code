@@ -4,7 +4,7 @@
 
 把 Agent 会话、终端、代码与 Git 审阅放在一起：看清改动，分开处理任务，及时回到需要你关注的会话。
 
-[English](README.md) · [产品主页](https://www.manatech.ai/manacode/) · [使用手册](docs/user-manual.md) · [项目进展](docs/project-status.md) · [从源码运行](#从源码运行) · [参与贡献](CONTRIBUTING.md)
+[English](README.md) · [产品主页](https://code.manatech.ai/) · [使用手册](docs/user-manual.md) · [项目进展](docs/project-status.md) · [从源码运行](#从源码运行) · [参与贡献](CONTRIBUTING.md)
 
 ## 为什么开发 MANA Code？
 
