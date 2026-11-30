@@ -8,6 +8,8 @@
 
 **[1.0.0 Alpha 1 — 预发布版](https://github.com/MANA-Learn/mana_code/releases/tag/v1.0.0-alpha.1)** · 首个固定源码版本，标签 `v1.0.0-alpha.1`。从源码构建，本次不附新版桌面安装包。[发布说明](docs/releases/1.0.0-alpha.1.md) · [路线图](ROADMAP.md)
 
+**[观看中文工作流演示](https://raw.githubusercontent.com/MANA-Learn/mana_code/73159ba23107de89d8ac77fa49de025bb34bc4f2/alpha-1/MANA-Code-Alpha1-workflow-zh.mp4)** · 64 秒 · MP4
+
 ## 为什么开发 MANA Code？
 
 2026年以来，AI Agent 改变了代码的生成方式，也改变了我的工作方式。越来越多的代码交给 Agent 生成，我的时间更多花在描述任务、查看 diff、review 结果，以及决定保留哪些改动上。对我自己的这套工作流来说，VS Code、Cursor 这类完整环境，已经不再符合每次需要打开 editor 时的实际需求。
