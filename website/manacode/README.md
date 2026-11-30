@@ -94,3 +94,10 @@ $output = Join-Path $PWD 'build/manacode-site/download/MANA-Code-0.42.0-beta.1-W
 该本机编译器源码来自官方 `nsis-3.13-src.tar.bz2`，SHA `a8ffe024602d46b6d766f9e1ce30c324ad2a24daeacd3efc2642d436a0c157ac`；Windows stub/插件复用前述官方3.13 ZIP及其固定散列。SCons4.10.0只装在项目 .tools。按 INSTALL 使用 SKIPSTUBS/PLUGINS/UTILS/MISC=all 与 install-compiler，显式 VERSION/VER_MAJOR/VER_MINOR/VER_REVISION；编译时 NSISDIR 指向该官方资料目录。Windows准备工具记录的 `/D`/`/INPUTCHARSET` 选项在 POSIX 需转为 `-D`/`-INPUTCHARSET`，实际命令与编译器SHA见本地 COMPILED.json。NSIS许可随安装器携带，不把它描述为系统签名。
 
 2026-11-30 本地公测页面补充：`assets/beta-linux-x11-editor.png` 来自候选03实际 Linux tar 的恢复截图（1280×795，未重绘/拼接），只含隔离 Alpha 演示正文与中文/emoji，无个人终端提示符。页面三语图注明确 Ubuntu 24.04.5 / Xfce X11 虚拟桌面及未覆盖 Wayland/物理GPU/输入法；不将截图说成新公开下载或所有Linux环境通过。新版准备卡片仍关闭，旧下载与11章使用指南保留。新增素材的浏览器复核另记 SITE-VALIDATION-02.json；没有线上部署。
+
+
+## 源码优先首发（2026-11-30）
+
+用户授权README补充项目初衷、推送并公开GitHub源码、更新现有官网；本轮不新增安装包下载。首页以GitHub源码为主入口，补充中日英开发初衷、23–26MB完整应用体积口径及源码运行命令。低内存与大文件响应作为优化方向，不把历史帧处理指标误称十万行文件打开耗时，也不声称其他编辑器必然需要1GB。已有Windows下载明确标为历史，0.43四目标按钮保持关闭。
+
+发布采用现有自托管站点：使用用户既有ED25519指纹验证部署主机，静态文件先独立staging/散列校验、备份旧文件、资源先行、首页最后原子替换；保留原属主/权限和整个download目录。只上传index.html及所需assets，不上传源码文档、安装器脚本、密钥或状态。完整执行与在线核验记录保留在忽略的build/source-launch-20261130目录，成功与否以实际报告为准。

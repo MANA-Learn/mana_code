@@ -4,9 +4,17 @@
 
 把 Agent 会话、终端、代码与 Git 审阅放在一起：看清改动，分开处理任务，及时回到需要你关注的会话。
 
-[English](README.md) · [产品主页](https://www.manatech.ai/manacode/) · [使用手册](docs/user-manual.md) · [项目进展](docs/project-status.md) · [参与贡献](CONTRIBUTING.md)
+[English](README.md) · [产品主页](https://www.manatech.ai/manacode/) · [使用手册](docs/user-manual.md) · [项目进展](docs/project-status.md) · [从源码运行](#从源码运行) · [参与贡献](CONTRIBUTING.md)
 
-## 为什么做 MANA Code？
+## 为什么开发 MANA Code？
+
+2026年以来，AI Agent 改变了代码的生成方式，也改变了我的工作方式。越来越多的代码交给 Agent 生成，我的时间更多花在描述任务、查看 diff、review 结果，以及决定保留哪些改动上。对我自己的这套工作流来说，VS Code、Cursor 这类完整环境，已经不再符合每次需要打开 editor 时的实际需求。
+
+我想要的是一个随时可用的小工作台：需要时打开文件，看清 Agent 改了什么，审阅、暂存几处改动，再回到终端继续工作。多个任务同时推进时，会话隔离、自动更新的 diff，以及能指出“哪个任务需要我”的提醒，也和编辑本身一样重要。
+
+因此，我按照自己的 Agent 使用方式开发了 MANA Code。小巧、节省内存、大文件操作响应迅速，是持续坚持的方向。当前完整候选只有 **23–26 MB**，也就是20 MB出头，包含原生库和许可证。[性能记录](docs/performance-local-stage.md)区分具体操作、启动与文件打开耗时，不把局部测量写成适用于所有设备的速度或内存承诺。
+
+## 它帮助我做什么？
 
 - **每项任务独立工作。** 受管会话使用独立 Git worktree，保护源目录和兄弟会话。
 - **Agent 工作时也能审阅。** 自动刷新 diff，支持行内／左右对照以及 hunk 暂存和撤销暂存。
@@ -18,7 +26,7 @@ MANA 使用你自行安装、登录的 Claude Code、Codex 等 Agent CLI。内�
 
 ## 当前阶段
 
-**早期开发，正在准备首个 Windows、macOS、Linux 统一公开测试版。** 当前本地候选为 `0.43.0-beta.1`，四目标下载尚未公开。官网仍有历史 Windows `0.42.0-beta.1` 下载，与本轮构件不同。
+**源码优先的开发者预览，正在准备首个 Windows、macOS、Linux 统一公开测试版。** 本轮先发布源码与[构建说明](#从源码运行)，无需等待预编译安装包；安装包会在对应平台验收后提供。当前本地候选为 `0.43.0-beta.1`，四目标下载尚未公开。官网仍有历史 Windows `0.42.0-beta.1` 下载，与本轮构件不同。
 
 | 目标 | 软件包 | 当前验证范围 |
 | --- | --- | --- |

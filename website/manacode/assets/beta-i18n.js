@@ -1,5 +1,13 @@
-// Public-beta preparation copy. Download buttons stay disabled until release acceptance.
+// Source-first preview and public-beta copy. Package downloads stay gated by acceptance.
 const betaTranslations = [
+  ["[data-source=\"title\"]", "Code generation changed. My workspace needed to change, too.", "コード生成が変わった。作業環境も変えたかった。"],
+  ["[data-source=\"story\"]", "In 2026, coding agents changed how I work: agents generate more of the code, while I spend more time describing tasks, reading diffs, reviewing results and deciding what to keep. A full IDE is no longer what I need every time I open an editor.", "2026年、AIエージェントによって私の開発方法が変わりました。コード生成を任せ、私はタスクの説明、差分確認、レビュー、採用する変更の判断に時間を使います。エディターを開くたびに、フル機能のIDEが必要なわけではなくなりました。"],
+  ["[data-source=\"purpose\"]", "I built MANA Code around that workflow: open a file when needed, review changes, handle Git, then return to the terminal. Isolated sessions, automatic diffs and task reminders help keep parallel agents understandable.", "その使い方に合わせてMANA Codeを作りました。必要なときにファイルを開き、変更をレビューし、Gitを操作してターミナルに戻る。独立セッション、自動diff、タスク通知で、複数エージェントの進行も把握できます。"],
+  ["[data-source=\"size\"]", "Current complete candidates occupy about 23–26 MB, including native libraries and licenses. Small size, economical memory use and responsive large-file operations remain design priorities; performance depends on the version, device and measured workload.", "現在の候補はネイティブライブラリとライセンスを含め約23–26 MB。小ささ、メモリ効率、大きなファイルでの応答性を重視しています。性能はバージョン、機器、測定条件によって異なります。"],
+  ["[data-source=\"build-title\"]", "Start with the source.", "まずはソースから。"],
+  ["[data-source=\"build-copy\"]", "Source and build instructions come first; new packages for all four targets follow device acceptance. Use Go 1.27.2 and Git on a native graphical desktop. First use downloads dependencies and the pinned terminal library. Linux also needs GTK/Pango/Cairo/EGL system components.", "今回はソースとビルド手順を先に公開し、4対象の新しい配布物は実機検証後に提供します。Go 1.27.2とGitを用意し、ネイティブのGUI環境で実行してください。初回は依存関係と固定ターミナルライブラリを取得します。LinuxにはGTK/Pango/Cairo/EGLなども必要です。"],
+  ["[data-source=\"build-link\"]", "Read build instructions and platform coverage ↗", "ビルド手順と検証範囲を見る ↗"],
+
   ['[data-beta="linux-proof"]', 'Actual 0.43 beta local candidate: Linux x64 / Ubuntu 24.04.5 / Xfce X11 virtual desktop, restoring Latin/CJK text and emoji after normal exit. This does not verify Wayland, physical GPU hardware or physical IME input.', '0.43 betaローカル候補の実画面：Linux x64 / Ubuntu 24.04.5 / Xfce X11仮想デスクトップ。正常終了後に英字・中国語・絵文字を復元。Wayland、物理GPU、実際のIME入力を検証した画像ではありません。'],
   ['[data-beta="title"]', 'One workspace. Four native targets.', 'ひとつのワークスペース、4つのネイティブ配布物。'],
   ['[data-beta="intro"]', '0.43.0-beta.1 is undergoing release validation. Local candidates are not public releases: downloads open only after each target passes its system checks. The historical Windows release remains available below.', '0.43.0-beta.1は公開前の検証中です。ローカル候補は公開版ではありません。各対象の実機検証後にダウンロードを公開します。従来のWindows版は下に残しています。'],
