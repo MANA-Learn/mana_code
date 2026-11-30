@@ -34,9 +34,11 @@ func BuildCached(inputs []Input, full bool, open map[string]bool, previous *Cach
 	folds := strings.Join(opened, "\x00")
 	next := &Cache{files: make(map[cacheKey]cachedFile, len(inputs))}
 	model := &Model{}
+	parts := make([]*Model, len(inputs))
+	splitRows, unifiedRows := 0, 0
 	hash := sha256.New()
 	lastLayer := ""
-	for _, in := range inputs {
+	for i, in := range inputs {
 		key := cacheKey{in.Layer, in.Path}
 		var entry cachedFile
 		if previous != nil {
@@ -47,8 +49,37 @@ func BuildCached(inputs []Input, full bool, open map[string]bool, previous *Cach
 		}
 		next.files[key] = entry
 		part := entry.model
+		parts[i] = part
 		model.DisplayColumns = max(model.DisplayColumns, part.DisplayColumns)
 		fmt.Fprint(hash, part.Key)
+		for _, row := range part.Split {
+			if row.Kind != "section" {
+				splitRows++
+			}
+		}
+		for _, row := range part.Unified {
+			if row.Kind != "section" {
+				unifiedRows++
+			}
+		}
+		if in.Layer != "" && in.Layer != lastLayer {
+			splitRows++
+			unifiedRows++
+		}
+		lastLayer = in.Layer
+	}
+	// Compose into exact-size backing arrays. Growing these large struct
+	// slices for every viewport refresh copies all earlier files and rows.
+	// Keep the parts in input order, including repeated layer/path keys, and
+	// leave every previous cache/model untouched for concurrent readers.
+	if len(inputs) > 0 {
+		model.Files = make([]File, 0, len(inputs))
+		model.Split = make([]Row, 0, splitRows)
+		model.Unified = make([]Row, 0, unifiedRows)
+	}
+	lastLayer = ""
+	for n, in := range inputs {
+		part := parts[n]
 		i := len(model.Files)
 		model.Files = append(model.Files, part.Files[0])
 		section := in.Layer != "" && in.Layer != lastLayer

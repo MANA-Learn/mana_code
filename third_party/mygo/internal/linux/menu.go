@@ -49,7 +49,17 @@ var editCommands = map[string]string{
 	"alignLeft": "JustifyLeft", "alignCenter": "JustifyCenter", "alignRight": "JustifyRight",
 }
 
+var cbDeferredMenu ptr
+
+type deferredMenu struct{ menu *platform.Menu }
+
 func initMenuCallbacks() {
+	cbDeferredMenu = purego.NewCallback(func(data ptr) bool {
+		if fn := pending.take(data); fn != nil {
+			fn(0, 0)
+		}
+		return false
+	})
 	cbMenuActivate = purego.NewCallback(func(item, data ptr) {
 		if settingState {
 			return
@@ -292,6 +302,64 @@ func (w *window) SetMenu(m *platform.Menu) {
 
 // installMenu replaces the menu bar at the top of the window.
 func (w *window) installMenu(m *platform.Menu) {
+	if w.menuDrawing() {
+		w.deferredMenu = &deferredMenu{menu: m}
+		w.scheduleDeferredMenu(false)
+		return
+	}
+	w.cancelDeferredMenu()
+	w.replaceMenu(m)
+}
+
+func (w *window) menuDrawing() bool {
+	return w.surface != nil && (w.surface.rendering || w.surface.cr != 0)
+}
+
+func (w *window) cancelDeferredMenu() {
+	if w.menuPending != 0 {
+		pending.take(w.menuPending)
+		w.menuPending = 0
+	}
+	w.deferredMenu = nil
+}
+
+func (w *window) scheduleDeferredMenu(retry bool) {
+	if w.menuPending != 0 {
+		return
+	}
+	var id ptr
+	id = pending.add(func(source, result ptr) {
+		if w.menuPending != id {
+			return
+		}
+		w.menuPending = 0
+		if w.closed {
+			w.deferredMenu = nil
+			return
+		}
+		if w.deferredMenu == nil {
+			return
+		}
+		if w.menuDrawing() {
+			// A modal loop may dispatch idle work before its caller's draw ends.
+			w.scheduleDeferredMenu(true)
+			return
+		}
+		m := w.deferredMenu.menu
+		w.deferredMenu = nil
+		w.replaceMenu(m)
+	})
+	w.menuPending = id
+	if retry {
+		gTimeoutAdd(16, cbDeferredMenu, id)
+	} else {
+		gIdleAddFull(200, cbDeferredMenu, id, 0)
+	}
+}
+
+// replaceMenu runs outside surface drawing: GTK may still be traversing the
+// container's old child list while Content renders and changes its menu.
+func (w *window) replaceMenu(m *platform.Menu) {
 	if w.menubar != 0 {
 		gtkWidgetDestroy(w.menubar)
 		w.menubar = 0
@@ -359,6 +427,11 @@ func firstMenu(bar ptr) ptr {
 }
 
 func (b *Backend) UpdateMenuItem(it *platform.MenuItem) {
+	for _, w := range b.windows {
+		if w.deferredMenu != nil {
+			updateDeferredMenuItem(w.deferredMenu.menu, it)
+		}
+	}
 	for _, n := range itemsByID[it.ID] {
 		if it.Type != platform.MenuItemSeparator {
 			gtkMenuItemSetLabel(n.item, cs(it.Label))
@@ -507,5 +580,24 @@ func (t *tray) Destroy() {
 	delete(t.b.trays, t.id)
 	if t.iconDir != "" {
 		_ = os.RemoveAll(t.iconDir)
+	}
+}
+
+// Keep an item update made after SetMenu but before the next GTK idle turn.
+func updateDeferredMenuItem(menu *platform.Menu, it *platform.MenuItem) {
+	if menu == nil {
+		return
+	}
+	for _, item := range menu.Items {
+		if item.ID == it.ID {
+			if it.Type != platform.MenuItemSeparator {
+				item.Label = it.Label
+			}
+			item.Enabled, item.Visible, item.Checked = it.Enabled, it.Visible, it.Checked
+			if it.ToolTip != "" {
+				item.ToolTip = it.ToolTip
+			}
+		}
+		updateDeferredMenuItem(item.Submenu, it)
 	}
 }

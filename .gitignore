@@ -5,6 +5,15 @@ go-downloads.json
 *.log
 .DS_Store
 Thumbs.db
+__pycache__/
+*.py[cod]
 .env
 .env.*
 !.env.example
+
+# Local signing material and secrets; public fixtures need explicit review.
+.secrets/
+*.p12
+*.pfx
+*.keychain-db
+*.mobileprovision

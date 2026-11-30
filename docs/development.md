@@ -1,10 +1,14 @@
 # 开发与维护指南
 
+2026-11-30开源整理：当前进度与四目标验收见[项目进展](project-status.md)，贡献流程见[CONTRIBUTING](../CONTRIBUTING.md)。本次集中提交收录Windows→Intel Mac交接后的源码、测试和发布准备；远端在明确推送前仍是旧版本，请核对实际检出的提交。主开发为Intel Mac，Windows和M芯片Mac分别承担真实设备验证；旧[交接说明](macos-handoff-20261026.md)保留为历史。
+
+本机环境、首次恢复核对、Go1.27.2配置及本轮原生验证见[Mac开发记录](macos-development-20261026.md)。这台Mac使用仓库忽略目录下的工具链，命令前可设置`PATH="$PWD/.tools/go/bin:$PATH"`、`GOPATH="$PWD/.tools/gopath"`和`GOCACHE="$PWD/.tools/gocache"`；未修改系统Go或用户shell配置。
+
 本指南面向从GitHub检出主分支后继续开发。先读[2026-10-24开发基线](development-baseline-20261024.md)了解产品与架构，再读[当前清单](remaining-work.md)选择任务。来源以[UPSTREAM](../UPSTREAM.md)为准，历史测试数据不能自动升级为当前源码的设备证据。
 
 ## 环境与首次检出
 
-需要Go 1.27.2或更新版本、Git；SSH和agent CLI按使用功能自行配置。Windows验证脚本需要PowerShell 7，默认Windows PowerShell 5.1不等于PowerShell 7；若`pwsh`不在PATH，用实际安装位置的完整路径调用。仓库不包含Go工具链、模块缓存或原生动态库。
+已验证基线为Go 1.27.2，另需Git；SSH和agent CLI按使用功能自行配置。Windows验证脚本需要PowerShell 7，默认Windows PowerShell 5.1不等于PowerShell 7；若`pwsh`不在PATH，用实际安装位置的完整路径调用。仓库不包含Go工具链、模块缓存或原生动态库。
 
 ```sh
 git clone https://github.com/MANA-Learn/mana_code.git
@@ -13,7 +17,7 @@ git switch main
 go mod download
 ```
 
-私有仓库需要当前账号的GitHub访问权限。`go.mod`中的两个本地replace目录已经随Git保存，不能删掉后自动换成上游最新版。首次下载Go依赖及构建时的固定原生库/许可需要网络；已准备缓存的本机可以离线复用，但不能以未入库的本机源码作为依赖。
+仓库公开前需要当前账号的GitHub访问权限；源码许可和仓库可见性分别管理。`go.mod`中的两个本地replace目录已经随Git保存，不能删掉后自动换成上游最新版。首次下载Go依赖及构建时的固定原生库/许可需要网络；已准备缓存的本机可以离线复用，但不能以未入库的本机源码作为依赖。
 
 从源码运行：
 
@@ -91,12 +95,13 @@ $packageRecord = Get-Content build/dev-candidate/package-result.json -Raw | Conv
 | `mana_update_e2e`、`mana_update_smoke` | 显式选择的真实更新测试/测试hook；本机服务及临时测试密钥，不是正式生产更新配置 |
 | `scripts/test-macos.sh` | Mac实际smoke，需完整目标分发和登录桌面；不把交叉编译当通过 |
 
-详细命令、输入和已知边界见各专项文档。更新E2E目前有本地构件路径前提；若新建工作区目录不同，使用记录明确的私有overlay指向正确分发，或先规范测试入口，不能悄悄复用过期构件。诊断产物留在`build`/`.tools`，Go测试日志、profile、截图和真实系统XML不入Git。
+详细命令、输入和已知边界见各专项文档。更新E2E可用`MANA_PACKAGE_TEST_SOURCE`显式指定与构件/CLI验证相同的完整普通Windows分发目录；指定目录无效时立即失败，不回退旧构件。未设置时保留原`build/update-release-stage/windows-amd64`默认目录以兼容既有操作。诊断产物留在`build`/`.tools`，Go测试日志、profile、截图和真实系统XML不入Git。
 
 在Windows登录桌面运行既有更新E2E的直接复现方式如下（使用新的工作区或保留旧输出，不覆盖已有测试证据）：
 
 ```powershell
 ./scripts/build.ps1 -TargetOS windows -Arch amd64 -Version 0.42.0-beta.1 -Production -OutputRoot build/update-release-stage
+$env:MANA_PACKAGE_TEST_SOURCE = (Resolve-Path build/update-release-stage/windows-amd64).Path
 go test -tags 'mana_bundled,mana_update_e2e' ./internal/updatetest -run '^TestActualMANASignedUpdateAndRelaunch$' -count=1 -v
 ```
 
@@ -119,3 +124,33 @@ go test -tags 'mana_bundled,mana_update_e2e' ./internal/updatetest -run '^TestAc
 当前主分支名为`main`。开发与测试不要求每个小功能push；用户批准的里程碑才集中推送。GitHub Actions只保留`workflow_dispatch`，需要时手动选择批次，默认不上传产物；计费问题未解决时不自动重试。
 
 后续若新建功能分支，默认使用`codex/`前缀，保留可审阅的变更与验证说明。合并前记录实际运行平台和源码范围，不强推覆盖共享主分支历史。
+
+
+## macOS alpha 正式本地入口
+
+不再依赖临时.tools组包驱动或旧分发目录。Go1.27.2和Python3准备后：
+
+```sh
+python3 -m unittest discover -s scripts -p 'test_macos_distribution.py' -v
+python3 scripts/build-macos.py --arch amd64 --output build/macos-alpha-20261108/release/Intel
+# 按构建生成的独立结果JSON取得archiveSHA256，不从待验ZIP重新计算充当期望。
+python3 scripts/test-macos-alpha.py --archive build/macos-alpha-20261108/release/MANA-Code-0.43.0-alpha.1-macOS-Intel-x64.zip --expected-sha256 <构建记录中的SHA256> --output build/macos-alpha-20261108/validation
+```
+
+arm64使用单独输出目录和--arch arm64；在Intel上只能记录交叉构建。验收脚本只接受匹配当前原生CPU的包，实际解压后跑40分钟上限、-p1串行包队列的完整根模块回归、vet、SDK终端、定向race、真实smoke、默认alpha目录隔离，以及两窗口/项目标签连续重启（含LaunchServices打开）。日志、报告、状态与源码指纹保留，失败不会清理旧会话。源码/包不一致、架构/库/散列错配或已有输出会拒绝，不自动部署或发起模型请求。
+
+普通版本仍保留prototype目录；alpha默认macos-alpha。会话格式、16MiB/64MiB检查点范围不变。构建PACKAGE-INFO中的runtimeVerified固定false，实机成功结果写在独立VALIDATION.json，通过archiveSHA256关联，不能把构建直接当验收。
+## 0.43 公测统一入口（2026-11-30）
+
+`scripts/build-public-beta.py` 默认版本为 `0.43.0-beta.1`，仅生成本地候选。依次使用独立新输出目录：
+
+```text
+python3 scripts/build-public-beta.py --target windows-amd64 --output build/beta/windows
+python3 scripts/build-public-beta.py --target darwin-amd64 --output build/beta/mac-intel
+python3 scripts/build-public-beta.py --target darwin-arm64 --output build/beta/mac-apple-silicon
+python3 scripts/build-public-beta.py --target linux-amd64 --output build/beta/linux
+```
+
+需 Python 3 与固定 Go 1.27.2；Go 可通过 `--go` 显式提供。脚本复用仓库缓存，HTTPS 获取固定 Ghostty 库后检查散列/文件架构，清除外部 GOFLAGS/GOWORK，生成包内许可/校验及包外源码指纹，拒绝覆盖旧输出。Windows 使用 ZIP，Mac 为含完整 .app 的 ZIP，Linux 为带执行位的 tar.gz；每套完整应用≤30 MB。编译产物的 runtimeVerified=false 保持为构建记录，真实设备验收另记。
+
+beta 默认 public-beta 与旧 profile 分离；不自动启用更新、安装、修改 PATH、签名或上传。Mac 原生验收可复用 `test-macos-alpha.py --expected-channel beta`；Windows/Linux 和安装器步骤见 [设备验收](public-beta-device-checklist.md)。打包负面测试使用 `python3 -m unittest discover -s scripts -p 'test_*distribution.py' -v`。

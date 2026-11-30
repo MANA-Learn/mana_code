@@ -35,23 +35,50 @@ func buildLookups() (map[string]map[string]string, map[string]map[string]string)
 	if err != nil {
 		panic(err)
 	}
-	var source map[string]json.RawMessage
+	var source map[string]string
 	if err := json.Unmarshal(data, &source); err != nil {
 		panic(err)
 	}
 	labels, commands := map[string]map[string]string{}, map[string]map[string]string{}
 	for _, tag := range tags {
+		data, err := files.ReadFile("catalogs/" + tag + ".json")
+		if err != nil {
+			panic(err)
+		}
+		var entries map[string]string
+		if err := json.Unmarshal(data, &entries); err != nil {
+			panic(err)
+		}
 		labels[tag], commands[tag] = map[string]string{}, map[string]string{}
 		for key := range source {
 			if text, ok := strings.CutPrefix(key, "text."); ok {
-				labels[tag][text] = catalog.Format(tag, key, nil)
+				labels[tag][text] = lookupText(tag, key, entries)
 			}
 			if id, ok := strings.CutPrefix(key, "command."); ok {
-				commands[tag][id] = catalog.Format(tag, key, nil)
+				commands[tag][id] = lookupText(tag, key, entries)
 			}
 		}
 	}
 	return labels, commands
+}
+
+// These immutable app labels need no catalog fallback or ICU parsing when
+// their translation is literal text. Keep the SDK formatter for ICU syntax
+// (including escaped apostrophes) and its normal fallback for missing entries.
+// All five tables are still complete before the first window is created.
+func lookupText(tag, key string, entries map[string]string) string {
+	value, ok := entries[key]
+	if !ok {
+		return catalog.Format(tag, key, nil)
+	}
+	if !strings.ContainsAny(value, "{}'") {
+		return value
+	}
+	message, err := i18n.ParseMessage(value)
+	if err != nil {
+		return catalog.Format(tag, key, nil)
+	}
+	return message.Format(tag, nil)
 }
 
 func load() *i18n.Catalog {

@@ -1,5 +1,13 @@
 # 交付推进计划
 
+2026-11-30开源整理更新：当前统一进度以[项目进展](project-status.md)为入口。候选03四套完整包均低于30MB，Intel Mac原生与Linux Ubuntu/X11虚拟桌面最终验证完成；Windows及M芯片Mac仍待对应设备。下一步先整理并本地提交开源里程碑，再集中安排设备、身份和公开发布；不自动推送、改仓库可见性或部署。下文保留历史阶段计划，alpha.2不再作为本轮唯一目标。
+
+2026-11-30：用户已批准统一公测计划，并追加 Linux x64。当前四目标为 Windows x64、macOS Intel/Apple Silicon、Linux x64；[工作计划](public-beta-plan-20261130.md)、[执行手顺书](public-beta-runbook-20261130.md) 与 [实际进度](public-beta-progress-20261130.md)分别记录要求和结果。已开始本地开发/构建及官网草稿，不自动推送或替换线上下载。
+
+2026-11-09：Intel alpha.1 已完成本机交付。当前执行计划转至 [macOS 下一阶段：alpha.2](macos-alpha-next-stage-20261109.md)，以日常可靠性、CLI 排查、持续使用和用户感知性能为优先；以下保留此前阶段背景。
+
+2026-10-26用户已决定进入Intel Mac主开发阶段，Windows保留作为并行产品/真实设备回归环境。当前顺序以[Mac交接说明](macos-handoff-20261026.md)为准；下文2026-10-23的Windows先行计划保留历史背景，不再要求一直停留Windows主开发。
+
 更新：2026-10-23。固定Windows主开发，先完成本机可完成的发布工作，再集中进入Mac开发阶段。不因单项性能测试切换开发主机。Windows与macOS分别完成发布门槛，不要求同日发布，也不以一方通过代替另一方。
 
 ## Windows阶段

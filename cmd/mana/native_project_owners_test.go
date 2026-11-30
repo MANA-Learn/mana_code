@@ -21,7 +21,7 @@ func TestNativeOwnersSplitLegacyStartupPreservesManifestAliasesAndOrder(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	aRoot, bRoot, cRoot, closedRoot := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
+	aRoot, bRoot, cRoot, closedRoot := physicalFixtureDir(t), physicalFixtureDir(t), physicalFixtureDir(t), physicalFixtureDir(t)
 	scmFixture(t, bRoot)
 	scmFixture(t, closedRoot)
 	b, err := store.Create(bRoot, "active original")

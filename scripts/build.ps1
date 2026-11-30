@@ -30,7 +30,7 @@ try {
     $env:GOPATH = Join-Path $projectRoot '.tools\gopath'
     $env:GOCACHE = Join-Path $projectRoot '.tools\gocache'
     if ($Test) {
-        & go test -tags mana_bundled ./...
+        & go test -timeout 40m -tags mana_bundled ./...
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
     }
     $env:CGO_ENABLED = '0'

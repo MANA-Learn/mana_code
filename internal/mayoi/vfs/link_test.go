@@ -5,6 +5,7 @@ package vfs_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"mana/internal/mayoi/remote"
 	"mana/internal/mayoi/vfs"
 	"mana/internal/sshtest"
@@ -39,36 +40,39 @@ func TestResolveLeafUnderSSHValidatesParentsAndMetadata(t *testing.T) {
 func TestReadlinkSSHRealLinkPreservesTrailingNewline(t *testing.T) {
 	h := sshtest.Start(t)
 	host, base, _ := remote.Split(h.Dir)
-	file := path.Join(base, "link [1]")
-	target := "../missing target \n\n"
 	if out, err := h.Conn.Run(nil, `test -d "$1"`, base); err != nil {
 		t.Fatalf("remote fixture directory unavailable: %v: %s", err, out)
 	}
-	if out, err := h.Conn.Run(nil, `ln -s "$1" "$2" && test -L "$2"`, target, file); err != nil {
-		if runtime.GOOS == "windows" {
-			t.Skipf("Windows Git Bash cannot create this true POSIX symlink: %v: %s", err, out)
-		}
-		t.Fatalf("create POSIX symlink: %v: %s", err, out)
-	}
-	p := remote.Path(host, file)
-	if _, err := vfs.ResolveUnder(h.Dir, p, true); err == nil {
-		t.Fatal("normal IO accepted final link")
-	}
-	if _, err := vfs.ResolveLeafUnder(h.Dir, p); err != nil {
-		t.Fatal("opaque leaf refused", err)
-	}
-	got, err := vfs.ReadlinkContext(context.Background(), p)
-	if err != nil || got != target {
-		t.Fatalf("target bytes: %q want %q: %v", got, target, err)
-	}
-	child := remote.Path(host, path.Join(file, "child"))
-	if _, err := vfs.ResolveLeafUnder(h.Dir, child); err == nil {
-		t.Fatal("symlink parent accepted")
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := vfs.ReadlinkContext(ctx, p); !errors.Is(err, context.Canceled) {
-		t.Fatal("remote cancellation ignored", err)
+	for i, target := range []string{"../missing target", "../missing target \n", "../missing target \n\n", "../控制 target\t "} {
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			file := path.Join(base, fmt.Sprintf("link [%d]", i))
+			if out, err := h.Conn.Run(nil, `ln -s "$1" "$2" && test -L "$2"`, target, file); err != nil {
+				if runtime.GOOS == "windows" {
+					t.Skipf("Windows Git Bash cannot create this true POSIX symlink: %v: %s", err, out)
+				}
+				t.Fatalf("create POSIX symlink: %v: %s", err, out)
+			}
+			p := remote.Path(host, file)
+			if _, err := vfs.ResolveUnder(h.Dir, p, true); err == nil {
+				t.Fatal("normal IO accepted final link")
+			}
+			if _, err := vfs.ResolveLeafUnder(h.Dir, p); err != nil {
+				t.Fatal("opaque leaf refused", err)
+			}
+			got, err := vfs.ReadlinkContext(context.Background(), p)
+			if err != nil || got != target {
+				t.Fatalf("target bytes: %q want %q: %v", got, target, err)
+			}
+			child := remote.Path(host, path.Join(file, "child"))
+			if _, err := vfs.ResolveLeafUnder(h.Dir, child); err == nil {
+				t.Fatal("symlink parent accepted")
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			if _, err := vfs.ReadlinkContext(ctx, p); !errors.Is(err, context.Canceled) {
+				t.Fatal("remote cancellation ignored", err)
+			}
+		})
 	}
 	if !h.Conn.Connected() {
 		t.Fatal("metadata read disconnected shared host")

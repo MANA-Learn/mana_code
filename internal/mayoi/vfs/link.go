@@ -37,7 +37,7 @@ func ReadlinkContext(ctx context.Context, p string) (string, error) {
 		return "", err
 	}
 	if c, file, ok := remote.Lookup(p); ok {
-		cmd, release, err := c.CommandContext(ctx, nil, `readlink "$1"`, file)
+		cmd, release, err := c.CommandContext(ctx, nil, `readlink -n "$1"`, file)
 		if err != nil {
 			return "", err
 		}
@@ -46,12 +46,13 @@ func ReadlinkContext(ctx context.Context, p string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		// POSIX readlink appends one newline, even when the target itself
-		// ends with a newline. Remove exactly that delimiter, never TrimSpace.
-		if len(out) == 0 || out[len(out)-1] != '\n' {
+		// GNU and BSD readlink -n return the target bytes without a command
+		// delimiter. BSD otherwise avoids appending a second newline when
+		// the target already ends in one, so stripping one loses real data.
+		if len(out) == 0 {
 			return "", errors.New("invalid remote readlink output")
 		}
-		return string(out[:len(out)-1]), nil
+		return string(out), nil
 	}
 	if IsRemote(p) {
 		return "", remote.ErrOffline

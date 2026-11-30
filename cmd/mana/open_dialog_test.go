@@ -171,7 +171,7 @@ func TestOpenFilesRejectsMetadataDirectoryBinaryAndLateWorkspace(t *testing.T) {
 
 func TestOpenFilesExternalMarkdownUsesDocumentDirectory(t *testing.T) {
 	a, f, _, tt, pump := keyEditor(t)
-	root := t.TempDir()
+	root := physicalFixtureDir(t)
 	path, linked := filepath.Join(root, "external.md"), filepath.Join(root, "linked.txt")
 	os.WriteFile(path, []byte("# External\n\n[local](linked.txt)\n\n[escape](../secret.txt)\n\n[metadata](.git/config)\n"), 0600)
 	os.WriteFile(linked, []byte("linked contents\n"), 0600)

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f8">
+  <title>MANA Code — 为 Agent 编程，留一处专注的空间</title>
+  <meta name="description" content="MANA Code 是面向 agent 编程的轻量原生代码工作台。把多项目、隔离会话、代码审阅与 Ghostty 终端放在一个窗口里，支持 Claude Code、Codex 和自定义 CLI。">
+  <link rel="canonical" href="https://www.manatech.ai/manacode/">
+  <meta property="og:title" content="MANA Code — 轻装上阵，专注创造">
+  <meta property="og:description" content="一个轻量原生工作台，串起 agent、代码与终端。下载 Windows Beta，开始你的下一次创造。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.manatech.ai/manacode/">
+  <meta property="og:image" content="https://www.manatech.ai/manacode/assets/workspace.png">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css?v=20261130-beta">
+  <script src="assets/manual-i18n.js?v=20261108-guide" defer></script>
+  <script src="assets/beta-i18n.js?v=20261130-beta" defer></script>
+  <script src="assets/i18n.js?v=20261130-beta" defer></script>
+  <script src="assets/site.js?v=20261108-guide" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">跳至正文</a>
+<header class="header">
+  <a class="brand" href="./" aria-label="MANA Code 首页"><img src="assets/mark.svg" width="38" height="38" alt=""><span>MANA <b>Code</b></span></a>
+  <nav aria-label="主导航"><a href="#workflow">工作方式</a><a href="#features">功能</a><a href="#guide" data-guide="nav">使用指南</a><a href="#faq">常见问题</a><a class="nav-home" href="https://www.manatech.ai/">MANA 官网 ↗</a></nav>
+  <a class="button small" href="#beta-download">下载 Beta <span aria-hidden="true">↓</span></a>
+  <div class="language-switch" role="group" aria-label="选择语言">
+    <button type="button" data-language="ja" lang="ja" aria-pressed="false">日本語</button>
+    <button type="button" data-language="en" lang="en" aria-pressed="false">English</button>
+    <button type="button" data-language="zh" lang="zh-CN" aria-pressed="true">中文</button>
+  </div>
+</header>
+<main id="main">
+<section class="hero wrap">
+  <a class="release" href="#beta-download"><span class="status-dot"></span> MANA Code 0.42 Beta <span class="release-separator">/</span> Windows 现已可试用 <span aria-hidden="true">↗</span></a>
+  <p class="eyebrow">A LITTLE SPACE. A LOT TO BUILD.</p>
+  <h1>轻装上阵，<br>专注<span class="word-focus">创造<svg viewBox="0 0 290 20" aria-hidden="true"><path d="M3 14 Q135 -3 286 11"/></svg></span>。</h1>
+  <p class="hero-copy">让 Agent 写代码，让你掌握全局。<br>把项目、终端与代码审阅，放进一个轻量的原生工作台。</p>
+  <div class="actions"><a class="button" href="#beta-download"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 14v4h14v-4"/></svg>选择平台与版本</a><a class="text-link" href="#workspace">看看工作台 <span aria-hidden="true">↘</span></a><a class="hero-guide" href="#guide" data-guide="hero">阅读使用指南 ↗</a></div>
+  <p class="hero-note">原生桌面 · 完整应用约 25.2 MB · 自选 Agent CLI</p>
+  <div class="workspace" id="workspace">
+    <div class="window-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>MANA Code <span class="muted">/ your next idea</span></span><span class="window-label">WORKSPACE PREVIEW</span></div>
+    <div class="demo-grid" aria-label="工作流示意：两个隔离会话、代码差异与终端">
+      <aside class="demo-side"><div class="demo-label">WORKSPACE <span>＋</span></div><div class="demo-project">▾ &nbsp; my-next-project</div><div class="demo-session active"><span class="session-dot"></span> 优化登录体验 <small>Codex · session / 01</small></div><div class="demo-session"><span class="session-dot amber"></span> 审阅 API 改动 <small>Claude Code · session / 02</small></div><div class="demo-side-bottom">⌘ &nbsp; 一个项目，多种可能。</div></aside>
+      <div class="demo-editor"><div class="demo-tabs"><span>◈ &nbsp; auth.ts <em>+8 −3</em></span><span>Changes</span></div><div class="demo-editor-title"><span>src / auth.ts</span><span>Diff · Inline</span></div><pre class="code"><span class="code-line"><b>12</b> <span class="purple">export async function</span> signIn() {</span><span class="code-line"><b>13</b>   <span class="purple">const</span> session = <span class="purple">await</span> getSession();</span><span class="code-line deleted"><b>14</b> − <span>return session.user;</span></span><span class="code-line added"><b>14</b> + <span>if (!session) {</span></span><span class="code-line added"><b>15</b> +   <span>return redirect('/login');</span></span><span class="code-line added"><b>16</b> + <span>}</span></span><span class="code-line added"><b>17</b> + <span>return session.user;</span></span><span class="code-line"><b>18</b> }</span></pre><div class="demo-review"><span>⊕</span> 看清每一处改动，再决定下一步。</div></div>
+      <div class="demo-terminal"><div class="demo-label">TERMINAL <span>Ghostty VT</span></div><div class="terminal-content"><p><span class="terminal-muted">~/my-next-project</span> <span class="green">git:session-01</span></p><p><span class="green">❯</span> codex</p><p class="terminal-muted">› 为登录流程补充会话检查</p><p>Inspecting src/auth.ts…<br>Updating session handling…</p><p class="green">✓ Changes ready for review.</p><p class="terminal-prompt">❯ <span class="cursor"></span></p></div></div>
+    </div><div class="demo-status"><span><span class="status-dot"></span> 2 isolated sessions</span><span>UTF-8 &nbsp; · &nbsp; LF &nbsp; · &nbsp; Native UI</span></div>
+  </div>
+  <p class="preview-caption">工作流示意，非运行截图。往下查看真实应用界面。</p>
+</section>
+<div class="compatibility wrap"><span>搭配你熟悉的工具</span><div>Claude Code</div><div>Codex</div><div>Custom CLI <span>↗</span></div><p>安装并登录你的 CLI，即可在会话中启动。</p></div>
+<section class="workflow wrap section" id="workflow"><div class="section-intro"><p class="eyebrow">LESS SWITCHING. MORE MAKING.</p><h2>从想法到改动，<br>思路始终连贯。</h2><p>Agent 在各自的会话里推进任务，<br>你在同一个窗口里组织、查看与决定。</p></div><div class="steps"><article><span class="step-num">01 / ORGANIZE</span><h3>为每个任务，留一个空间</h3><p>用独立 Git worktree 组织会话，让多个任务各自推进。多项目共窗或分窗，布局与会话状态可恢复。</p></article><article><span class="step-num">02 / FOCUS</span><h3>需要你时，再回到这里</h3><p>后台终端的 bell 与 OSC 通知点亮对应项目和会话。用 Next attention 找到待处理终端，明确处理后清除提醒。</p></article><article><span class="step-num">03 / REVIEW</span><h3>把每一次改动，看清楚</h3><p>按会话自动刷新差异，行内与左右对照自由切换。从词级高亮到 hunk 暂存，让审阅衔接到下一次提交。</p></article></div></section>
+<section class="feature-section section" id="features"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">SMALL FOOTPRINT. REAL TOOLS.</p><h2>轻巧，也趁手。</h2></div><p>从文件到终端，从本机到远端。<br>日常开发所需，触手可及。</p></div><div class="feature-grid"><article class="feature native"><span class="feature-icon">⌘</span><h3>原生，而自然</h3><p>Go + MyGo 原生 UI，搭配 libghostty-vt。Windows 完整应用约 25.2 MB，包含原生库、资源与许可。</p><div class="size-art"><strong>25.2<span>MB</span></strong><span>完整 Windows 应用 / 不含用户数据</span></div></article><article class="feature"><span class="feature-icon">&gt;_</span><h3>终端，就是工作现场</h3><p>把终端放在底部面板，或作为编辑区标签。支持多标签、文件与截图粘贴，连接自己的 Agent CLI。</p><div class="tiny-terminal"><span>❯</span> claude<br><span>❯</span> codex<br><span>❯</span> your-workflow <i>▌</i></div></article><article class="feature"><span class="feature-icon">↗</span><h3>远端，也在眼前</h3><p>复用系统 OpenSSH。浏览远程文件、启动终端、审阅会话差异，并支持端口转发与断线重连。</p><div class="ssh-art"><span>本机</span><i>──────── SSH ────────</i><span>远端</span></div></article><article class="feature feature-wide"><span class="feature-icon">⌕</span><h3>留住熟悉的编辑手感</h3><p>快速打开、全局搜索替换、基础 Vim、分栏与混合标签。Markdown 实时预览、图片与 SVG 查看，让想法不止停在代码里。</p><div class="key-row"><kbd>Ctrl / ⌘</kbd><kbd>P</kbd><span>快速打开</span><kbd>Ctrl / ⌘</kbd><kbd>Shift</kbd><kbd>F</kbd><span>全局搜索</span></div></article><article class="feature"><span class="feature-icon">◐</span><h3>按你的习惯来</h3><p>明暗与系统外观，多种主题。英语、日语、简体中文、繁体中文与西班牙语主要界面，支持自定义快捷键。</p><div class="locale-art">EN <span>日本語</span> 简 <span>繁</span> ES</div></article></div></div></section>
+<section class="screens-section wrap section"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>给代码，也给全局视野。</h2></div><p>真实应用截图 · 早期开发版本<br>当前 Beta 界面可能略有不同。</p></div><div class="screenshot-tabs" role="group" aria-label="选择应用截图"><button type="button" class="selected" aria-pressed="true" data-image="workspace.png" data-alt="MANA Code 0.35 真实截图：多项目栏、代码编辑与终端分栏">会话与终端</button><button type="button" aria-pressed="false" data-image="review.png" data-alt="MANA Code 0.41 真实截图：代码差异与暂存操作">代码审阅</button><button type="button" aria-pressed="false" data-image="preview.png" data-alt="MANA Code 0.6 真实截图：Markdown 预览与基础 Vim">Markdown 预览</button></div><figure class="real-screenshot"><img id="product-shot" src="assets/workspace.png" alt="MANA Code 0.35 真实截图：多项目栏、代码编辑与终端分栏" loading="lazy" width="1440" height="1000"></figure></section>
+<section class="guide-section wrap section" id="guide" aria-labelledby="guide-title">
+<p class="eyebrow">THE MANA CODE HANDBOOK</p>
+<h2 id="guide-title" data-guide="title">从第一次打开，<br>到完成一次修改。</h2>
+<p data-guide="intro" class="guide-intro">MANA Code 是面向 Agent 编程的轻量原生代码工作台。你负责定义任务和判断结果，Agent 在终端中执行；文件、隔离会话、差异与提醒帮助你掌握过程。不使用 Agent 时，也可以用它编辑文件、搜索代码和审阅 Git 改动。</p>
+<p data-guide="scope" class="guide-scope">本指南面向官网公开的 <strong>Windows x64 0.42.0-beta.1</strong>，入口保留英文名称，方便查找。仓库中的新版本手册可能包含后续变化；以实际下载版本为准。macOS / Linux 暂不在此提供下载，网页语言切换不会改变应用语言。</p>
+<div class="guide-chapters">
+<details class="guide-chapter" id="guide-purpose" open>
+<summary data-guide="purpose-title">01 · 用它完成哪些工作？</summary>
+<div data-guide="purpose-body" class="guide-body"><ul><li><strong>一个 Agent，一项修改：</strong>为修复、功能开发或重构创建专用会话，在同一窗口阅读代码、观察终端和审阅结果。</li><li><strong>同时推进多个任务：</strong>不同任务使用独立 worktree；切换项目查看进度，通过提醒找到需要回复的终端。</li><li><strong>比较两种方案：</strong>从同一 HEAD 创建两个会话，分别尝试实现，再逐个审阅差异。</li><li><strong>只做编辑与审阅：</strong>打开已有项目，搜索调用点、预览 Markdown、查看 SCM、暂存并提交，无需启动模型。</li></ul><p>MANA Code 提供工作台；Claude Code、Codex 或自定义 CLI 需要你另行安装、登录。模型、账号和费用由对应 CLI 与服务商管理，下载应用不包含模型额度。</p></div>
+</details>
+<details class="guide-chapter" id="guide-start" open>
+<summary data-guide="start-title">02 · 安装与五分钟上手</summary>
+<div data-guide="start-body" class="guide-body"><ol><li><strong>安装应用。</strong>从本站下载 EXE 并按向导安装；或完整解压 ZIP，运行 <code>MANA Code/MANA.exe</code>。保留同目录原生库、资源与 <code>licenses</code>。这是未签名 Beta，请核对来源与下载区的 SHA-256。</li><li><strong>准备工具。</strong>本地 Git 功能需要系统 Git；Remote SSH 需要 OpenSSH；Agent CLI 另行安装并登录。仅体验演示无需模型账号。</li><li><strong>创建演示。</strong>选择 <strong>Create demo</strong>，生成演示仓库与两个隔离会话。运行 <strong>Run demo agent</strong>，观察 Changes 更新与提醒；演示不调用付费模型。</li><li><strong>打开文件。</strong>进入 <strong>Files</strong>，单击 <code>README.md</code>；编辑并保存，再使用 <strong>Toggle Preview</strong> 查看 Markdown。</li><li><strong>体验审阅。</strong>选择会话，查看 Changes，切换行内 / 左右对照。先确认范围，再在演示仓库尝试暂存或回退。</li><li><strong>转到真实项目。</strong>通过 <strong>File → Open Folder…</strong> 打开仓库，按下节创建自己的任务会话。</li></ol></div>
+</details>
+<details class="guide-chapter" id="guide-sessions">
+<summary data-guide="sessions-title">03 · 打开项目，创建隔离会话</summary>
+<div data-guide="sessions-body" class="guide-body"><p>通过 <strong>File → Open Folder…</strong> 选择已有项目。左侧项目栏用于切换仓库，Files / Search / SCM 用于文件、搜索与 Git；中央可同时打开文件、diff、图片和终端，底部是终端面板。</p><p>仓库需要至少一次初始提交。打开 <strong>Sessions</strong>；项目导航折叠时，点击 <strong>+（Projects and sessions）</strong>，在目标项目下选择 <strong>New isolated session</strong>，确认名称与工作目录。</p><p>每个受管会话从仓库 <strong>HEAD</strong> 创建独立 Git worktree，源目录未提交的内容不会自动带入。先决定是否需要在源项目中保存并提交基线。直接在源目录运行的外部命令仍会修改源目录；启动前务必检查终端目录。</p></div>
+</details>
+<details class="guide-chapter" id="guide-agent">
+<summary data-guide="agent-title">04 · 配置并启动 Agent / 终端</summary>
+<div data-guide="agent-body" class="guide-body"><p>先在系统终端确认自己的 CLI 已安装、可运行且已登录。在 MANA 的 Agent 配置中填写相应命令与参数（例如 <code>codex</code> 或 <code>claude</code>），确认工作目录属于目标会话，再使用 <strong>Launch agent</strong>。不要把模型密钥写进项目文档。</p><p>只需要运行 Git、测试或开发服务器时，使用 <strong>Open shell</strong>。终端既可放在底部，也可移动到编辑区标签；移动运行中的标签不会重新启动进程。文件或截图粘贴能否被识别为附件，取决于目标 CLI。</p><p>关闭终端或退出窗口前先确认任务状态。恢复窗口与标签布局不等于恢复原 shell / Agent 进程；下次需要明确重新启动。</p></div>
+</details>
+<details class="guide-chapter" id="guide-attention">
+<summary data-guide="attention-title">05 · 多任务提醒与注意力管理</summary>
+<div data-guide="attention-body" class="guide-body"><p>后台终端发出 bell 或 OSC 通知时，对应项目与会话会亮起提醒。使用 <strong>Next attention</strong> 跳到下一个待处理终端，先阅读实际输出，判断是需要输入、审阅还是排查错误。</p><p>查看终端不会清除提醒。处理后点击终端工具栏的勾选按钮 <strong>Mark terminal handled</strong>，或在命令面板执行 <strong>Mark Terminal Handled</strong>。会话卡片的 <strong>Mark handled</strong> 会清除该会话及其所属 shell 提醒。</p><p>普通 bell 只表示“需要关注”，并不保证任务完成、成功或正在等待输入。</p></div>
+</details>
+<details class="guide-chapter" id="guide-review">
+<summary data-guide="review-title">06 · 审阅差异、暂存与提交</summary>
+<div data-guide="review-body" class="guide-body"><p>选择正确会话，打开 <strong>Changes</strong> 或 diff 标签，切换行内 / 左右对照；使用词级强调、上下文折叠与换行阅读变更。文件修改后差异会自动刷新。会话总 diff 围绕任务基线组织；源目录的 <strong>SCM</strong> 显示源仓库状态，二者范围不同。</p><dl><dt>Stage / Unstage</dt><dd>将 hunk、文件或选定批次加入 / 移出 Git 暂存区。Unstage 保留工作文件中的修改；保存文件也不等于 Stage。</dd><dt>Commit / Push</dt><dd>先检查暂存区与分支，再 Commit 创建本地提交；Push 才会发送到已配置的远端。将会话成果带回源分支仍需明确的 Git 合并流程。</dd><dt>Review 评论</dt><dd>在相关行记录问题，可导航、复制或准备发送到选定终端；发送前核对目标及内容。</dd></dl><p>同一文件可同时有已暂存与未暂存改动。遇到 Git 锁、HEAD/index 变化或文件变化提示时，先解决写入者与冲突，再刷新预览。</p></div>
+</details>
+<details class="guide-chapter" id="guide-rollback">
+<summary data-guide="rollback-title">07 · 回退改动与恢复</summary>
+<div data-guide="rollback-body" class="guide-body"><p><strong>Revert / Discard</strong> 会修改工作文件，可能丢弃未提交内容。hunk 回退处理一段变更；整组回退针对 MANA 受管会话检查点，不能与源目录 SCM 的 Discard 混用。</p><ol><li>核对项目、会话、文件和预览范围。</li><li>停止该范围内的 Agent 与其他写入者，保存或处理未保存缓冲。</li><li>执行回退；若保护检查拒绝，保留现场并处理原因，不强删 Git 锁或状态。</li><li>需要恢复时查看可用的 Undo / 恢复记录。恢复会重新检查当前状态，后续编辑可能使撤销无法直接执行。</li></ol><p>整组检查点支持普通文件，最多 16 MiB / 文件、64 MiB 合计。特殊链接、子模块与冲突 index 不支持完整整组恢复；回退也不会恢复模型上下文、数据库或外部服务。</p></div>
+</details>
+<details class="guide-chapter" id="guide-editing">
+<summary data-guide="editing-title">08 · 文件、搜索、预览与快捷键</summary>
+<div data-guide="editing-body" class="guide-body"><p>在 <strong>Files</strong> 浏览文件；快速打开按名称找文件，全局搜索按内容查找，替换前检查范围是源目录还是会话。Untitled 需要 Save As 到实际路径；项目外文件可出现在 Loose files，不会自动成为当前会话的一部分。分栏可共享正文与撤销历史，独立保留光标和滚动。</p><p>Markdown 使用 <strong>Toggle Preview</strong> 查看实时预览，图片与 SVG 可直接查看。设置中可启用基础 Vim；它不等于完整 Vim 插件生态。预览不是通用浏览器，网页项目仍需自己运行开发服务器。</p><div class="guide-table"><table><caption>常用默认快捷键（Windows / Linux 用 Ctrl，macOS 用 ⌘）</caption><thead><tr><th scope="col">功能</th><th scope="col">快捷键</th></tr></thead><tbody><tr><td>快速打开 / 命令面板</td><td>Ctrl P / Ctrl Shift P</td></tr><tr><td>保存 / 撤销</td><td>Ctrl S / Ctrl Z</td></tr><tr><td>全局搜索 / 替换</td><td>Ctrl Shift F / Ctrl Shift H</td></tr><tr><td>切换 Markdown 预览</td><td>Ctrl Shift V</td></tr><tr><td>打开设置</td><td>Ctrl ,</td></tr></tbody></table></div><p>自定义快捷键、Vim 和焦点位置可能改变按键行为；终端与输入框有自己的快捷键优先级。</p></div>
+</details>
+<details class="guide-chapter" id="guide-remote">
+<summary data-guide="remote-title">09 · Remote SSH 远程开发</summary>
+<div data-guide="remote-body" class="guide-body"><p>先在系统 OpenSSH 中配置主机别名、密钥与 known_hosts，并确认能正常连接。远端需要 POSIX 环境、shell、Git 和常用工具；当前不支持 Windows 远程主机。</p><p>从 <strong>File → Remote SSH → Connect to Host / Open Remote Folder</strong> 选择主机与目录。远端文件、终端和会话保持远端归属；端口转发与上传使用对应入口。</p><p>断线后先核对状态，再重连 / 刷新。断线不保证远端进程已经退出，回退前仍要停止写入者。外部长时间网络使用仍在验证。</p></div>
+</details>
+<details class="guide-chapter" id="guide-settings">
+<summary data-guide="settings-title">10 · 设置、数据与换包</summary>
+<div data-guide="settings-body" class="guide-body"><p>打开 <strong>Settings</strong> 调整主题、明暗、字体、行高、换行、自动保存、Vim、终端字体与默认 diff 布局，点击 <strong>Apply settings</strong>。界面语言与 Agent 输出独立；Keyboard shortcuts / JSONC 可管理快捷键。设置 JSON 报错时先修复原文件，不删除状态重置。</p><p>Windows 默认状态通常位于 <code>%APPDATA%\MANA Code\prototype</code>，其中包含会话、worktree 与恢复资料，<strong>不是临时缓存</strong>。更换版本前保存文件、停止任务并退出所有窗口，备份源仓库、实际会话 worktree 与状态，再把完整新包放进新目录。生产自动更新尚未开启。</p><pre><code>.\MANA.exe --repo "D:\Projects\my-project"
+.\MANA.exe --goto "D:\Projects\my-project\main.go:12:3"
+.\MANA.exe --state "D:\MANA-Test-State"</code></pre><p>以上分别用于打开项目、定位文件行列与指定独立状态。独立状态也会保存工作树；测试后不要未经检查就删除。</p></div>
+</details>
+<details class="guide-chapter" id="guide-help">
+<summary data-guide="help-title">11 · 常见问题与反馈</summary>
+<div data-guide="help-body" class="guide-body"><dl><dt>找不到 README？</dt><dd>先 Create demo，再进入 Files 单击 README.md；会话卡片不是文件树。</dd><dt>Agent 启动失败？</dt><dd>在系统终端检查 CLI、登录状态和命令，再检查 MANA 配置的参数与工作目录。</dd><dt>提醒一直存在？</dt><dd>处理后执行 Mark Terminal Handled；仅查看不会清除。</dd><dt>回退或保存被拒绝？</dt><dd>检查未保存缓冲、运行进程、Git 锁、HEAD/index 或文件身份变化。保留数据与错误提示，再处理原因。</dd><dt>重开窗口后终端没有继续？</dt><dd>布局恢复不代表进程恢复，需要明确重新启动。</dd></dl><p>反馈请附版本、系统架构、操作步骤、预期与实际结果，并说明发生在源仓库、会话还是远端。提供去除凭据的错误文字或截图，不提交密钥、token、完整用户状态或敏感源码。</p><p>可在 <a href="https://github.com/MANA-Learn/mana_code/issues">GitHub Issues</a> 反馈，或 <a href="mailto:info@mana.tokyo">邮件联系我们</a>。当前 Beta 的多日稳定性与部分跨应用场景仍在验证；完整 LSP、调试器和插件市场不在本期范围。</p></div>
+</details>
+</div>
+<a class="guide-reference" href="https://github.com/MANA-Learn/mana_code/blob/main/docs/user-manual.md" data-guide="reference">查看仓库中的完整手册 ↗</a>
+</section>
+<section class="beta-release wrap section" id="beta-download" aria-labelledby="beta-title">
+<p class="eyebrow">MANA CODE 0.43 PUBLIC BETA</p>
+<h2 id="beta-title" data-beta="title">同一个工作台，四个原生目标。</h2>
+<p class="beta-intro" data-beta="intro">0.43.0-beta.1 正在进行发布前验证。本地候选不等于已公开发行；各目标完成对应系统验收后才开放下载。当前可下载的历史 Windows 版本保留在下方。</p>
+<div class="beta-platforms">
+<article class="beta-platform"><span class="tag">WINDOWS</span><h3>Windows <small>x64</small></h3><p data-beta="windows">EXE 安装器与 ZIP 便携版。适用于 64 位 Intel / AMD Windows；不包含 Windows ARM 原生版。</p><p class="beta-status" data-beta="pending">最终构件与实机验收准备中</p><button type="button" disabled data-beta="download-pending">下载准备中</button></article>
+<article class="beta-platform"><span class="tag">MACOS / INTEL</span><h3>macOS <small>Intel x64</small></h3><p data-beta="intel">Intel Mac 专用 ZIP，包含完整 .app。请在“关于本机”确认处理器，不要选择 M 芯片包。</p><p class="beta-status" data-beta="pending">最终构件与实机验收准备中</p><button type="button" disabled data-beta="download-pending">下载准备中</button></article>
+<article class="beta-platform"><span class="tag">MACOS / APPLE SILICON</span><h3>macOS <small>Apple Silicon</small></h3><p data-beta="silicon">M 芯片 Mac 专用 arm64 ZIP。主程序和终端原生库均需匹配；Intel 验证不能代替 M 芯片验证。</p><p class="beta-status" data-beta="pending">最终构件与实机验收准备中</p><button type="button" disabled data-beta="download-pending">下载准备中</button></article>
+<article class="beta-platform"><span class="tag">LINUX</span><h3>Linux <small>x64</small></h3><p data-beta="linux">glibc / x86_64 桌面版 tar.gz，解压运行。系统需提供 GTK 3、Pango/Cairo 与 EGL/OpenGL 等运行库；发行版和 X11 / Wayland 范围按实测列明。</p><p class="beta-status" data-beta="pending">最终构件与实机验收准备中</p><button type="button" disabled data-beta="download-pending">下载准备中</button></article>
+</div>
+<p class="beta-footnote" data-beta="requirements">软件无需 Go 或模型账号即可运行演示。Git、SSH 和所选 Agent CLI 按功能需要另装。最终下载会附 SHA-256、系统要求、签名状态与已知问题；本轮不启用生产自动更新。</p>
+<div class="beta-handbook">
+<h3 data-beta="install-title">安装与第一次使用</h3>
+<ol><li data-beta="install-1">选择匹配的平台和 CPU，核对发布说明与 SHA-256，完整解压并保留原生库和许可证；不要只移动单个可执行文件。</li><li data-beta="install-2">Windows 打开 MANA.exe 或使用已验收安装器；Mac 打开 MANA Code.app；Linux 在图形桌面终端运行 sh './MANA Code/Start Beta.sh'。候选不要求 root，也不自动修改 PATH。</li><li data-beta="install-3">选择 Create demo → Run demo agent，查看终端、自动 diff 和提醒，在演示仓库练习暂存与受保护回退。此演示不会发送付费模型请求。</li><li data-beta="install-4">打开自有 Git 项目并创建隔离会话，再配置已安装的 Agent CLI。新会话来自 HEAD，不复制源目录未提交内容；确认终端的实际工作目录后再执行任务。</li></ol>
+<figure class="beta-proof"><img src="assets/beta-linux-x11-editor.png" alt="MANA Code 0.43 beta Linux X11 editor" width="1280" height="795" loading="lazy"><figcaption data-beta="linux-proof">0.43 beta 本地候选实拍：Linux x64 / Ubuntu 24.04.5 / Xfce X11 虚拟桌面，正常退出后恢复中英文字与 emoji。此图不代表 Wayland、裸机 GPU 或物理输入法已验收。</figcaption></figure>
+<h3 data-beta="state-title">旧版与公测数据分别保留</h3>
+<p data-beta="state-intro">0.43 beta 使用独立 public-beta 状态，不自动导入 prototype 或 macos-alpha。状态中含会话 worktree 和恢复资料，不是可清理的缓存；显式 --state 也隔离原生 UI、缓存和日志。</p>
+<dl class="beta-paths"><dt>Windows</dt><dd><code>%APPDATA%\MANA Code\public-beta</code></dd><dt>macOS</dt><dd><code>~/Library/Application Support/MANA Code/public-beta</code></dd><dt>Linux</dt><dd><code>$XDG_CONFIG_HOME/MANA Code/public-beta</code><br><span data-beta="xdg">未设置 XDG_CONFIG_HOME 时使用 ~/.config/MANA Code/public-beta。</span></dd></dl>
+<p data-beta="upgrade">换版前保存、停止任务、退出全部窗口，备份源仓库、状态和实际 worktree，保留旧完整包。程序降级不等于数据恢复。遇到配置损坏或疑似数据问题时保留现场，不强删 Git 锁或反复回滚。</p>
+<h3 data-beta="scope-title">功能与测试范围</h3>
+<p data-beta="scope">沿用下方工作流与 11 章指南介绍的隔离会话、自动 diff、提醒、SCM/hunk、受保护回退、编辑/搜索、预览、终端、SSH、多窗口和五语主要界面。0.43 的重点是原生分发与跨平台可靠性，不把这些已有能力都标成本次新增。Windows/Linux 默认用 Ctrl，Mac 用 ⌘；桌面权限与输入法按系统检查。</p>
+<p data-beta="limits">回滚仍限受支持的普通文件（16 MiB/文件、64 MiB 合计），链接/子模块/冲突 index 不承诺整组恢复；异常退出不承诺未保存正文或原终端热恢复。bell 只是需要关注。外部 SSH 长期网络、部分附件和 CLI 启动观察保留限制，完整 LSP、调试器与插件市场不在本期范围。</p>
+<p data-beta="feedback">反馈请提供版本、CPU/系统、重现步骤、预期与实际结果，附自检报告路径；分享日志或截图前隐去令牌、私有源码和个人路径。最终已知问题、反馈入口、体积和设备范围随冻结构件同步更新。</p>
+</div>
+</section>
+<section class="download-section wrap" id="download"><div><p class="eyebrow">YOUR NEXT IDEA STARTS HERE.</p><h2>下一个想法，<br>从这里开始。</h2><p>下载 MANA Code，给你的 Agent 编程<br>一个轻盈、专注的工作空间。</p></div><div class="download-card"><div class="download-top"><span class="platform-icon">⊞</span><span class="tag">PUBLIC BETA</span></div><h3>Windows <span>x64</span></h3><p class="version">0.42.0-beta.1 · 2026.10.24</p><a class="button download-button" href="download/MANA-Code-0.42.0-beta.1-Windows-x64-Setup.exe" download>下载安装包 <span>↓</span></a><a class="portable" href="download/MANA-Code-0.42.0-beta.1-Windows-x64-main-76577d3.zip" download>或下载 ZIP 便携版 ↗</a><p class="download-note">当前为未签名测试版，Windows 可能提示发布者未知。请核对下载来源与 <a href="download/SHA256SUMS.txt">SHA-256</a>。完整应用约 25.2 MB；系统 Git、SSH 与 Agent CLI 需自行安装。</p><div class="other-platforms"><span>macOS</span><span>Linux</span><small>持续验证中，暂不提供下载</small></div></div></section>
+<section class="faq wrap section" id="faq"><div><p class="eyebrow">GOOD TO KNOW</p><h2>开始之前。</h2></div><div class="questions"><details open><summary>MANA Code 和 Agent CLI 如何配合？</summary><p>MANA Code 提供文件、Git 差异、终端与隔离会话。你可以使用已安装并登录的 Claude Code、Codex 或自定义 CLI。模型选择、账号与调用费用由所用 CLI 和服务商管理，下载应用不包含模型额度。</p></details><details><summary>如何安装，或从便携版迁移？</summary><p>运行 EXE 安装包，按向导选择目录即可；便携版请完整解压后运行 MANA.exe，保留同目录 DLL 和 licenses 文件夹。更换版本前请保存文件并退出全部窗口。应用状态与会话工作树独立保存，请保留原有数据。</p></details><details><summary>多个任务会影响源项目吗？</summary><p>受管会话从仓库 HEAD 创建独立 Git worktree，源目录未提交的文件不会自动带入。回退与暂存有范围检查和保护机制；执行回退前仍须停止相关写入进程，并检查操作提示。</p></details><details><summary>现在可以把它当作正式版吗？</summary><p>当前是可试用的 Beta。Windows 已有本机原生功能验证，持续使用与平台测试仍在推进；本次公开下载未配置生产自动更新。新版 macOS 与 Linux 尚未完成对应设备验证，暂不开放下载。完整 LSP、调试器与插件市场不属于当前第一期范围。</p></details><details><summary>开源与第三方许可在哪里？</summary><p>MANA Code 采用 MIT 许可，第一期以 Mayoi 为功能与实现基线，使用 MyGo 与 Ghostty。完整分发保留版权、来源说明和第三方许可证。你也可以前往 <a href="https://github.com/MANA-Learn/mana_code">GitHub 源码仓库 ↗</a> 查看。</p></details></div></section>
+</main>
+<footer class="wrap"><a class="brand" href="./"><img src="assets/mark.svg" width="30" height="30" alt=""><span>MANA <b>Code</b></span></a><p>为创造，留一处专注的空间。</p><div><a href="https://www.manatech.ai/">MANA 官网 ↗</a><a href="https://github.com/MANA-Learn/mana_code">GitHub ↗</a><a href="mailto:info@mana.tokyo">联系我们 ↗</a></div><small>© 2026 MANA. Built with care.<br>感谢 Mayoi、MyGo 与 Ghostty 的开源贡献者。</small></footer>
+</body>
+</html>

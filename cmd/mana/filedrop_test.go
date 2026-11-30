@@ -130,7 +130,7 @@ func TestFileDropPreservesNewSelectionAndFoldersDoNotSplit(t *testing.T) {
 	if f.currentColumn() != to || !to.active.SameBuffer(d) || from.active.Path() == path {
 		t.Fatal("late open stole selection")
 	}
-	folder := t.TempDir()
+	folder := physicalFixtureDir(t)
 	a.dropFilesOnColumn(f, to, []string{folder}, 0, 1)
 	pump(func() bool { return f.fileBatch == nil })
 	if len(f.columns) != 2 || a.project != folder || !slices.Contains(a.projects, folder) {

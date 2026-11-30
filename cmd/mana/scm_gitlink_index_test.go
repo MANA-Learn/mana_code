@@ -19,6 +19,18 @@ import (
 	"mana/internal/workspace"
 )
 
+// Folder opening resolves physical paths. Use the same spelling in these
+// fixtures so macOS /var -> /private/var aliases do not turn success into a
+// timeout; the assertions still require the exact owning project.
+func scmGitlinkTempDir(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func scmGitlinkMenuFixture(t *testing.T, root string) (*git.Repo, string, string, string, func(string, ...string) string) {
 	t.Helper()
 	repo, _, _ := scmFixture(t, root)
@@ -63,7 +75,7 @@ func scmGitlinkMenuFixture(t *testing.T, root string) (*git.Repo, string, string
 func TestSCMGitlinkDiffHeaderOpensWorkingFolderForLiveAndCommit(t *testing.T) {
 	for _, historical := range []bool{false, true} {
 		t.Run(map[bool]string{false: "working", true: "commit"}[historical], func(t *testing.T) {
-			root := t.TempDir()
+			root := scmGitlinkTempDir(t)
 			repo, sub, _, second, run := scmGitlinkMenuFixture(t, root)
 			a, f, tt, pump := commitHarness(t, root)
 			file := filepath.Join(root, "code.txt")
@@ -114,7 +126,7 @@ func TestSCMGitlinkDiffHeaderOpensWorkingFolderForLiveAndCommit(t *testing.T) {
 }
 
 func TestSCMGitlinkMenuStageUnstageAndOpenFolderKeepPrivateParent(t *testing.T) {
-	root := t.TempDir()
+	root := scmGitlinkTempDir(t)
 	repo, sub, first, second, run := scmGitlinkMenuFixture(t, root)
 	child := filepath.Join(sub, "child.txt")
 	a, f, tt, pump := commitHarness(t, root)
@@ -221,7 +233,7 @@ func TestSCMGitlinkRemoteOpenFolderKeepsConnectionAndParentBuffer(t *testing.T) 
 }
 
 func TestSCMGitlinkOpenFolderIgnoresClosedOrChangedOwner(t *testing.T) {
-	root := t.TempDir()
+	root := scmGitlinkTempDir(t)
 	_, sub, _, _, _ := scmGitlinkMenuFixture(t, root)
 	a, f, _, pump := commitHarness(t, root)
 	other := t.TempDir()

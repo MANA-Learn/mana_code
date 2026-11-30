@@ -188,3 +188,20 @@ MyGo f58e5a0d8ba9 的 ui/textarea.go area.sync 增加 MANA MIT 排版复用：�
 2026-10-24候选来源补充：固定Mayoi/MyGo/Ghostty版本不变，无新上游源文件导入。MANA自有文本刷新共享（editor/reload_text.go接入既有history mutation）保留1000步撤销；settings.edited复用VFS读协调；editor/save_local.go仅对Windows短暂rename占用有限重试，每次重查物理路径/原正文。配置/布局无效或不可读时保存拒绝覆盖，agent临时文件采用私有名称，保留未知恢复文件。固定MyGo plugins/terminal/terminal.go Close复用原view.release释放原生输入对象，view.go发布同锁，真实退出前Done及会话Git保护保持。原版权和MIT保留；完整失败、修正、全量及设备边界见源码UPSTREAM.md、MANA_PATCHES.md与docs/validation-local-stage.md。原生恢复注入、GPU采样和测试工具不进入普通生产程序。没有把诊断/交叉构建称作全平台验证或Mayoi性能完全对齐。
 
 菜单多语言复用固定 MyGo f58e5a0d8ba9 的 i18n/locale API，并节选 internal/l10n/messages/en.json、locales/zh-Hans/zh-Hans.json、locales/zh-Hant/zh-Hant.json 的完整183项 mygo.* 控件/原生菜单翻译。Copyright (c) 2026 MyGo contributors，MIT；MANA 添加日语、西语、命令及面板/右键菜单翻译，保留 SDK 的 MIT 文本。精确指纹见源码 internal/localization/README.md。
+
+
+## 2026-11-08 macOS alpha 构建与数据隔离
+
+MANA自有scripts/build-macos.py和test-macos-alpha.py复用现有原生smoke/布局恢复入口与固定库manifest，提供Intel amd64和Apple Silicon arm64分离构建、链接模块许可证、源码指纹、ZIP逐项/权限校验；没有导入新的上游实现或更新依赖。alpha专用releaseChannel仅更换默认状态与SDK路径，普通版本路径和会话格式不变。默认alpha数据在MANA Code/macos-alpha，原生UI/缓存/日志随显式state隔离；不扩大回滚范围。
+
+libghostty-vt仍固定Ghostty befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028。仓库licenses/Ghostty-LICENSE.txt保留该提交原LICENSE，SHA-256 386211873e5b7a02f663ae4d7adf96285999f91608f8f9f31fecfd0f4095e6f1；从此前已校验分发逐字节保留，无版权改写。Mayoi/MyGo及其他链接依赖许可仍随包提供。构建元数据不会自动声称设备运行通过，实机证据另附。
+
+
+2026-11-08 alpha全量发现并修正：MANA自有internal/mayoi/vfs/link.go的SSH readlink输出改为GNU/BSD共同支持的-n无分隔符方式，保留链接目标自身的尾随换行；原实现假定固定追加换行，在真实Mac loopback中丢失一个目标换行。新增普通目标、一个/两个尾随换行、中文/Tab/空格目标的真实SSH链接覆盖，保留父目录/元数据/取消/共享连接保护。本轮没有新上游源码导入。五项应用测试使用物理临时根匹配已有公共目录解析，保留原操作、私有缓冲与归属断言，不更改产品路径权限或回滚范围。首轮777项755PASS/16SKIP/6FAIL原日志与候选包保持，最终冻结队列另记。
+
+alpha原生路径覆盖显式创建自己的UI/缓存/日志子目录，以保持SDK默认目录的可写语义；遇到既有阻挡文件保留报错，普通版本不创建alpha目录。下载固定库使用macOS系统curl验证TLS和独立SHA-256，不依赖Python.org是否已安装CA，也不关闭证书校验。
+
+
+2026-11-30: pinned MyGo Linux menu replacement is deferred until surface drawing finishes; queued item state and closed-window cleanup remain protected. This MANA patch retains the existing MIT license and fixed MyGo/Ghostty versions. Source paths, controlled crash reproduction and validation scope: UPSTREAM.md and third_party/mygo/MANA_PATCHES.md.
+
+2026-11-30: pinned MyGo Pango glyph discovery also keeps ordinary text as a foreground-colored mask when desktop antialiasing is unspecified; explicit LCD and color emoji remain available. Exact original source and reused upstream wrapping-test hashes, modifications and validation scope are recorded in UPSTREAM.md and third_party/mygo/MANA_PATCHES.md.

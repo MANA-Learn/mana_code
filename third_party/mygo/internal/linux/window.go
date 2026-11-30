@@ -39,14 +39,16 @@ type window struct {
 	h    platform.WindowHandler
 	opts *platform.WindowOptions
 
-	win     ptr // GtkWindow
-	box     ptr // GtkBox holding the menu bar and the webview
-	web     ptr // WebKitWebView
-	ucm     ptr // WebKitUserContentManager
-	menubar ptr
-	accel   ptr
-	owner   int
-	ownMenu bool
+	win          ptr // GtkWindow
+	box          ptr // GtkBox holding the menu bar and the webview
+	web          ptr // WebKitWebView
+	ucm          ptr // WebKitUserContentManager
+	menubar      ptr
+	deferredMenu *deferredMenu
+	menuPending  ptr
+	accel        ptr
+	owner        int
+	ownMenu      bool
 	// autoHideMenu shows the menu bar only while its menus are open;
 	// altAlone is an Alt press no other key or click has joined.
 	autoHideMenu, altAlone bool
@@ -353,6 +355,7 @@ func (w *window) cleanup() {
 		return
 	}
 	w.closeWebViews()
+	w.cancelDeferredMenu()
 	w.closed = true
 	delete(w.b.windows, w.id)
 	w.b.flyouts = slices.DeleteFunc(w.b.flyouts, func(x *window) bool { return x == w })

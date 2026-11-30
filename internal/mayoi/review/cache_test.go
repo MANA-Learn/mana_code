@@ -1,6 +1,7 @@
 package review
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ func TestCachedCompositionKeepsImportedRowsFoldsAndLayers(t *testing.T) {
 		{Path: "empty.txt", Layer: "Unstaged", NewExists: true},
 		{Path: "deleted.txt", Layer: "Unstaged", Old: "gone", OldExists: true},
 		{Path: "unloaded.txt", Layer: "Unstaged", Note: "Waiting for viewport"},
+		{Path: "same.txt", Layer: "Unstaged", Old: "a", New: "another version", OldExists: true, NewExists: true},
 	}
 	var previous *Cache
 	for _, full := range []bool{false, true, false} {
@@ -24,6 +26,24 @@ func TestCachedCompositionKeepsImportedRowsFoldsAndLayers(t *testing.T) {
 			}
 			previous = next
 		}
+	}
+}
+
+func BenchmarkCachedViewportComposition(b *testing.B) {
+	inputs := make([]Input, 1999)
+	for i := range inputs {
+		inputs[i] = Input{Path: fmt.Sprintf("many/f%04d.go", i), Layer: "Unstaged", Note: "Waiting for viewport…"}
+	}
+	for i := range 8 {
+		inputs[i].Note = ""
+		inputs[i].Old, inputs[i].New = "old\n", "new\n"
+		inputs[i].OldExists, inputs[i].NewExists = true, true
+	}
+	_, cache := BuildCached(inputs, false, nil, nil)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		_, _ = BuildCached(inputs, false, nil, cache)
 	}
 }
 

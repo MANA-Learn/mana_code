@@ -8,6 +8,7 @@ package main
 import (
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -61,7 +62,11 @@ func TestNativeMenuMatchesBaselineGroupsAndLivePreferences(t *testing.T) {
 func TestNativeMenuRespectsCustomKeysAndTerminalInput(t *testing.T) {
 	a := &application{}
 	a.ensureSettings()
-	withKeys(t, a, `[{"key":"ctrl+s","command":"-workbench.action.files.save"},{"key":"ctrl+p","command":"type","args":{"text":"custom"}}]`)
+	bindings := `[{"key":"ctrl+s","command":"-workbench.action.files.save"},{"key":"ctrl+p","command":"type","args":{"text":"custom"}}]`
+	if runtime.GOOS == "darwin" {
+		bindings = strings.ReplaceAll(bindings, "ctrl+", "cmd+")
+	}
+	withKeys(t, a, bindings)
 	menu := a.nativeMenu(true, func(string, *mygo.Window) {})
 	if menu.ItemByID("file.save").Accelerator != "" || menu.ItemByID("go.quickOpen").Accelerator != "" {
 		t.Fatal("native accelerator overrode custom binding/removal")

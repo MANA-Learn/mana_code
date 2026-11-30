@@ -33,6 +33,20 @@ func TestActualMANASignedUpdateAndRelaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := filepath.Clean(filepath.Join(wd, "../.."))
+	// Use the same explicit candidate as the portable-package/CLI checks.
+	// An invalid override must fail rather than silently testing an older build.
+	source := os.Getenv("MANA_PACKAGE_TEST_SOURCE")
+	if source == "" {
+		source = filepath.Join(repo, "build/update-release-stage/windows-amd64")
+	}
+	source, err = filepath.Abs(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(source); err != nil || !info.IsDir() {
+		t.Fatalf("complete update-test distribution required at %s: %v", source, err)
+	}
+	t.Log("Distribution resources:", source)
 	base, err := os.MkdirTemp(filepath.Join(repo, "build"), "self-update-real-")
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +88,6 @@ func TestActualMANASignedUpdateAndRelaunch(t *testing.T) {
 	}
 	copyTree := func(destination string) {
 		t.Helper()
-		source := filepath.Join(repo, "build/update-release-stage/windows-amd64")
 		err := filepath.WalkDir(source, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err

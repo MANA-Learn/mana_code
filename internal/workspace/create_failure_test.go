@@ -116,7 +116,13 @@ func TestSessionCreationSaveFailureKeepsRegistryAndReportsRetainedWorktree(t *te
 			retained = path
 		}
 	}
-	if retained == "" || !strings.Contains(err.Error(), retained) {
+	// Git reports physical paths on macOS (/private/var), while the store can
+	// retain the equivalent /var spelling inherited from the temp directory.
+	reported := strings.TrimPrefix(err.Error(), "session was not registered; worktree retained at ")
+	reported, _, hasRecovery := strings.Cut(reported, " for recovery (no files removed): ")
+	retainedInfo, retainedErr := os.Stat(retained)
+	reportedInfo, reportedErr := os.Stat(reported)
+	if retained == "" || !hasRecovery || retainedErr != nil || reportedErr != nil || !os.SameFile(retainedInfo, reportedInfo) {
 		t.Fatal("missing retained worktree path", retained, err)
 	}
 	if data, e := os.ReadFile(filepath.Join(retained, "hello.txt")); e != nil || string(data) != "original\r\n" {

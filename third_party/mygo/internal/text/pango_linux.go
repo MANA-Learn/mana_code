@@ -779,7 +779,10 @@ func (e *pangoEngine) scaledFont(f *Font, scale float32, subpixel bool) uintptr 
 	identity := cairoMatrix{xx: 1, yy: 1}
 	opts := l.cairoFontOptionsCreate()
 	l.cairoScaledFontOptions(src, opts)
-	if !subpixel && e.antialias == cairoAntialiasSubpixel {
+	// The default may inherit LCD antialiasing from fontconfig. The first
+	// pass must be a mask too, or its unequal RGB coverages look like a
+	// color font and bypass the requested foreground color.
+	if !subpixel && e.antialias != cairoAntialiasNone {
 		l.cairoFontOptionsAntialias(opts, cairoAntialiasGray)
 	}
 	sf := l.cairoScaledFontCreate(l.cairoScaledFontFace(src), &m, &identity, opts)

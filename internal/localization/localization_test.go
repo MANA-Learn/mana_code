@@ -56,3 +56,40 @@ func TestLanguageMatchingAndCompatibility(t *testing.T) {
 		t.Fatal("English fallback:", got)
 	}
 }
+
+func TestLookupTablesMatchCatalog(t *testing.T) {
+	for _, tag := range tags {
+		for source, got := range labels[tag] {
+			if want := catalog.Format(tag, "text."+source, nil); got != want {
+				t.Errorf("%s label %q: %q, want %q", tag, source, got, want)
+			}
+		}
+		for id, got := range commands[tag] {
+			if want := catalog.Format(tag, "command."+id, nil); got != want {
+				t.Errorf("%s command %q: %q, want %q", tag, id, got, want)
+			}
+		}
+	}
+}
+
+func TestLookupTextICUAndFallback(t *testing.T) {
+	entries := map[string]string{
+		"plain":    "中文 # 日本語",
+		"quote":    "It''s '{'ready'}'",
+		"argument": "Hello, {name}",
+		"plural":   "{n, plural, one {# file} other {# files}}",
+		"broken":   "{n, plural,",
+	}
+	for key, want := range map[string]string{
+		"plain": "中文 # 日本語", "quote": "It's {ready}",
+		"argument": "Hello, {name}", "plural": "{n}",
+		"broken": "broken", "missing": "missing",
+	} {
+		if got := lookupText("ja", key, entries); got != want {
+			t.Errorf("%s: %q, want %q", key, got, want)
+		}
+	}
+	if got := lookupText("es", "command.file.open", nil); got != catalog.Format("es", "command.file.open", nil) {
+		t.Fatal("missing translation did not use catalog fallback", got)
+	}
+}

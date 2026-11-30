@@ -146,7 +146,7 @@ func (g *windowGroup) newPhysicalFrame(a *application) *nativeFrame {
 	}
 	f := &nativeFrame{g: g, id: id}
 	key := fmt.Sprintf("mana:%x:%d", sha256.Sum256([]byte(a.store.Root)), id)
-	f.win = mygo.NewWindow(mygo.WindowOptions{Title: "MANA Code · Prototype 0.42", Width: 1280, Height: 820, MinWidth: 640, MinHeight: 420, TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: 14, Y: 13}, StateKey: key, Content: ui.View(f.view)})
+	f.win = mygo.NewWindow(mygo.WindowOptions{Title: releaseWindowTitle(), Width: 1280, Height: 820, MinWidth: 640, MinHeight: 420, TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: 14, Y: 13}, StateKey: key, Content: ui.View(f.view)})
 	g.frames = append(g.frames, f)
 	f.add(a)
 	f.win.OnFocus(func() {

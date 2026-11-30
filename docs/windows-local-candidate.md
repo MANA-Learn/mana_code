@@ -1,8 +1,22 @@
 # Windows 本地测试候选
 
+后续状态（2026-10-24）：本聊天用户已明确授权将产品主页和 Windows 构件发布到自有服务器。[公开 Beta 下载](https://www.manatech.ai/manacode/) 已上线，包含下述 main 候选原 ZIP 与以相同 payload 制作的未签名 EXE 安装包。生产 feed/key 与系统签名未启用；[主页交付记录](../website/manacode/README.md)列出独立安装/卸载/native smoke 和公网下载校验。以下“仅本地、不上传”保留原批次历史语境，不代表此次发布仍受阻。
+
 更新：2026-10-24。用户已选择本轮只交付本地测试包，采用明确标注的未签名便携包；公开下载、生产feed与系统签名后续决定。当前不上传、不推送，不生成生产密钥。此选择满足本地测试包的分发方式，不代表公开正式发布已完成。
 
-## 冻结构件
+## 当前邀请制候选（beta.2，仅本地准备）
+
+2026-10-25按用户要求准备Windows x64未签名便携 `0.42.0-beta.2`，尚未分发或替换主页下载。普通产品功能代码保持，更新版本和产品/公测说明；[公测指南](beta/README.md)包含发布说明、已知问题、反馈与升级回退，[本轮验证](beta/validation-20261025.md)记录精确散列、25,223,933字节完整体积、实际ZIP解压smoke、构件/CLI/vet及独立版本往返。发布渠道与签名身份由用户稍后确定，旧主页beta.1维持。
+
+## 先前main五语言候选（beta.1，保留原字节）
+
+当前用户测试包以main `76577d350a2d3c240e6bbd359e8e597fcd5bd1e2` 为产品源码基线：`build/windows-local-main-20261024-150503/MANA-Code-0.42.0-beta.1-Windows-x64-main-76577d3.zip`。ZIP 10,995,018字节、36文件、完整解压25,223,520字节；ZIP SHA-256 `366742df4ff0d1e831f062eb8145940d3dbfe575e42f9babdb05f69aa7f1b5cc`，程序SHA-256 `e6af8ab5bd68119f3b7878d49072457dcf77bbdbe4cd5f8a81444f32ed6132ea`。版本仍为`0.42.0-beta.1`，比较构件必须同时看日期/main提交/散列，不能只看版本号。
+
+这是未签名、未配置公开feed/key的普通production构件；实际ZIP解压及五语言原生smoke已通过。[main静置记录](windows-main-idle-20261024.md)记录对应源码的37分钟诊断队列、30分钟静置、保护和未解释保留；[后续交付验证](windows-release-followup-20261024.md)记录最新实际更新/重启、普通包布局恢复与CLI复验。它们分别记录普通/带探针/带更新hook的构件，不互相冒充相同二进制。
+
+下面保留的24.762MB候选是五语言面板之前的历史快照，不再作为“最新包”。不覆盖旧ZIP、失败和状态记录；新文档修订也不会悄悄改写已交付ZIP。
+
+## 历史冻结构件（五语言面板之前）
 
 - 版本：`0.42.0-beta.1`，Windows x64 普通 production / `mana_bundled`。
 - ZIP：`build/windows-final-local-20261024/MANA-Code-0.42.0-beta.1-windows-amd64.zip`。

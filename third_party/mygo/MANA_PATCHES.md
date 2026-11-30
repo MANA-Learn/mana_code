@@ -136,3 +136,19 @@ Original sources are otherwise unchanged. Future upgrades should compare this pa
   or power-policy change. No upstream source file was newly imported. Ordinary
   production inputs and binary hash remain unchanged; scoped native results and
   real-sleep limitations are recorded in `docs/windows-gpu-resume.md`.
+
+
+## 2026-11-30 Linux GTK menu lifecycle correction
+
+Pinned MyGo remains `f58e5a0d8ba9` (`v0.4.9-0.20261016072702-f58e5a0d8ba9`); no new upstream import or native-library update. MANA modifies the already vendored `internal/linux/menu.go` and `internal/linux/window.go`; original MIT/copyright notices remain. Before this patch, menu.go SHA-256 was `15c9e65c97aeb35c7ad0e8f80582c80cd22143bf74ac847174867562e7e4d081`.
+
+On Ubuntu 24.04.5 x64 / Xfce X11 in an Intel Mac Lima VZ VM, the first actual beta tar passed terminal/notification/diff/default-profile smoke but crashed on its second two-window restore. GDB located the crash in gtk_container_propagate_draw; temporary instrumentation observed old menu destruction while the Cairo draw context was active. MANA now defers menu replacement beyond surface drawing using the existing GLib idle/timer and pending-callback registry, coalesces the latest request (including removal), retains intervening item-state changes and cancels window references at cleanup. No renderer switch, skipped restore assertion or session-format change.
+
+Prespecified interleaved original/fix comparison: original 5 passes / 5 SIGSEGV failures; isolated candidate 10 passes / 0 failures. Two added MANA regressions cover queued item changes across windows/submenus and cleanup cancelling retained callbacks; both and Linux SDK vet passed before landing. These diagnostics are not formal acceptance of the rebuilt distribution. Fresh four-target packages and native validation must bind to their own source fingerprint. This is Linux VM/X11 evidence, not Linux bare metal, Wayland, physical IME or GPU validation. Original failed package and logs are retained locally.
+
+
+## 2026-11-30 Linux default text foreground correction
+
+Pinned MyGo commit is `f58e5a0d8ba901996a2a7fc7a0172de3483e9fde`. Original `internal/text/pango_linux.go` SHA-256: `57c2e6384fdfbd2621b77b74a67b814fdc589fe537758d791afeb2e40e8222d0`. MANA changes only the glyph-discovery pass to use grayscale unless antialiasing is explicitly disabled. Desktop defaults can inherit LCD from fontconfig: treating unequal coverage channels as a color font made ordinary text bypass its foreground color. Explicit LCD rendering and true color emoji remain available. Font shaping/layout/session data are unchanged.
+
+Reused exact upstream `internal/text/pango_linux_test.go` from that commit, SHA-256 `2d407a69e1723afa27aa61f1fcba2c35bf4b45de43a1529268448a1c37ae5837`, with no modifications. The vendored directory MIT/copyright license remains. New MANA `mana_pango_mask_test.go` covers desktop defaults, none/gray/LCD mask discovery, explicit LCD output and installed Noto Color Emoji. Original fails the default-mask regression; isolated fix passes all three new tests and both upstream wrapping tests. Actual XGetImage X11 desktop comparison confirms readable Latin/CJK and preserved emoji. The pre-fix candidate 02 root regression had 763 PASS / 16 SKIP / 0 FAIL plus vet/terminal/race, yet visual review correctly rejected its Linux text display. Fresh candidate 03 is validated separately; this is Ubuntu 24.04.5 x64 / Xfce / Lima VZ VM evidence, not bare metal or Wayland.

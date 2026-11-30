@@ -250,7 +250,10 @@ func main() {
 		if e != nil {
 			log.Fatal(e)
 		}
-		*state = filepath.Join(base, "MANA Code", "prototype")
+		*state = defaultStateDirectory(base, releaseChannel)
+	}
+	if err := configureReleaseStorage(*state); err != nil {
+		log.Fatal(err)
 	}
 	prepareUpdateSmoke(*state)
 	request := initial

@@ -1,5 +1,7 @@
 # Mac SCM 定向排查（2026-10-23）
 
+2026-10-26本机接手补充：旧报告目录和原始CPU profile现已在Intel Mac只读取得；此前“尚未取得原始profile”保留为当时事实。本轮新源码的分配诊断、数组合成候选和独立12样本见[Mac开发记录](macos-development-20261026.md)，不与下文旧队列或Mayoi测量合并。旧epoch/重复模型重建候选不采用。
+
 用户完整基准发现SCM状态帧中位2.416ms，对固定Mayoi0.868ms，范围无重叠。详见[Mac完整结果](macos-performance-results.md)。这不是功能失败，但性能差距明确，不能将Windows结果外推到Mac。
 
 ## 本地排查

@@ -1,5 +1,11 @@
 # Mayoi 来源与复用记录
 
+2026-11-08 macOS alpha：新增MANA自有可复现构建/ZIP校验/本机验收脚本与alpha专用状态、原生UI路径配置；沿用既有原生smoke及布局恢复，不更改普通版本目录、会话格式或回滚范围，无新上游实现/依赖更新。固定Ghostty提交 befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028 的LICENSE逐字节保留于licenses/Ghostty-LICENSE.txt，SHA-256 386211873e5b7a02f663ae4d7adf96285999f91608f8f9f31fecfd0f4095e6f1，来自此前已校验完整分发；原MIT/版权保持。构建和实机范围见docs/macos-alpha-validation-20261108.md，不把arm64交叉构建写成M系列实机通过。
+
+2026-10-26 Intel Mac本机接手：固定Mayoi `119343b4458453c0a52f9bce8238fc5903cd9eff`、MyGo `f58e5a0d8ba9`、Ghostty及依赖不变，无新上游源码导入。MANA自有localization标签表对纯文本省去通用Catalog格式化，含ICU语法继续使用已引入的MyGo ParseMessage/Format；五语言逐项等价和fallback回归保持。MANA自有review/cache.go预先统计并分配合成数组，保持原导入Build/行模型、输入顺序、重复layer/path、折叠及旧缓存不可变性，不改忙读取节奏或HEAD/缓冲/过期保护。既有Mac测试夹具修正物理临时路径和⌘键前提，保留原失败；MIT/原版权均保持。原生smoke、相关回归、初始化与SCM独立样本及明确限制见[本机开发记录](docs/macos-development-20261026.md)。本地开发，不提交、推送、部署或运行Actions。
+
+2026-10-24 main交付补验：仅调整MANA自有internal/updatetest/self_update_windows_test.go，让既有实际更新测试复用MANA_PACKAGE_TEST_SOURCE显式选当前分发资源，未设置时兼容旧路径，无效显式目录拒绝。更新引擎/产品代码/会话格式/回滚保护未改，无新上游源码导入，固定来源与MIT保持。最新源码实际更新/重启、普通包6次布局恢复、构件/CLI13项、应用4项各3轮、监听器3轮及root/更新标签vet通过；既有799项全量保持其原范围，未推送或运行Actions。详见docs/windows-release-followup-20261024.md。
+
 2026-10-24 菜单多语言：复用固定 MyGo f58e5a0d8ba9 的 Catalog/CLDR/原生 locale API，节选其英文、简中、繁中 JSON 的原生角色翻译；MANA 添加日语、西语及命令翻译，不导入新的上游 Go 实现。原始路径、SHA-256、修改、MIT版权见 [catalog 来源](internal/localization/README.md)，测试与实机范围见 [多语言记录](docs/localization.md)。
 
 当前待办以[未完成清单](docs/remaining-work.md)为准。本页保留方案或按批次的历史来源/验证，其中旧待完成不作为当前状态；不改写原失败或来源。
@@ -1282,3 +1288,28 @@ Create先解析固定HEAD并检查已提交树，拒绝检查点不支持的gitl
 本轮资源最终补验：普通最终日语程序397.267秒/53保存/61转发/177 OS-GPU样本；同源码诊断变体750.549秒/79保存/87转发/326 OS-GPU及76 Go样本、forcedGC0；源/兄弟与退出GPU释放通过，未改运行时GC或保护行为。词典首轮全量因编译旧词典与后来源码扫描混用保留1FAIL，随后固定暂存树6f1fe4332a5ccb0b3af80b24ad2d4618be71620d独立导出重跑，具体最终结果见docs/localization.md。原始诊断和构件不入Git。
 
 五语最终冻结全量：树6f1fe4332a5ccb0b3af80b24ad2d4618be71620d完整根模块799个顶层run/结束精确匹配，783PASS/16SKIP/0FAIL、exit0；应用440项437PASS/3SKIP、915.813秒。原1FAIL首轮保持799项780PASS/18SKIP/1FAIL，未改写；本轮提供实际生产目录消除两个环境跳过，保留16项外部主机/截图/权限或平台边界。76个改动Go/词典输入与冻结树按Git行尾规范一致，之后只补文档。根vet、四目标构建及Windows原生五语smoke通过。用户授权本次集中推送main，详细范围见docs/localization.md，未触发云Actions或付费模型请求。
+
+
+2026-11-08 alpha全量发现并修正：MANA自有internal/mayoi/vfs/link.go的SSH readlink输出改为GNU/BSD共同支持的-n无分隔符方式，保留链接目标自身的尾随换行；原实现假定固定追加换行，在真实Mac loopback中丢失一个目标换行。新增普通目标、一个/两个尾随换行、中文/Tab/空格目标的真实SSH链接覆盖，保留父目录/元数据/取消/共享连接保护。本轮没有新上游源码导入。五项应用测试使用物理临时根匹配已有公共目录解析，保留原操作、私有缓冲与归属断言，不更改产品路径权限或回滚范围。首轮777项755PASS/16SKIP/6FAIL原日志与候选包保持，最终冻结队列另记。
+
+
+## 2026-11-30 Linux GTK menu lifecycle correction
+
+Pinned MyGo remains `f58e5a0d8ba9` (`v0.4.9-0.20261016072702-f58e5a0d8ba9`); no new upstream import or native-library update. MANA modifies the already vendored `internal/linux/menu.go` and `internal/linux/window.go`; original MIT/copyright notices remain. Before this patch, menu.go SHA-256 was `15c9e65c97aeb35c7ad0e8f80582c80cd22143bf74ac847174867562e7e4d081`.
+
+On Ubuntu 24.04.5 x64 / Xfce X11 in an Intel Mac Lima VZ VM, the first actual beta tar passed terminal/notification/diff/default-profile smoke but crashed on its second two-window restore. GDB located the crash in gtk_container_propagate_draw; temporary instrumentation observed old menu destruction while the Cairo draw context was active. MANA now defers menu replacement beyond surface drawing using the existing GLib idle/timer and pending-callback registry, coalesces the latest request (including removal), retains intervening item-state changes and cancels window references at cleanup. No renderer switch, skipped restore assertion or session-format change.
+
+Prespecified interleaved original/fix comparison: original 5 passes / 5 SIGSEGV failures; isolated candidate 10 passes / 0 failures. Two added MANA regressions cover queued item changes across windows/submenus and cleanup cancelling retained callbacks; both and Linux SDK vet passed before landing. These diagnostics are not formal acceptance of the rebuilt distribution. Fresh four-target packages and native validation must bind to their own source fingerprint. This is Linux VM/X11 evidence, not Linux bare metal, Wayland, physical IME or GPU validation. Original failed package and logs are retained locally.
+
+
+## 2026-11-30 Linux default text foreground correction
+
+Pinned MyGo commit is `f58e5a0d8ba901996a2a7fc7a0172de3483e9fde`. Original `internal/text/pango_linux.go` SHA-256: `57c2e6384fdfbd2621b77b74a67b814fdc589fe537758d791afeb2e40e8222d0`. MANA changes only the glyph-discovery pass to use grayscale unless antialiasing is explicitly disabled. Desktop defaults can inherit LCD from fontconfig: treating unequal coverage channels as a color font made ordinary text bypass its foreground color. Explicit LCD rendering and true color emoji remain available. Font shaping/layout/session data are unchanged.
+
+Reused exact upstream `internal/text/pango_linux_test.go` from that commit, SHA-256 `2d407a69e1723afa27aa61f1fcba2c35bf4b45de43a1529268448a1c37ae5837`, with no modifications. The vendored directory MIT/copyright license remains. New MANA `mana_pango_mask_test.go` covers desktop defaults, none/gray/LCD mask discovery, explicit LCD output and installed Noto Color Emoji. Original fails the default-mask regression; isolated fix passes all three new tests and both upstream wrapping tests. Actual XGetImage X11 desktop comparison confirms readable Latin/CJK and preserved emoji. The pre-fix candidate 02 root regression had 763 PASS / 16 SKIP / 0 FAIL plus vet/terminal/race, yet visual review correctly rejected its Linux text display. Fresh candidate 03 is validated separately; this is Ubuntu 24.04.5 x64 / Xfce / Lima VZ VM evidence, not bare metal or Wayland.
+
+## 2026-11-30 开源里程碑：Mac交接后本地优化来源补记
+
+本次集中收录2026-10-26以来的MANA本地改动，不更新固定Mayoi/MyGo/Ghostty版本。`internal/mayoi/review/cache.go`在已经导入的review模型上精确统计/分配合成数组，保留重复layer/path顺序、section与旧缓存不可变性；不是新导入上游SCM算法，也不接回曾被拒绝的lazy epoch候选。`internal/localization/localization.go`对固定文字直接读取已导入词典，ICU语法与缺失条目继续原解析/回退，五语完整比较保留。原版权/许可不变，测量与失败范围见docs/macos-development-20261026.md；局部合成/初始化收益不作为整体启动提速或全面Mayoi等价结论。
+
+公开前整理新增英文/中文README、贡献/安全说明和项目进展入口，原始私有部署主机资料不进入新增网站说明；没有新的产品源文件导入或运行时改动。候选03的产品输入指纹、Intel同二进制原生复验与既有全量、Linux最终全量及独立上游回归分开记录，不将文档提交或仓库可见性当作公开软件发行。许可证文本和原始上游测试逐字保留。

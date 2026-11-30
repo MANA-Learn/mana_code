@@ -122,7 +122,7 @@ func TestNativeWindowCommandChooserAndCancel(t *testing.T) {
 	created := 0
 	var child *application
 	g.openNative = func(w *application) { created++; child = w }
-	root := t.TempDir()
+	root := physicalFixtureDir(t)
 	a.openDialog = func(opts mygo.OpenDialogOptions) ([]string, error) {
 		if !opts.Directory || opts.Multiple || opts.Title != "Open Folder in New Window" {
 			t.Error("wrong folder chooser options", opts)
@@ -154,6 +154,8 @@ func TestNativeWindowReopenRestoresSavedSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Store.Create and the public folder resolver use Git's physical root.
+	root = data.Project
 	g := &windowGroup{}
 	if err = g.attach(a); err != nil {
 		t.Fatal(err)

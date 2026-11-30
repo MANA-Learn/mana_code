@@ -1,6 +1,14 @@
 # 发布门槛与本地收尾
 
+2026-11-30 当前目标已改为 Windows x64、macOS Intel/Apple Silicon、Linux x64 同一公开测试版；主开发为 Intel Mac。旧 Windows 批次的范围与结果保留为历史记录。当前冻结候选、失败与实机边界见[公测执行记录](public-beta-progress-20261130.md)，发布门槛以[本轮计划](public-beta-plan-20261130.md)和[设备验收](public-beta-device-checklist.md)为准。新版尚未上线。
+
+2026-11-08：主开发为Intel Mac。macOS alpha以本机完整.app及独立状态交付测试，正式构建入口、冻结来源与验收结果见[alpha记录](macos-alpha-validation-20261108.md)。下文Windows先行和Mac随后安排保留原阶段背景。alpha不启用生产feed、不上传、不申请发布身份；Intel、M系列、Windows分别记录设备证据。
+
+2026-10-24 后续状态：用户已另行授权公开产品主页及明确标注的未签名 Windows Beta，已部署至 [manatech.ai/manacode](https://www.manatech.ai/manacode/)。公开下载已完成，生产自动更新、系统签名及其他平台设备验证仍按各自门槛推进；不将公开 Beta 等同正式稳定发行。具体包散列和安装/卸载/线上校验见[主页交付记录](../website/manacode/README.md)。
+
 这份清单用于决定一个候选是否可交付，不代表已公开发布。具体实现与设备证据以[当前清单](remaining-work.md)、[本地记录](validation-local-stage.md)和候选散列为准。Windows主开发继续，Mac集中阶段随后进行；各平台分别达到自己的门槛，不要求同时发布。
+
+2026-10-25当前批次：先准备Windows邀请制公测，未签名便携beta.2；本批不上传，不替换另一个对话已发布的主页beta.1下载，渠道与签名身份待用户确定。候选、已知问题、反馈与升级回退见[公测资料](beta/README.md)。实际ZIP解压smoke、构件/CLI13项、vet和独立版本往返已通过，准确边界见[验证记录](beta/validation-20261025.md)。
 
 ## 本机可完成
 
@@ -13,6 +21,8 @@
 | 构建一致性 | Windows原生运行、Mac两架构/Linux交叉构建；本批运行验证只作用于本批源码，不能复用旧设备PASS扩大范围 |
 
 完整应用回归应在修改收敛后集中运行；每个小改动只做相关回归和必要原生检查。性能测量与功能smoke分开，不通过反复重跑选择好看的数字。
+
+2026-10-24最新五语言main候选已实际解压smoke；后续实际更新/重启、普通包三类布局各两次恢复、构件/CLI13项及保护重复回归通过，根与更新标签vet通过。更新测试现可显式选择当前构件，不再需要为资源路径使用私有overlay。精确范围见[本批记录](windows-release-followup-20261024.md)，最新包与旧包在[候选索引](windows-local-candidate.md)分开；不是公网更新、正式系统签名或完整全量重跑。
 
 本机已有[有界重复使用与ZIP验证](windows-use-validation.md)：监听器/外部保存循环、关闭重开/终端保护重复回归及解压包原生smoke。它补充生命周期证据，不替代下述多日真实项目和长期资源观察。候选校验可复用PowerShell 7脚本`test-windows-package.ps1`，调用者提供独立期望散列。
 

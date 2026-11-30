@@ -25,3 +25,9 @@ Copyright (c) 2026 MANA-Learn contributors, MIT, for these additions.
 Catalog metadata retains both notices. Tests check key coverage, rendering,
 locale matching and English fallback. Native UI evidence is recorded separately
 in `docs/localization.md`; catalog completeness does not prove device validation.
+
+2026-10-26: MANA's immutable label/command tables now read literal translations
+directly from the same JSON. ICU syntax still uses the pinned MyGo
+`i18n.ParseMessage` / `Message.Format`, with Catalog fallback for missing or
+invalid entries. All five tables are built before the first window; tests compare
+every result against `Catalog.Format`. No new upstream source was imported.

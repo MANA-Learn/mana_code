@@ -316,7 +316,7 @@ func TestNativeRailFolderDropUsesProjectRouter(t *testing.T) {
 	d.SetText("private before folder drop\n")
 	g.layoutReady = true
 	g.openNative = func(a *application) { g.ensureFrameID(a); f.add(a) }
-	first, second := filepath.Join(t.TempDir(), "New A"), filepath.Join(t.TempDir(), "New B")
+	first, second := filepath.Join(physicalFixtureDir(t), "New A"), filepath.Join(physicalFixtureDir(t), "New B")
 	for _, path := range []string{first, second} {
 		if err := os.MkdirAll(path, 0700); err != nil {
 			t.Fatal(err)

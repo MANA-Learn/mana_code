@@ -28,6 +28,8 @@ func TestNativeFramesRestartPartitionsSessionsAndLooseLayouts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Match the resolved root passed by the public folder-opening path.
+	rootC = data.Project
 	a := &application{store: store, settings: prefs}
 	g := &windowGroup{}
 	if err = g.attach(a); err != nil {
