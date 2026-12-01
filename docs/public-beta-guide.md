@@ -1,4 +1,4 @@
-# MANA Code 0.43 公测候选使用说明
+# MANA Code 公测候选使用说明
 
 本说明随开发候选提供，不表示所有平台已通过验收或已公开上线。请核对包内 BUILD-INFO.json 的版本、target、channel 和包外验证记录。本轮目标为 Windows x64、macOS Intel、macOS Apple Silicon 与 Linux x64；不同平台/架构的程序及 Ghostty 库不能混用。
 
