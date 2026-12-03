@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Version or commit / 版本或提交
-      placeholder: 1.0.0-alpha.1, source tag or exact commit
+      placeholder: 1.0.0-beta.1, source tag or exact commit
     validations:
       required: true
   - type: input
@@ -21,6 +21,7 @@ body:
     attributes:
       label: How did you run MANA Code? / 运行方式
       options:
+        - Public Beta installer or Mac ZIP / 官网公测安装包
         - Built from source / 源码构建
         - Historical package / 历史安装包
         - Local development candidate / 本地候选

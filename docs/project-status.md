@@ -1,5 +1,9 @@
 # MANA Code 项目进展
 
+截至 2026-12-03，官网已开放 **1.0.0 Beta 1** 的 Windows x64 EXE、Intel Mac ZIP 和 Apple Silicon ZIP。两个 Mac 包已签名并通过 Apple 公证；Windows 安装、启动、卸载及 Apple Silicon 最终包均已获实机确认。Linux x64 提供[自行构建说明](https://code.manatech.ai/?lang=zh#linux-build)。[Beta 1 发布说明](releases/1.0.0-beta.1.md) · [Beta 2 路线图](../ROADMAP.md)
+
+## 2026-11-30 历史快照
+
 更新：2026-11-30。当前固定源码版本：**1.0.0 Alpha 1**（`v1.0.0-alpha.1`，Pre-release）；[发布说明](releases/1.0.0-alpha.1.md) · [路线图](../ROADMAP.md)。本页面向首次接触项目的用户与贡献者；精确来源见 [UPSTREAM](../UPSTREAM.md)，历史运行证据见各专项记录。本轮已完成源码优先的开发者预览：[GitHub仓库](https://github.com/MANA-Learn/mana_code)现为Public，英文／中文README与构建说明已推送，官网三语源码入口已上线。预编译安装包仍在平台验收后提供，不将源码公开称为四目标桌面公测完成。准确发布与在线验证见[源码首发记录](source-release-20261130.md)。
 
 ## 已有产品能力

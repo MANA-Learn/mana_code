@@ -1,5 +1,13 @@
 # 当前未完成清单
 
+截至 2026-12-03，Windows x64、Intel Mac 和 Apple Silicon 的 Beta 1 已在官网发布，Linux x64 提供源码构建说明。下一阶段以 [Beta 2 路线图](../ROADMAP.md)为准。
+
+1. 对齐 GitHub 与官网的 Beta 1 发布记录、平台矩阵和反馈入口。
+2. 收集完整 Agent 任务反馈，优先定位隔离、保存、回退、终端退出和重开恢复问题。
+3. 固定 Intel Mac 的启动、首次自动 diff、SCM 和大文件基线，依据测量与用户反馈选择优化项，再集中做 Windows 和 Apple Silicon 实机回归。
+
+## 2026-11-30 历史快照
+
 更新：2026-11-30。当前公开版本为 **1.0.0 Alpha 1**（`v1.0.0-alpha.1`，源码 Pre-release）；官网为 <https://code.manatech.ai/>。源码公开、首次官网发布、专用域名 HTTPS 均已完成。当前工作与完成门槛以本节和[路线图](../ROADMAP.md)为准；下方旧编号保留历史证据，不构成新的发布承诺。
 
 ## 当前优先顺序

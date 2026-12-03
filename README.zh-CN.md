@@ -6,7 +6,7 @@
 
 [English](README.md) · [产品主页](https://code.manatech.ai/) · [使用手册](docs/user-manual.md) · [项目进展](docs/project-status.md) · [从源码运行](#从源码运行) · [参与贡献](CONTRIBUTING.md)
 
-**[1.0.0 Alpha 1 — 预发布版](https://github.com/MANA-Learn/mana_code/releases/tag/v1.0.0-alpha.1)** · 首个固定源码版本，标签 `v1.0.0-alpha.1`。从源码构建，本次不附新版桌面安装包。[发布说明](docs/releases/1.0.0-alpha.1.md) · [路线图](ROADMAP.md)
+**[下载 1.0.0 Beta 1](https://code.manatech.ai/?lang=zh#beta-download)** · Windows x64、Intel Mac 和 Apple Silicon。[Beta 1 发布说明](docs/releases/1.0.0-beta.1.md) · [Alpha 1 源码里程碑](https://github.com/MANA-Learn/mana_code/releases/tag/v1.0.0-alpha.1) · [路线图](ROADMAP.md)
 
 **[观看中文工作流演示](https://raw.githubusercontent.com/MANA-Learn/mana_code/73159ba23107de89d8ac77fa49de025bb34bc4f2/alpha-1/MANA-Code-Alpha1-workflow-zh.mp4)** · 64 秒 · MP4
 
@@ -30,18 +30,16 @@ MANA 使用你自行安装、登录的 Claude Code、Codex 等 Agent CLI。内�
 
 ## 当前阶段
 
-**1.0.0 Alpha 1：源码优先的开发者预览（Pre-release）。** 本轮先发布源码与[构建说明](#从源码运行)，无需等待预编译安装包；安装包会在对应平台验收后提供。当前本地候选为 `0.43.0-beta.1`，四目标下载尚未公开。官网仍有历史 Windows `0.42.0-beta.1` 下载，与本轮构件不同。
+**1.0.0 Beta 1 桌面公测已开放。**
 
-| 目标 | 软件包 | 当前验证范围 |
+| 平台 | 获取方式 | 验证范围 |
 | --- | --- | --- |
-| Windows x64 | ZIP 便携包、EXE 安装器 | 已构建；最新实机及安装／卸载验收待完成 |
-| macOS Intel x64 | 包含完整 .app 的 ZIP | 原生启动、终端、通知、diff 和恢复检查通过 |
-| macOS Apple Silicon arm64 | 独立的 .app ZIP | 已构建；M 芯片原生设备验收待完成 |
-| Linux x64，glibc | 解压运行的 tar.gz | Ubuntu 24.04.5／Xfce X11、Intel 宿主虚拟机验证通过 |
+| Windows x64 | [EXE 安装器](https://code.manatech.ai/download/1.0.0-beta.1/MANA-Code-1.0.0-beta.1-Windows-x64-Setup.exe) | Windows 实机验收安装、启动、卸载。EXE 未签名。 |
+| macOS Intel x64，macOS 15.0 起 | [ZIP](https://code.manatech.ai/download/1.0.0-beta.1/MANA-Code-1.0.0-beta.1-macOS-Intel-x64.zip) | Intel 原生冒烟测试通过，已签名并经 Apple 公证。 |
+| macOS Apple Silicon，macOS 15.0 起 | [ZIP](https://code.manatech.ai/download/1.0.0-beta.1/MANA-Code-1.0.0-beta.1-macOS-Apple-Silicon.zip) | 最终 ZIP 通过 M 芯片 MacBook Air 实机验收，已签名并经 Apple 公证。 |
+| Linux x64，glibc | [自行构建](https://code.manatech.ai/?lang=zh#linux-build) | Ubuntu 24.04.5／Xfce X11 虚拟桌面验证。 |
 
-当前候选未签名，Mac 尚未配置 Developer ID／公证。Linux 虚拟桌面不代表裸机、Wayland、硬件 GPU 或物理输入法通过；交叉构建与实际运行分别记录。源码检出不等于已签名的发行包。
-
-准确版本、证据和限制见[公测进度](docs/public-beta-progress-20261130.md)、[设备验收](docs/public-beta-device-checklist.md)及[候选说明](docs/public-beta-guide.md)。
+[安装及 SHA-256 校验](https://code.manatech.ai/?lang=zh#beta-download) · [反馈问题](https://github.com/MANA-Learn/mana_code/issues/new/choose)
 
 ## 先试一次工作流
 
@@ -75,10 +73,10 @@ MANA 使用你自行安装、登录的 Claude Code、Codex 等 Agent CLI。内�
 采用已验证的 **Go 1.27.2** 基线、系统 Git 和原生图形桌面；完整打包另需 Python 3。SSH 与 Agent CLI 按功能另装。Linux 需系统 GTK 3、GLib/GIO、GDK-Pixbuf、Pango/Cairo、EGL/OpenGL 及字体。
 
 ```sh
-git clone --branch v1.0.0-alpha.1 https://github.com/MANA-Learn/mana_code.git
+git clone --branch v1.0.0-beta.1 https://github.com/MANA-Learn/mana_code.git
 cd mana_code
 go mod download
-go run -ldflags="-X main.releaseVersion=1.0.0-alpha.1 -X main.releaseChannel=alpha" ./cmd/mana --state ./build/alpha-1-state
+go run -ldflags="-X main.releaseVersion=1.0.0-beta.1 -X main.releaseChannel=beta" ./cmd/mana --state ./build/beta-1-source-state
 ```
 
 首次运行可能下载 Go 依赖与固定 Ghostty 原生库。保留已入库的 MyGo／lexer 本地 replace 模块，不直接换成上游最新版。
@@ -88,7 +86,7 @@ go run -ldflags="-X main.releaseVersion=1.0.0-alpha.1 -X main.releaseChannel=alp
 ```sh
 # Intel Mac；只构建，不签名、安装或发布。
 python3 scripts/build-public-beta.py \
-  --target darwin-amd64 \
+  --target darwin-amd64 --version 1.0.0-beta.1 \
   --output build/local-beta/intel
 ```
 

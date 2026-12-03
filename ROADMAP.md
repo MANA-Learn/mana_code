@@ -1,17 +1,18 @@
 # Roadmap / 开发路线图
 
-Current public source milestone: **1.0.0 Alpha 1**, tag `v1.0.0-alpha.1` (Pre-release). New desktop packages follow their own acceptance; historical internal 0.43 candidates are not Alpha 1 binaries. Scope may change with reproducible user feedback; dates are not promised.
+**[1.0.0 Beta 1](docs/releases/1.0.0-beta.1.md)** is the public desktop preview for Windows x64, Intel Mac and Apple Silicon. Linux x64 has [source build instructions](https://code.manatech.ai/?lang=en#linux-build). **[Alpha 1](docs/releases/1.0.0-alpha.1.md)** remains the first fixed source preview.
+
+**Beta 2 goal:** complete an agent task in a real Git repository, from an isolated session through diff review and staging or guarded recovery, then reopen the workspace. Dates depend on validation and reproducible feedback.
 
 | Priority | Outcome | Acceptance |
 | --- | --- | --- |
-| 1 · Reliable first use | A new developer can build, create a demo, review changes and complete a real task | Fresh checkout instructions work; reproducible blockers have fixes or explicit limits; save, rollback, source/sibling protection and process cleanup remain intact |
-| 2 · Desktop delivery | Windows x64, macOS Intel/arm64 and Linux x64 packages with accurate support statements | Each final package has its own checksum, native acceptance, complete licenses and installation instructions; Mac distribution identity/signing/notarization resolved; Linux desktop scope explicit |
-| 3 · Measured responsiveness | Faster startup, SCM and large-file workflows with bounded long-running resource use | Comparable device/workload measurements, regression evidence and unchanged recovery protections; complete distribution ≤30 MB, approximately 20 MB remains a goal |
-| 4 · Contributor experience | Focused external fixes are easy to reproduce and review | Issue templates, documented pinned dependencies/upstream provenance, local checks and small reviewable changes |
+| 1 · Reliable agent workflow | Run a demo and then a real task with an installed CLI. Review edits, stage or roll back a hunk, and reopen the workspace. | Triage reports from early users. Verify save, rollback, source/sibling protection, process cleanup and state restoration. |
+| 2 · Measured responsiveness | Establish Intel Mac baselines for startup, first diff, SCM refresh and large-file open. Select the slow paths users actually hit. | Record the build, workload, median and tail before and after changes. Run native regressions on Windows, Intel Mac and Apple Silicon. Complete distributions stay at or below 30 MB. |
+| 3 · Contributor experience | Focus early contributions on a minimal reproduction, installation/build docs, platform reports and focused fixes. | Reproduce each issue with the demo or a small fixture. Record Linux desktop, display backend and device or VM. Use that evidence to scope later Linux packages. |
 
 ## 当前取舍
 
-先修复真实使用中的可靠性与首次启动问题，再补齐四平台交付。收集少量目标用户的完整任务反馈；不以 star 数、一次跑分或短时循环代替日常可用性。
+先补齐发布入口与反馈表单，再邀请首批开发者提交真实任务反馈。隔离与恢复问题、首次使用阻断优先；性能改动使用固定场景对照。
 
 优先接受平台兼容报告、文档修正、最小复现、数据保护/生命周期回归与聚焦修复。大型功能先讨论；不把未定位的问题标为 good first issue。
 

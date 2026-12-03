@@ -6,7 +6,7 @@ Keep agent sessions, terminals, code and Git review together. MANA Code helps yo
 
 [中文](README.zh-CN.md) · [Website](https://code.manatech.ai/) · [User guide](docs/user-manual.md) · [Project status](docs/project-status.md) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
-**[1.0.0 Alpha 1 — Pre-release](https://github.com/MANA-Learn/mana_code/releases/tag/v1.0.0-alpha.1)** · First fixed source release, tag `v1.0.0-alpha.1`. Build from source; new desktop installers are not included. [Release notes](docs/releases/1.0.0-alpha.1.md) · [Roadmap](ROADMAP.md)
+**[Download 1.0.0 Beta 1](https://code.manatech.ai/?lang=en#beta-download)** · Windows x64, Intel Mac and Apple Silicon. [Beta 1 release notes](docs/releases/1.0.0-beta.1.md) · [Alpha 1 source milestone](https://github.com/MANA-Learn/mana_code/releases/tag/v1.0.0-alpha.1) · [Roadmap](ROADMAP.md)
 
 **[Watch the English workflow demo](https://raw.githubusercontent.com/MANA-Learn/mana_code/73159ba23107de89d8ac77fa49de025bb34bc4f2/alpha-1/MANA-Code-Alpha1-workflow-en.mp4)** · 64 seconds · MP4
 
@@ -30,18 +30,16 @@ MANA uses agent CLIs you install and authenticate yourself, including Claude Cod
 
 ## Current status
 
-**1.0.0 Alpha 1: source-first developer preview (Pre-release).** This source-first release does not require downloading a prebuilt package: use the [build instructions](#build-from-source). Prebuilt packages will follow platform acceptance. The current local candidate is `0.43.0-beta.1`. Its four-target download release has not been published. The website still provides a historical Windows `0.42.0-beta.1` release; it is a different build.
+**1.0.0 Beta 1 is available as a desktop pre-release.**
 
-| Target | Package | Current validation |
+| Platform | Get it | Validation |
 | --- | --- | --- |
-| Windows x64 | Portable ZIP and EXE installer | Built; latest device and installer/uninstaller checks pending |
-| macOS Intel x64 | ZIP containing a complete `.app` | Native launch, terminal, notifications, diff and restore checks passed |
-| macOS Apple Silicon arm64 | Separate ZIP containing a complete `.app` | Built; native M-series device checks pending |
-| Linux x64, glibc | Extract-and-run tar.gz | Tested on Ubuntu 24.04.5 / Xfce X11 in an Intel-hosted VM |
+| Windows x64 | [EXE installer](https://code.manatech.ai/download/1.0.0-beta.1/MANA-Code-1.0.0-beta.1-Windows-x64-Setup.exe) | Installation, launch and uninstall checked on a Windows device. EXE is unsigned. |
+| macOS Intel x64, macOS 15.0+ | [ZIP](https://code.manatech.ai/download/1.0.0-beta.1/MANA-Code-1.0.0-beta.1-macOS-Intel-x64.zip) | Native smoke on Intel, Developer ID signed and notarized. |
+| macOS Apple Silicon, macOS 15.0+ | [ZIP](https://code.manatech.ai/download/1.0.0-beta.1/MANA-Code-1.0.0-beta.1-macOS-Apple-Silicon.zip) | Final ZIP tested on an Apple Silicon MacBook Air, Developer ID signed and notarized. |
+| Linux x64, glibc | [Build from source](https://code.manatech.ai/?lang=en#linux-build) | Ubuntu 24.04.5 / Xfce X11 VM coverage. |
 
-Current candidates are unsigned; macOS notarization and publisher identity are not yet configured. Linux VM results do not establish bare-metal, Wayland, hardware-GPU or physical-IME coverage. Cross-compilation is recorded separately from runtime verification.
-
-See [release progress](docs/public-beta-progress-20261130.md), [device checks](docs/public-beta-device-checklist.md) and [candidate instructions](docs/public-beta-guide.md) for exact versions, evidence and limits. A source checkout is not a signed desktop release.
+[Installation and SHA-256](https://code.manatech.ai/?lang=en#beta-download) · [Report an issue](https://github.com/MANA-Learn/mana_code/issues/new/choose)
 
 ## Try the workflow
 
@@ -76,10 +74,10 @@ Full LSP integration, a debugger and a plugin marketplace are outside this phase
 Use **Go 1.27.2** for the validated baseline, Git, and a native graphical desktop. Release packaging also needs Python 3. Git/OpenSSH and agent CLIs are separate system tools; Linux needs GTK 3, GLib/GIO, GDK-Pixbuf, Pango/Cairo and EGL/OpenGL system libraries and fonts.
 
 ```sh
-git clone --branch v1.0.0-alpha.1 https://github.com/MANA-Learn/mana_code.git
+git clone --branch v1.0.0-beta.1 https://github.com/MANA-Learn/mana_code.git
 cd mana_code
 go mod download
-go run -ldflags="-X main.releaseVersion=1.0.0-alpha.1 -X main.releaseChannel=alpha" ./cmd/mana --state ./build/alpha-1-state
+go run -ldflags="-X main.releaseVersion=1.0.0-beta.1 -X main.releaseChannel=beta" ./cmd/mana --state ./build/beta-1-source-state
 ```
 
 First use may download Go dependencies and the pinned Ghostty native library. Do not replace the vendored MyGo or lexer modules with newer upstream versions: their local patches and provenance are part of this baseline.
@@ -89,7 +87,7 @@ For a complete local candidate, choose one target and a **new output directory**
 ```sh
 # Intel Mac example; this does not sign, install or publish the application.
 python3 scripts/build-public-beta.py \
-  --target darwin-amd64 \
+  --target darwin-amd64 --version 1.0.0-beta.1 \
   --output build/local-beta/intel
 ```
 
